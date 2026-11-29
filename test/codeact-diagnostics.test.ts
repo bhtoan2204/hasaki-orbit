@@ -169,7 +169,8 @@ test("protocol violations, timeouts, cancellation and invalid programs are categ
   });
   assert.deepEqual(violation.failure, { category: "ipc_protocol_error", phase: "program_run" });
   const slow = await executeCode(
-    { code: "while (true) {}", timeoutMs: 300 },
+    // Long enough for the child to start under a loaded test run: a shorter budget times out in sandbox_start instead.
+    { code: "while (true) {}", timeoutMs: 1500 },
     { tools: () => TOOLS, call: okCall, launch: plainNode },
   );
   assert.deepEqual(slow.failure, { category: "execution_timeout", phase: "program_run" });

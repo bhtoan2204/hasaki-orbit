@@ -3,7 +3,8 @@ import { config } from "../../config.ts";
 import { knowledgeUsage } from "../../knowledge/usageRepository.ts";
 import { HttpError } from "../../http/error.ts";
 import { positiveId as num } from "../../http/params.ts";
-import { requireAdmin, requireOwner, requireRun } from "../../authz/access.ts";
+import { audit, requireAdmin, requireOwner, requireRun } from "../../authz/access.ts";
+import { decideShare, listShareRequests, requestShare } from "../../knowledge/teamShare.ts";
 import { knowledge } from "../../knowledge/service.ts";
 import {
   knowledgeRestricted,
@@ -305,6 +306,42 @@ export const knowledgeRoutes: Route[] = [
       if (item.category !== "task_memory") throw new HttpError(400, "only task memory is archived");
       if (item.owner_id == null) requireAdmin(c.actor);
       return unpinMemory(item.key, item.owner_id ?? null, c.actor.username);
+    },
+  ],
+  // Sharing learned memory with the team: its owner asks, an administrator decides (knowledge/teamShare.ts).
+  [
+    "POST",
+    /^\/api\/knowledge\/([a-z0-9_.-]+)\/share$/,
+    async (c) => {
+      const request = await requestShare(c.p[0], c.actor.id, String(c.body.note ?? ""));
+      await audit(c.actor.id, "knowledge.share.request", "knowledge", c.p[0], {
+        repository: request.repository,
+      });
+      return request;
+    },
+  ],
+  [
+    "GET",
+    /^\/api\/knowledge-shares$/,
+    (c) => listShareRequests(c.actor.id, c.actor.role === "admin"),
+  ],
+  [
+    "POST",
+    /^\/api\/knowledge-shares\/(\d+)\/(approve|reject)$/,
+    async (c) => {
+      requireAdmin(c.actor);
+      const request = await decideShare(
+        num(c.p[0]),
+        c.p[1] as "approve" | "reject",
+        c.actor.id,
+        String(c.body.comment ?? ""),
+      );
+      await audit(c.actor.id, `knowledge.share.${c.p[1]}`, "knowledge", request.item_key, {
+        request: request.id,
+        repository: request.repository,
+        requested_by: request.requested_by,
+      });
+      return request;
     },
   ],
   // Cross-task memory: a human promotes (or rejects) agent conclusions; nothing else makes them trusted. A shared item

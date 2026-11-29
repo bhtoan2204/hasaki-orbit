@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { ShareControl, ShareQueue } from "./KnowledgeShares.tsx";
 import {
   Archive,
   ArchiveRestore,
@@ -336,6 +337,7 @@ export function KnowledgePage({ itemKey, subKey }: { itemKey?: string; subKey?: 
           </>
         }
       />
+      {me.data?.user.role === "admin" && <ShareQueue onDone={reloadAll} />}
       <nav className="kn-cats" aria-label={t("kn.cats")}>
         {CATS.map((k) => {
           const I = CAT_ICON[k] ?? Layers;
@@ -933,7 +935,12 @@ function KnowledgeEditor({
           <AgingCard itemKey={item.key} aging={item.aging} onDone={reload} />
         )}
         {tab === "overview" && item && cur?.metadata?.memory && (
-          <MemoryProvenance itemKey={item.key} m={cur.metadata.memory} onDone={reload} />
+          <MemoryProvenance
+            itemKey={item.key}
+            m={cur.metadata.memory}
+            shared={item.owner_id == null}
+            onDone={reload}
+          />
         )}
         {tab === "overview" && item && <Evolution item={item} />}
         {tab === "overview" && item && (
@@ -1392,10 +1399,12 @@ function AgingCard({
 function MemoryProvenance({
   itemKey,
   m,
+  shared,
   onDone,
 }: {
   itemKey: string;
   m: MemoryInfo;
+  shared: boolean;
   onDone: () => void;
 }) {
   const { t } = useI18n();
@@ -1481,6 +1490,12 @@ function MemoryProvenance({
           )}
         </div>
       )}
+      <ShareControl
+        itemKey={itemKey}
+        shared={shared}
+        trusted={m.trust === "verified" || m.trust === "approved"}
+        onDone={onDone}
+      />
     </div>
   );
 }
