@@ -3,6 +3,7 @@ import { currentUserId } from "../auth/execution.ts";
 import { one, pool } from "../db/pool.ts";
 import { getUserSecret } from "../auth/secrets.ts";
 import { PersonalSession, personalSettings } from "./personal.ts";
+import { ignoreError } from "../ignoreError.ts";
 import {
   BlockedDestinationError,
   HttpError,
@@ -35,6 +36,8 @@ interface SignozConfig {
   enabled: boolean;
   lastOkAt?: string;
   lastError?: string;
+  /** When the connection was last verified, by a test or by a request that proved it works or is broken. */
+  lastCheckedAt?: string;
 }
 
 export type SignozErrorKind =
@@ -104,13 +107,39 @@ export function signozStatus() {
   return {
     configured: !!c,
     enabled: !!c?.enabled,
-    connected: signozEnabled(),
+    // Credentials alone are not a connection: the last check or request must not have failed.
+    connected: signozEnabled() && !c?.lastError,
     base_url: c?.baseUrl ?? null,
     auth: c ? authOf(c) : null,
     token_set: hasCredentials(c),
     last_ok_at: c?.lastOkAt ?? null,
     last_error: c?.lastError ?? null,
+    last_checked_at: c?.lastCheckedAt ?? null,
   };
+}
+
+const STATUS_MAX_AGE_MS = 5 * 60_000;
+const STATUS_PROBE_TIMEOUT_MS = 8000;
+/**
+ * The status the Integrations page shows. A stored result older than five minutes is checked again first (bounded),
+ * so "connected" is never a week-old memory of a connection that has since stopped working.
+ */
+export async function signozStatusVerified() {
+  const c = session.current;
+  const checkedAt = Date.parse(c?.lastCheckedAt ?? "");
+  const stale = !Number.isFinite(checkedAt) || Date.now() - checkedAt > STATUS_MAX_AGE_MS;
+  if (c?.enabled && hasCredentials(c) && stale) {
+    const signal = AbortSignal.timeout(STATUS_PROBE_TIMEOUT_MS);
+    await testSignoz(signal).catch(async (e) => {
+      if (!signal.aborted) throw e;
+      await persist({
+        ...c,
+        lastError: `SigNoz did not answer within ${STATUS_PROBE_TIMEOUT_MS / 1000} s`,
+        lastCheckedAt: new Date().toISOString(),
+      });
+    });
+  }
+  return signozStatus();
 }
 
 async function persist(next: SignozConfig | null) {
@@ -220,7 +249,48 @@ async function rotateSession(cfg: SignozConfig, signal?: AbortSignal) {
   await pending;
 }
 
+/** Failures that mean the connection itself does not work, as opposed to one bad query or a busy server. */
+const BROKEN_CONNECTION: readonly SignozErrorKind[] = [
+  "auth_failed",
+  "forbidden",
+  "connection_failed",
+  "blocked_destination",
+  "unsupported_api",
+];
+
+/**
+ * A request made for real work (an agent tool, a production scan). What it proves about the connection is recorded on
+ * the saved config: a broken connection is no longer shown as connected, and the first success afterwards clears it.
+ */
 async function call(
+  cfg: SignozConfig,
+  method: "GET" | "POST",
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+) {
+  const began = Date.now();
+  const record = async (lastError: string | undefined) => {
+    if (session.current !== cfg || cfg.lastError === lastError) return;
+    // Something newer than this request already said how the connection is (requests of one batch end in any order,
+    // and a slow failure must not overwrite a later success).
+    if (Date.parse(cfg.lastCheckedAt ?? "") > began) return;
+    cfg.lastError = lastError;
+    cfg.lastCheckedAt = new Date().toISOString();
+    if (!lastError) cfg.lastOkAt = cfg.lastCheckedAt;
+    await persist(cfg).catch(ignoreError("signoz.record_health"));
+  };
+  try {
+    const out = await request(cfg, method, path, body, signal);
+    await record(undefined);
+    return out;
+  } catch (e) {
+    if (e instanceof SignozError && BROKEN_CONNECTION.includes(e.kind)) await record(e.message);
+    throw e;
+  }
+}
+
+async function request(
   cfg: SignozConfig,
   method: "GET" | "POST",
   path: string,
@@ -289,14 +359,14 @@ async function probe(cfg: SignozConfig, signal?: AbortSignal) {
   const began = Date.now();
   if (authOf(cfg) === "api_key")
     try {
-      await call(cfg, "GET", "/api/v1/service_accounts/me", undefined, signal);
+      await request(cfg, "GET", "/api/v1/service_accounts/me", undefined, signal);
     } catch (e) {
       // Versions without the service-account endpoint still answer query_range; only auth failures stop here.
       if (!(e instanceof SignozError) || !["unsupported_api", "server_error"].includes(e.kind))
         throw e;
     }
   const end = Date.now();
-  await call(
+  await request(
     cfg,
     "POST",
     "/api/v5/query_range",
@@ -312,11 +382,12 @@ export async function testSignoz(signal?: AbortSignal) {
     return { ok: false, kind: "not_configured" as const, message: "SigNoz is not configured" };
   try {
     const r = await probe(c, signal);
-    await persist({ ...c, lastOkAt: new Date().toISOString(), lastError: undefined });
+    const now = new Date().toISOString();
+    await persist({ ...c, lastOkAt: now, lastCheckedAt: now, lastError: undefined });
     return { ok: true, ...r, last_ok_at: session.current?.lastOkAt };
   } catch (e) {
     if (!(e instanceof SignozError)) throw e;
-    await persist({ ...c, lastError: e.message });
+    await persist({ ...c, lastError: e.message, lastCheckedAt: new Date().toISOString() });
     return { ok: false, kind: e.kind, message: e.message };
   }
 }
@@ -387,6 +458,7 @@ export async function saveSignoz(input: {
   if (next.enabled) {
     await probe(next);
     next.lastOkAt = new Date().toISOString();
+    next.lastCheckedAt = next.lastOkAt;
   } else if (sameCredentials) next.lastOkAt = keep!.lastOkAt;
   await persist(next);
   return signozStatus();

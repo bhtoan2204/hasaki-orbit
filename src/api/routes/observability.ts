@@ -34,7 +34,7 @@ import {
   disconnectSignoz,
   saveSignoz,
   SignozError,
-  signozStatus,
+  signozStatusVerified,
   testSignoz,
 } from "../../integrations/signoz.ts";
 import { audit, requireAdmin, type Actor } from "../../authz/access.ts";
@@ -202,7 +202,8 @@ export const observabilityRoutes: Route[] = [
     },
   ],
   // SigNoz: each user's own domain and API key or session tokens (encrypted); credentials are never returned.
-  ["GET", /^\/api\/integrations\/signoz$/, () => signozStatus()],
+  // Re-checked when the stored result is old: the page must not show a connection that stopped working.
+  ["GET", /^\/api\/integrations\/signoz$/, () => signozStatusVerified()],
   [
     "POST",
     /^\/api\/integrations\/signoz$/,

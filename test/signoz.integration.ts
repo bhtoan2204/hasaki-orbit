@@ -13,9 +13,13 @@ import {
   saveSignoz,
   SignozError,
   signozErrorSpanGroups,
+  loadSignoz,
   signozStatus,
+  signozStatusVerified,
+  signozTraceGaps,
   testSignoz,
 } from "../src/integrations/signoz.ts";
+import { personalSettings } from "../src/integrations/personal.ts";
 import { callTool, integrationTools, registerBuiltinTools } from "../src/agent/toolRegistry.ts";
 import { seedTemplates } from "../src/workflow/definitions.ts";
 import { startRun } from "../src/workflow/engine.ts";
@@ -599,6 +603,91 @@ test("production scan: error spans are counted by SigNoz per environment, servic
       spec.filter.expression,
     );
   }
+});
+
+test("connected means the connection works: a failing request or check ends it, the next success restores it", async () => {
+  await asOwner(async () => {
+    assert.equal((await saveSignoz({ baseUrl: base, token: GOOD, enabled: true })).connected, true);
+    const window = { start: Date.UTC(2026, 10, 18, 3), end: Date.UTC(2026, 10, 18, 6) };
+    const baseline = { start: window.start - 86_400_000, end: window.end - 86_400_000 };
+    const scan = () => signozErrorSpanGroups(window, baseline, ["oms-prod"]);
+
+    // SigNoz stops answering while the platform is using it (a scan, an agent tool): no one pressed "test".
+    mode = "slow";
+    await assert.rejects(scan(), SignozError);
+    mode = "normal";
+    let st = signozStatus();
+    assert.equal(st.enabled, true, "still enabled, with its credentials");
+    assert.equal(st.token_set, true);
+    assert.equal(st.connected, false, "but no longer shown as connected");
+    assert.match(st.last_error ?? "", /cannot reach SigNoz/);
+    assert.ok(st.last_checked_at);
+
+    // The next request that works clears it, without a manual test.
+    await scan();
+    st = signozStatus();
+    assert.equal(st.connected, true);
+    assert.equal(st.last_error, null);
+
+    // One rejected query or a busy server says nothing about the connection.
+    mode = "flaky";
+    flakyLeft = 9; // every attempt of the one request answers 503
+    await assert.rejects(
+      signozTraceGaps(window, "t1"),
+      (e: unknown) => e instanceof SignozError && e.kind === "server_error",
+    );
+    mode = "normal";
+    flakyLeft = 0;
+    assert.equal(signozStatus().connected, true, "a 5xx is not a broken connection");
+
+    // A failing manual test is recorded the same way.
+    mode = "redirect";
+    assert.equal((await testSignoz()).ok, false);
+    mode = "normal";
+    assert.equal(signozStatus().connected, false);
+    assert.equal((await testSignoz()).ok, true);
+    assert.equal(signozStatus().connected, true);
+  });
+});
+
+test("the status the page shows is verified again when the stored result is old", async () => {
+  await asOwner(async () => {
+    assert.equal((await testSignoz()).ok, true);
+    const owner = await ensureTestOwner();
+    const probes = () => seen.filter((s) => s.path === "/api/v5/query_range").length;
+
+    // Fresh: nothing is sent.
+    let before = probes();
+    assert.equal((await signozStatusVerified()).connected, true);
+    assert.equal(probes(), before);
+
+    // The stored success is a week old and SigNoz no longer accepts the connection.
+    const age = async () => {
+      const cfg = JSON.parse((await personalSettings.get("signoz"))!);
+      cfg.lastCheckedAt = cfg.lastOkAt = new Date(Date.now() - 7 * 86_400_000).toISOString();
+      await personalSettings.set("signoz", JSON.stringify(cfg));
+      await loadSignoz();
+    };
+    await age();
+    assert.equal(signozStatus().connected, true, "the stored status alone still says connected");
+    mode = "redirect";
+    before = probes();
+    const stale = await signozStatusVerified();
+    mode = "normal";
+    assert.equal(stale.connected, false);
+    assert.ok(stale.last_error);
+    assert.ok(stale.last_ok_at, "the last success stays visible");
+
+    // The failure was just recorded: the page is not probed again on every load.
+    before = probes();
+    assert.equal((await signozStatusVerified()).connected, false);
+    assert.equal(probes(), before);
+
+    // Old again, and SigNoz is back.
+    await age();
+    assert.equal((await signozStatusVerified()).connected, true);
+    assert.ok(owner > 0);
+  });
 });
 
 test("disconnect removes the stored key", async () => {
