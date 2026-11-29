@@ -543,9 +543,10 @@ async function executeTurn(
       })),
     },
   });
-  for (const s of admission.skipped) {
-    await emitChatEvent({ ...ids, kind: "provider.skipped", data: s });
-  }
+  // One notice per skipped provider; their order among themselves carries no meaning.
+  await Promise.all(
+    admission.skipped.map((s) => emitChatEvent({ ...ids, kind: "provider.skipped", data: s })),
+  );
   await emitChatEvent({
     ...ids,
     kind: "provider.selected",
@@ -620,8 +621,12 @@ async function executeTurn(
   // A bounded excerpt of each document in the prompt (the rest through documents.read).
   let excerptBudget = 16_000;
   const documents = [];
-  for (const d of documentRows.slice(0, 10)) {
-    const t = await documentText(turn.owner_id, d.id, signal).catch(() => null);
+  const excerpted = documentRows.slice(0, 10);
+  const extracted = await Promise.all(
+    excerpted.map((d) => documentText(turn.owner_id, d.id, signal).catch(() => null)),
+  );
+  for (const [index, d] of excerpted.entries()) {
+    const t = extracted[index];
     const text = (t?.extraction.sections ?? []).map((s) => `[${s.ref}]\n${s.text}`).join("\n\n");
     const excerpt = text.slice(0, Math.min(4000, Math.max(0, excerptBudget)));
     excerptBudget -= excerpt.length;
@@ -1009,6 +1014,7 @@ async function executeTurn(
         for (const call of calls.slice(0, LIMITS.maxToolCallsPerStep)) {
           if (seq >= LIMITS.maxToolCalls) break;
           signal.throwIfAborted();
+          // Tool calls run one after another: each may depend on what the previous one changed.
           if ((await runCall(call)).status === "ok") progressed = true;
         }
         if (!progressed && step > 0) {
@@ -1047,6 +1053,7 @@ async function executeTurn(
       attemptRec.ok = false;
       attemptRec.failure = failure;
       attemptRec.finished_at = new Date().toISOString();
+      // The provider loop is sequential by design: the next provider is tried only after this failure is recorded.
       await chatRepository.setAttempts(turn.id, attempts);
       await emitChatEvent({
         ...ids,
@@ -1144,20 +1151,33 @@ export function abortLocal(turnId: number) {
   active.get(turnId)?.abort(new TurnCanceled("canceled"));
 }
 
+/** Ends turns whose process is gone, keeping what they had drafted. Turns are independent of each other. */
+async function failInterrupted(turns: TurnRow[], message: string) {
+  await Promise.all(
+    turns
+      .filter((t) => !active.has(t.id))
+      .map(async (t) => {
+        if (t.draft)
+          await chatRepository.insertPartialAnswer(
+            t.id,
+            t.conversation_id,
+            stripToolBlocks(t.draft),
+          );
+        await finishFailed(t, chatFailure("INTERRUPTED", message));
+      }),
+  );
+}
+
 export async function recoverInstanceTurns() {
-  for (const t of await chatRepository.runningTurnsOf(config.instanceId)) {
-    if (active.has(t.id)) continue;
-    if (t.draft)
-      await chatRepository.insertPartialAnswer(t.id, t.conversation_id, stripToolBlocks(t.draft));
-    await finishFailed(t, chatFailure("INTERRUPTED", "interrupted: the platform restarted"));
-  }
+  await failInterrupted(
+    await chatRepository.runningTurnsOf(config.instanceId),
+    "interrupted: the platform restarted",
+  );
 }
 
 export async function recoverStaleTurns(conversationId: number) {
-  for (const t of await chatRepository.staleTurns(conversationId)) {
-    if (active.has(t.id)) continue;
-    if (t.draft)
-      await chatRepository.insertPartialAnswer(t.id, t.conversation_id, stripToolBlocks(t.draft));
-    await finishFailed(t, chatFailure("INTERRUPTED", "interrupted: the worker instance stopped"));
-  }
+  await failInterrupted(
+    await chatRepository.staleTurns(conversationId),
+    "interrupted: the worker instance stopped",
+  );
 }

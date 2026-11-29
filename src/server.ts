@@ -182,13 +182,16 @@ if (config.supervision.engine === "go" && !existsSync(supervisorBinary())) {
 if (config.supervision.engine === "go") void delegatedScopeAvailable();
 if (config.codeIntelligence.enabled)
   background("code intelligence startup", async () => {
-    for (const repo of await repositories.list())
-      if (repo.provider !== "benchmark" && repo.enabled && repo.allowed_actions.includes("read"))
-        await enqueueCodeIndex(repo.name).catch(() => {});
+    const indexable = (await repositories.list()).filter(
+      (repo) =>
+        repo.provider !== "benchmark" && repo.enabled && repo.allowed_actions.includes("read"),
+    );
+    await Promise.all(indexable.map((repo) => enqueueCodeIndex(repo.name).catch(() => {})));
   });
 startPolling();
 startProdErrorSchedule();
-void recoverInstanceTurns().catch((e) => log.error("chat turn recovery:", (e as Error).message));
+// In the background: recovering interrupted chat turns must not delay startup.
+background("chat turn recovery", recoverInstanceTurns);
 
 // Graceful shutdown reconciles interrupted steps without consuming retries. A second Ctrl+C exits immediately.
 let shuttingDown = false;

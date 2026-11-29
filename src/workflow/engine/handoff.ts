@@ -119,15 +119,12 @@ export async function prepareProviderPause(
 
 export async function persistProviderPause(
   c: pg.PoolClient,
-  run: RunRow,
-  step: StepRow,
-  attempt: AttemptRow,
-  job: JobRow,
-  result: ExecResult,
+  afterCommit: AfterCommit,
+  interrupted: { run: RunRow; step: StepRow; attempt: AttemptRow; job: JobRow; result: ExecResult },
   p: PreparedHandoff,
   request: { reason: string } | null | undefined,
-  afterCommit: AfterCommit,
 ) {
+  const { run, step, attempt, job, result } = interrupted;
   const reason =
     request?.reason ??
     (result.kind === "failed" ? safeDiagnostics(result.error) : "Provider switch");
@@ -896,6 +893,7 @@ export async function processAutomaticHandoff() {
       );
       return;
     } catch (error) {
+      // One provider at a time, in the policy's order: the next is tried only after this one was refused.
       await q(
         pool,
         "UPDATE provider_handoffs SET blocked_reason=$2 WHERE id=$1 AND status='READY'",

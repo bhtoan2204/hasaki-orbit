@@ -1119,7 +1119,13 @@ export async function finishAttempt(
       attempt.executor_stopped_at &&
       (request || handoff.failure)
     ) {
-      await persistProviderPause(c, run, step, attempt, j!, result, handoff, request, afterCommit);
+      await persistProviderPause(
+        c,
+        afterCommit,
+        { run, step, attempt, job: j!, result },
+        handoff,
+        request,
+      );
     } else {
       await applyResult(c, run, step, attempt, jobId, result, afterCommit);
       await enforceBudget(c, run, step.id, attempt.id);
