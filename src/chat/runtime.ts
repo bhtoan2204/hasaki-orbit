@@ -97,19 +97,30 @@ export function scheduleTurn(turnId: number) {
   background(`chat turn ${turnId}`, () => runTurn(turnId).finally(() => turnSettled(turnId)));
 }
 
+/** A skill's description for the prompt: text only (a structured value is not rendered as "[object Object]"). */
+const describedAs = (value: unknown) => (typeof value === "string" ? value : "");
+
+const TOOL_FENCE = "```chat-tool";
+/** The JSON of a tool request: the body of the first `chat-tool` fence, else a bare `{"calls": …}` reply. */
+function toolRequestJson(text: string): string | null {
+  const open = text.indexOf(TOOL_FENCE);
+  const close = open < 0 ? -1 : text.indexOf("```", open + TOOL_FENCE.length);
+  if (close >= 0) return text.slice(open + TOOL_FENCE.length, close);
+  return /^\s*\{\s*"calls"\s*:/.test(text) ? text : null;
+}
+
+/** `{"calls": [...]}`, a bare list, or one call. */
+function requestedCalls(parsed: unknown): readonly unknown[] {
+  const envelope = parsed && typeof parsed === "object" && "calls" in parsed ? parsed.calls : null;
+  if (Array.isArray(envelope)) return envelope;
+  return Array.isArray(parsed) ? parsed : [parsed];
+}
+
 export function parseToolCalls(text: string): Array<{ tool: string; arguments: unknown }> | null {
-  const fenced = /```chat-tool\s*\n?([\s\S]*?)```/.exec(text);
-  const raw = fenced ? fenced[1] : /^\s*\{\s*"calls"\s*:/.test(text) ? text : null;
+  const raw = toolRequestJson(text);
   if (raw == null) return null;
   try {
-    const parsed: unknown = JSON.parse(raw.trim());
-    const envelope =
-      parsed && typeof parsed === "object" && "calls" in parsed ? parsed.calls : null;
-    const calls: readonly unknown[] = Array.isArray(envelope)
-      ? envelope
-      : Array.isArray(parsed)
-        ? parsed
-        : [parsed];
+    const calls = requestedCalls(JSON.parse(raw.trim()));
     const out: Array<{ tool: string; arguments: unknown }> = [];
     for (const c of calls) {
       if (!c || typeof c !== "object" || !("tool" in c) || typeof c.tool !== "string") continue;
@@ -479,12 +490,12 @@ async function executeTurn(
   const strategy: ProviderStrategy =
     (conversation.provider_strategy as ProviderStrategy) ||
     (turn.provider === "auto" || turn.provider == null ? "auto" : "manual");
+  const pinnedByConversation =
+    conversation.provider && conversation.provider !== "auto"
+      ? conversation.provider
+      : (turn.requested_provider ?? turn.provider);
   const preferred =
-    strategy === "auto"
-      ? conversation.provider && conversation.provider !== "auto"
-        ? conversation.provider
-        : (turn.requested_provider ?? turn.provider)
-      : (turn.provider ?? conversation.provider);
+    strategy === "auto" ? pinnedByConversation : (turn.provider ?? conversation.provider);
   const fallbackEnabled = conversation.fallback_enabled === true || strategy === "auto";
 
   await phase(turn, "validating_provider");
@@ -603,7 +614,7 @@ async function executeTurn(
     disclosure: disclosure as "inline" | "index",
     ...(disclosure === "inline"
       ? { content: item.content }
-      : { description: String(item.metadata?.description ?? "").slice(0, 200) }),
+      : { description: describedAs(item.metadata?.description).slice(0, 200) }),
   }));
 
   // A bounded excerpt of each document in the prompt (the rest through documents.read).
@@ -647,11 +658,9 @@ async function executeTurn(
   const citations: Citation[] = [];
   const toolResults: Array<{ seq: number; tool: string; status: string; body: string }> = [];
   const seen = new Set<string>();
+  const catalogRoute = () => (follow.continues || !deltaContext() ? null : routing.route);
   // Intent-focused catalog for the first step; a resumed or escalated request gets the mode's full catalog.
-  let catalog =
-    routing.path === "tools"
-      ? toolCatalog(effectiveMode, follow.continues || !deltaContext() ? null : routing.route)
-      : null;
+  let catalog = routing.path === "tools" ? toolCatalog(effectiveMode, catalogRoute()) : null;
   let escalated = false;
   const resume =
     follow.continues && unfinished ? await resumeBrief(turn.owner_id, unfinished, readable) : null;
@@ -836,7 +845,7 @@ async function executeTurn(
             ? `${body.slice(0, LIMITS.toolResultChars)}… [truncated]`
             : body,
       });
-      return toolResults[toolResults.length - 1];
+      return toolResults.at(-1)!;
     };
     try {
       await phase(turn, "preparing_context");
@@ -947,14 +956,12 @@ async function executeTurn(
         await stream.flush();
         addUsage(usage, completion.metrics);
         const tel = completion.metrics.telemetry;
-        const reported = tel?.api_models.length
-          ? tel.api_models
-          : tel?.session_model
-            ? [tel.session_model]
-            : [];
+        const sessionModels = tel?.session_model ? [tel.session_model] : [];
+        const reported = tel?.api_models.length ? tel.api_models : sessionModels;
         if (!reported.length) modelUnresolved = true;
         for (const m of reported) providerModels.add(m);
-        const toolProtocol = native ? "native" : catalog ? "chat-tool" : null;
+        const textProtocol = catalog ? "chat-tool" : null;
+        const toolProtocol = native ? "native" : textProtocol;
         if (toolProtocol === "chat-tool" && step === 0 && attempt === 0)
           log.info("chat.tool_protocol", { provider: admission.provider, protocol: toolProtocol });
         steps.push({
@@ -1096,7 +1103,7 @@ async function executeTurn(
     provider: admission.provider,
     model: attempts.find((a) => a.ok)?.model ?? admission.model,
     // `model` above is what was requested (null = account default); these are what the provider reported using.
-    provider_models: [...providerModels].sort(),
+    provider_models: [...providerModels].sort((a, b) => a.localeCompare(b)),
     model_resolution: modelUnresolved || !providerModels.size ? "unresolved" : "provider_reported",
   };
   // Recorded before the turn becomes terminal, so an immediate follow-up already sees it.

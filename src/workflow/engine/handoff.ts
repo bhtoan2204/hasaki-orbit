@@ -94,6 +94,7 @@ export async function prepareProviderPause(
         retry?.action === "retry"))
   )
     return;
+  const failureReason = result.kind === "failed" ? result.error : "Provider switch";
   try {
     return {
       ...(await execution.run(
@@ -103,11 +104,7 @@ export async function prepareProviderPause(
             b.run,
             b.step,
             b.attempt,
-            requested
-              ? "Manual in-progress switch requested"
-              : result.kind === "failed"
-                ? result.error
-                : "Provider switch",
+            requested ? "Manual in-progress switch requested" : failureReason,
           ),
       )),
       failure: requested ? null : failure,
@@ -212,7 +209,7 @@ export async function persistProviderPause(
     c,
     step,
     "WAITING_INPUT",
-    { pending_input: { ...(step.pending_input ?? {}), ...checkpoint }, error: reason },
+    { pending_input: { ...step.pending_input, ...checkpoint }, error: reason },
     `provider handoff ${handoff.status}: ${p.failure ?? "manual"}`,
   );
   await runEvents.add(c, run.id, "provider_handoff", reason, step.id, attempt.id, {
@@ -408,8 +405,7 @@ export async function requestProviderHandoff(
         requested.step!.id,
       ]);
       if (
-        !step ||
-        step.current_attempt_id !== input.expected_attempt_id ||
+        step?.current_attempt_id !== input.expected_attempt_id ||
         step.generation !== requested.handoff.generation ||
         step.status === "RUNNING"
       )
@@ -441,7 +437,7 @@ export async function requestProviderHandoff(
       );
       await setStepStatus(c, step, "WAITING_INPUT", {
         pending_input: {
-          ...(step.pending_input ?? {}),
+          ...step.pending_input,
           provider_handoff: {
             id: requested.handoff.id,
             source_attempt_id: input.expected_attempt_id,
@@ -513,10 +509,8 @@ export async function resumeProviderHandoff(
       [input.handoff_id, runId, step.id],
     );
     if (
-      !s ||
-      !h ||
-      h.source_attempt_id !== input.expected_attempt_id ||
-      s.current_attempt_id !== input.expected_attempt_id ||
+      h?.source_attempt_id !== input.expected_attempt_id ||
+      s?.current_attempt_id !== input.expected_attempt_id ||
       s.generation !== h.generation
     )
       throw new EngineError("Stale handoff", 409);

@@ -54,11 +54,11 @@ function processAlive(pid: number): boolean {
 /** Serializes duplicate startup using the registry row, with database time throughout. */
 export async function registerInstance(id = config.instanceId, session = instanceSession) {
   await withTx(async (c) => {
-    if (!instanceIdentity.explicit && id !== hostname().replace(/:/g, "-")) {
+    if (!instanceIdentity.explicit && id !== hostname().replaceAll(":", "-")) {
       const legacy = await one(
         c,
         "SELECT id FROM workflow_runs WHERE worker_instance = $1 LIMIT 1",
-        [hostname().replace(/:/g, "-")],
+        [hostname().replaceAll(":", "-")],
       );
       if (legacy)
         throw new Error(
