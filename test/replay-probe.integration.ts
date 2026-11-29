@@ -1,8 +1,9 @@
 import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 import { pool, q, one } from "../src/db/pool.ts";
 import { config } from "../src/config.ts";
@@ -488,4 +489,47 @@ test("replayProbe accurately classifies discriminating, non_inferiority_only, an
   assert.doesNotMatch(textOut, /probe-app/);
   assert.doesNotMatch(textOut, /SECRET_RUN_TITLE_ALPHA/);
   assert.doesNotMatch(textOut, /SENSITIVE_INPUT_XYZ/);
+});
+
+test("rejects non-sha40 base/fix commits without invoking git flag injection", async () => {
+  // regression_case_candidates has a DB CHECK on sha shape; source_revisions / step output do not —
+  // that is the path SHA40_RE must protect.
+  const injectName = `replay-probe-inject-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const injectPath = join(tmpdir(), injectName);
+  const malicious = `--output=${injectPath}`;
+  assert.equal(existsSync(injectPath), false);
+
+  const verifiedOutcome = {
+    verified_level: "tests_passed",
+    ladder: {
+      coding_complete: { state: "proven", evidence: "ok" },
+      tests_passed: { state: "proven", evidence: "ok" },
+      review_passed: { state: "unknown", evidence: null },
+    },
+  };
+  const run = await createSeededRun({
+    title: "Malicious commit strings must not reach git",
+    description: "Ensure SHA validation rejects flag-shaped commits before any git I/O runs.",
+    profile: "STANDARD",
+    provider: "claude",
+    outcome: verifiedOutcome,
+    sourceRevisions: { "probe-app": { commit: malicious } },
+  });
+  await addStep({
+    runId: run.runId,
+    key: "implement",
+    type: "coding_agent",
+    position: 1,
+    output: { commits: { "probe-app": `not-a-valid-sha/${injectName}` } },
+    effectiveProvider: "claude",
+  });
+
+  const report = await runReplayProbe({
+    since: new Date(Date.now() - 7 * 86_400_000),
+    limit: 200,
+    listIds: true,
+  });
+  assert.ok(report.ids?.excluded?.includes(run.runId));
+  assert.ok((report.exclusions_by_reason.missing_base_commit ?? 0) >= 1);
+  assert.equal(existsSync(injectPath), false, "git must never create the --output injection path");
 });

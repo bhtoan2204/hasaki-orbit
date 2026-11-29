@@ -9,6 +9,7 @@ import {
   PROBE_MAX_REPOS,
   PROBE_MIN_DESCRIPTION_CHARS,
   summarizeProbeReport,
+  validSha40,
   type ReplayCandidateFacts,
 } from "../src/eval/replayProbe.ts";
 import { parseProbeArgs } from "../src/cli/evalReplayProbe.ts";
@@ -49,6 +50,20 @@ function baseFacts(overrides: Partial<ReplayCandidateFacts> = {}): ReplayCandida
     ...overrides,
   };
 }
+
+describe("validSha40 commit gate", () => {
+  test("accepts lowercase 40-char hex and rejects flag-shaped or non-hex strings", () => {
+    const ok = "a".repeat(40);
+    assert.equal(validSha40(ok), ok);
+    assert.equal(validSha40(`  ${ok.toUpperCase()}  `), ok);
+    assert.equal(validSha40(`--output=/tmp/probe-inject-${Date.now()}`), null);
+    assert.equal(validSha40("deadbeef"), null);
+    assert.equal(validSha40("gggggggggggggggggggggggggggggggggggggggg"), null);
+    assert.equal(validSha40("not a sha at all!"), null);
+    assert.equal(validSha40(null), null);
+    assert.equal(validSha40(12), null);
+  });
+});
 
 describe("classifyReplayCandidate pure classifier", () => {
   test("classifies verified regression_case_candidate with <= 4 changed files and test changes as discriminating_candidate", () => {

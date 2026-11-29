@@ -824,7 +824,8 @@ interface DbPrRow {
   published_sha: string | null;
 }
 
-function validSha40(raw: unknown): string | null {
+/** Accepts only lowercase 40-char hex SHAs; rejects git flag-shaped strings before any git I/O. */
+export function validSha40(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const s = raw.trim().toLowerCase();
   return SHA40_RE.test(s) ? s : null;
