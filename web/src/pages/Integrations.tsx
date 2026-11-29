@@ -7,6 +7,7 @@ import { ArgoCd } from "./Integrations/ArgoCd.tsx";
 import { Bitbucket } from "./Integrations/Bitbucket.tsx";
 import { GitHubAccount } from "./Integrations/GitHubAccount.tsx";
 import { ClaudeAccount } from "./Integrations/ClaudeAccount.tsx";
+import { AntigravityNotice, ProviderAccount } from "./Integrations/ProviderAccount.tsx";
 import { GitLabAccount } from "./Integrations/GitLabAccount.tsx";
 import { Kafka } from "./Integrations/Kafka.tsx";
 import { ProjectDatabases } from "./Integrations/ProjectDatabases.tsx";
@@ -40,9 +41,20 @@ export function IntegrationsPage({ me }: { me?: { role?: string } | null } = {})
         </div>
       </section>
       <section className="ig-group">
-        <h3 className="ig-group-title">{t("ig.accounts")}</h3>
+        <h3 className="ig-group-title">
+          {t("ig.ai.title")} <span className="muted small">· {t("ig.ai.hint")}</span>
+        </h3>
         <div className="ig-list">
           <ClaudeAccount {...row("claude")} />
+          <ProviderAccount provider="codex" {...row("codex")} />
+          <ProviderAccount provider="cursor" {...row("cursor")} />
+          <ProviderAccount provider="copilot" {...row("copilot")} />
+          <AntigravityNotice {...row("antigravity")} />
+        </div>
+      </section>
+      <section className="ig-group">
+        <h3 className="ig-group-title">{t("ig.accounts")}</h3>
+        <div className="ig-list">
           <Bitbucket {...row("bitbucket")} />
           <GitHubAccount {...row("github")} />
           <GitLabAccount {...row("gitlab")} />

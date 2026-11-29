@@ -1,3 +1,4 @@
+import { withProviderLogin } from "../../providerAuth.ts";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,7 +14,7 @@ import { writeCursorPolicy } from "./permissions.ts";
 import { isDuplicateAssistant, NdjsonStream, toolCallShape } from "./stream.ts";
 
 /** One-shot text completion for auxiliary calls (ranking, report, test explanation). No tools that mutate. */
-export async function cursorComplete(
+async function cursorCompleteAsOwner(
   prompt: string,
   signal?: AbortSignal,
   options?: { model?: string; timeoutMs?: number; onStream?: CompletionStreamListener },
@@ -121,3 +122,11 @@ export const cursorCompleteRunner: CompletionRunner = async (prompt, options) =>
   model: options.model,
   tokens: null,
 });
+
+/** Runs as the owner's own cursor login (providerAuth.ts); refused before any process starts when there is none. */
+export const cursorComplete = (
+  ...args: Parameters<typeof cursorCompleteAsOwner>
+): ReturnType<typeof cursorCompleteAsOwner> =>
+  withProviderLogin("cursor", () => cursorCompleteAsOwner(...args)) as ReturnType<
+    typeof cursorCompleteAsOwner
+  >;

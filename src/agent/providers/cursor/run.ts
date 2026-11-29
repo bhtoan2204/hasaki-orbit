@@ -1,3 +1,4 @@
+import { withProviderLogin } from "../../providerAuth.ts";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { config } from "../../../config.ts";
@@ -71,7 +72,7 @@ export interface CursorTurnInput {
   /** Claude-only delegation cannot be enforced. The caller should already have rejected it. */
 }
 
-export async function cursorAgentTurn(input: CursorTurnInput): Promise<CursorTurnResult> {
+async function cursorAgentTurnAsOwner(input: CursorTurnInput): Promise<CursorTurnResult> {
   const turnMark = await checkpointMark(input.ctx.attempt.id);
   const usageBase = { ...input.metrics?.tokens };
   const usageCostBase = input.metrics?.cost_usd ?? 0;
@@ -443,3 +444,11 @@ function extraDirs(input: CursorTurnInput): string[] {
   dirs.delete(input.cwd);
   return [...dirs].filter((d) => d && existsSync(d));
 }
+
+/** Runs as the owner's own cursor login (providerAuth.ts); refused before any process starts when there is none. */
+export const cursorAgentTurn = (
+  ...args: Parameters<typeof cursorAgentTurnAsOwner>
+): ReturnType<typeof cursorAgentTurnAsOwner> =>
+  withProviderLogin("cursor", () => cursorAgentTurnAsOwner(...args)) as ReturnType<
+    typeof cursorAgentTurnAsOwner
+  >;

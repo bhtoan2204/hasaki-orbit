@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { copilotConfig } from "../../../config.ts";
 import { agentEnvironment } from "../../environment.ts";
+import { applyProviderLogin, providerLoginKey } from "../../providerAuth.ts";
 import { providerCapabilities } from "../../providerCapabilities.ts";
 import { execution } from "../../../auth/execution.ts";
 
@@ -68,7 +69,7 @@ export function copilotEnv(
   base: NodeJS.ProcessEnv,
   extra: Record<string, string> = {},
 ): NodeJS.ProcessEnv {
-  const out = agentEnvironment(base, "copilot");
+  const out = applyProviderLogin("copilot", agentEnvironment(base, "copilot"));
   if (execution.getStore()?.evaluation?.fixtureAgent) {
     for (const k of Object.keys(out)) if (k.startsWith("FAKE_COPILOT_")) delete out[k];
     out.FAKE_COPILOT_MODE = "ok";
@@ -92,7 +93,7 @@ export async function copilotCapabilities(
     ...copilotConfig(),
     ...(selection ? { model: selection.model, effort: selection.effort } : {}),
   };
-  const key = `${cfg.bin}\u0000${cfg.model}\u0000${cfg.effort}\u0000${process.env.FAKE_COPILOT_MODE ?? ""}`;
+  const key = `${cfg.bin}\u0000${cfg.model}\u0000${cfg.effort}\u0000${process.env.FAKE_COPILOT_MODE ?? ""}\u0000${providerLoginKey()}`;
   if (!force && capCache && capCache.key === key && Date.now() - capCache.at < 5 * 60_000)
     return capCache.value;
   const value = await probe(cfg.bin, cfg.model, cfg.effort);
@@ -121,7 +122,8 @@ export function detectCopilotAuth(env: NodeJS.ProcessEnv = process.env): {
   }
   const legacy = join(homedir(), ".config", "github-copilot", "hosts.json");
   try {
-    if (existsSync(legacy) && statSync(legacy).size > 0)
+    // A private COPILOT_HOME means "this owner's login only": the worker's legacy login file is not theirs.
+    if (!env.COPILOT_HOME && existsSync(legacy) && statSync(legacy).size > 0)
       return { ok: true, auth: "GitHub Account (Worker)" };
   } catch {
     /* ignore */
@@ -176,7 +178,8 @@ async function probe(bin: string, model: string, effort: string): Promise<Copilo
     };
   }
 
-  const authState = detectCopilotAuth(process.env);
+  // The login this probe runs as (the owner's token and private home), not the worker's environment.
+  const authState = detectCopilotAuth(copilotEnv(process.env));
   const models = await modelCatalog(bin);
   if (!authState.ok && !models && !execution.getStore()?.evaluation?.fixtureAgent) {
     return {

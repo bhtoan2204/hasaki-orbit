@@ -2,6 +2,11 @@ import { execFile, type ExecFileException } from "node:child_process";
 import { promisify } from "node:util";
 import { config } from "../../../config.ts";
 import { agentEnvironment } from "../../environment.ts";
+import {
+  applyProviderLogin,
+  providerLoggedInByUser,
+  providerLoginKey,
+} from "../../providerAuth.ts";
 
 const exec = promisify(execFile);
 
@@ -12,19 +17,24 @@ export interface CursorCapability {
   error?: string;
 }
 
-let capabilityCache: CursorCapability | null = null;
+/** One probe result per user: whether the CLI is authenticated depends on whose key it runs with. */
+const capabilityCache = new Map<string, CursorCapability>();
+export function resetCapabilitiesCache() {
+  capabilityCache.clear();
+}
 
 export function cursorBinary(): string {
   return config.agent.cursorBin || "agent";
 }
 
 export function cursorEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return agentEnvironment(env, "cursor");
+  return applyProviderLogin("cursor", agentEnvironment(env, "cursor"));
 }
 
 /** Probe the installed CLI. Cached for the process. Never falls back to Claude. */
 export async function cursorCapabilities(force = false): Promise<CursorCapability> {
-  if (capabilityCache && !force && !config.agent.cursorBin) return capabilityCache;
+  const cached = capabilityCache.get(providerLoginKey());
+  if (cached && !force && !config.agent.cursorBin) return cached;
   const bin = cursorBinary();
   let help = "";
   try {
@@ -62,7 +72,8 @@ export async function cursorCapabilities(force = false): Promise<CursorCapabilit
         error: `Cursor CLI at ${bin} does not advertise ${flag}. This version cannot enforce the platform's execution policy. The platform will not fall back to Claude.`,
       });
   }
-  if (!config.agentEnv.cursorApiKey) {
+  // With the owner's API key the CLI is authenticated by it; `agent status` is only asked without one (test fixture).
+  if (!providerLoggedInByUser("cursor") && !cursorEnv(process.env).CURSOR_API_KEY) {
     try {
       const st = await exec(bin, ["status"], {
         env: cursorEnv(process.env),
@@ -90,6 +101,6 @@ export async function cursorCapabilities(force = false): Promise<CursorCapabilit
 }
 
 function finish(c: CursorCapability): CursorCapability {
-  if (!config.agent.cursorBin) capabilityCache = c;
+  if (!config.agent.cursorBin) capabilityCache.set(providerLoginKey(), c);
   return c;
 }

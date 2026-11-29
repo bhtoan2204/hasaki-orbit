@@ -48,6 +48,8 @@ export type ClaudeAuth =
  * a production process, a missing token resolves to that fixture instead of a refusal.
  */
 let fixtureLogin = config.test.platformTest === "1" && config.system.nodeEnv !== "production";
+/** Whether a missing login resolves to the test fixture (see above). The other providers follow the same switch. */
+export const fixtureLoginEnabled = () => fixtureLogin;
 export function setClaudeFixtureLoginForTests(on: boolean) {
   if (config.test.platformTest !== "1") throw new Error("Claude fixture login is test-only");
   fixtureLogin = on;

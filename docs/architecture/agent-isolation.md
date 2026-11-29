@@ -68,6 +68,11 @@ descendant.
 
 ## Residual exposure (not claimed as isolated)
 
+- With `isolation.mode: "off"`, agents run as the worker's OS user. Users' provider logins are then files that user can
+  read (`dataDir/provider-homes/user-<id>/…`: Codex `auth.json`, Copilot state). The Codex, Copilot and Antigravity
+  command policies refuse commands that name that directory; that is a policy, not a boundary. Run multi-user
+  installations with isolation enforced or one OS account per trust group.
+
 - A kernel, bubblewrap or systemd vulnerability, or a malicious host administrator.
 - The provider credential is held by the Claude CLI process inside that provider's sandbox. Claude Code removes it from
   the shells, hooks and MCP servers it starts (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`, on unless

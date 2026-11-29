@@ -1,3 +1,4 @@
+import { withProviderLogin } from "../../providerAuth.ts";
 import { copilotConfig } from "../../../config.ts";
 import { redactSecrets } from "../../../integrations/redact.ts";
 import { activityLabel, type CompletionStreamListener } from "../../completionStream.ts";
@@ -18,7 +19,7 @@ import { copilotCapabilities, copilotEnv } from "./capabilities.ts";
 import { CopilotStream, classifyCopilotError, type CopilotEvent } from "./stream.ts";
 
 /** One-shot headless auxiliary completion (Phase 10). */
-export async function copilotComplete(
+async function copilotCompleteAsOwner(
   prompt: string,
   opts?: {
     signal?: AbortSignal;
@@ -182,3 +183,11 @@ export async function copilotComplete(
     }),
   };
 }
+
+/** Runs as the owner's own copilot login (providerAuth.ts); refused before any process starts when there is none. */
+export const copilotComplete = (
+  ...args: Parameters<typeof copilotCompleteAsOwner>
+): ReturnType<typeof copilotCompleteAsOwner> =>
+  withProviderLogin("copilot", () => copilotCompleteAsOwner(...args)) as ReturnType<
+    typeof copilotCompleteAsOwner
+  >;

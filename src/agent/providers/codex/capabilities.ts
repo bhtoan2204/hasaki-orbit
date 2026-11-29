@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { execution } from "../../../auth/execution.ts";
 import { codexConfig } from "../../../config.ts";
 import { agentEnvironment } from "../../environment.ts";
+import { applyProviderLogin, providerLoginKey } from "../../providerAuth.ts";
 
 const exec = promisify(execFile);
 
@@ -55,7 +56,7 @@ export function codexEnv(
   base: NodeJS.ProcessEnv,
   extra: Record<string, string> = {},
 ): NodeJS.ProcessEnv {
-  const out = agentEnvironment(base, "codex");
+  const out = applyProviderLogin("codex", agentEnvironment(base, "codex"));
   if (execution.getStore()?.evaluation?.fixtureAgent) {
     for (const k of Object.keys(out)) if (k.startsWith("FAKE_CODEX_")) delete out[k];
     out.FAKE_CODEX_MODE = "ok";
@@ -79,7 +80,7 @@ export async function codexCapabilities(
     ...codexConfig(),
     ...(selection ? { model: selection.model, reasoningEffort: selection.effort } : {}),
   };
-  const key = `${cfg.bin}\u0000${cfg.model}\u0000${cfg.reasoningEffort}`;
+  const key = `${cfg.bin}\u0000${cfg.model}\u0000${cfg.reasoningEffort}\u0000${providerLoginKey()}`;
   if (!force && capCache && capCache.key === key && Date.now() - capCache.at < 5 * 60_000)
     return capCache.value;
   const value = await probe(cfg.bin, cfg.model, cfg.reasoningEffort, force);

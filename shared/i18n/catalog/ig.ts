@@ -212,6 +212,34 @@ export const igMessages: Record<"vi" | "en", Record<string, string>> = {
       "Token được mã hoá khi lưu và không bao giờ hiển thị lại, kể cả với admin. Chỉ tiến trình Claude chạy việc của bạn nhận được nó.",
     "ig.claude.saved": "Đã kết nối Claude Code",
     "ig.claude.usage": "Xem mức sử dụng",
+    "ig.ai.title": "AI providers",
+    "ig.ai.hint":
+      "mỗi người kết nối tài khoản của chính mình; platform không chạy agent bằng tài khoản của server",
+    "ig.ai.summaryOn": "Đã kết nối {when} · dùng tài khoản của bạn",
+    "ig.ai.summaryOff": "Chưa kết nối · provider này chưa chạy được cho bạn",
+    "ig.ai.saved": "Đã kết nối {provider}",
+    "ig.ai.privacy":
+      "Được mã hoá khi lưu và không bao giờ hiển thị lại, kể cả với admin. Chỉ tiến trình chạy việc của bạn nhận được nó.",
+    "ig.ai.codex.body":
+      "Codex chạy bằng đăng nhập ChatGPT của bạn. API key bị từ chối vì tính tiền theo token.",
+    "ig.ai.codex.step1":
+      "Trên máy của bạn, chạy `codex login` và đăng nhập bằng tài khoản ChatGPT.",
+    "ig.ai.codex.step2": "Dán toàn bộ nội dung file ~/.codex/auth.json vào ô dưới đây.",
+    "ig.ai.codex.label": "Nội dung auth.json",
+    "ig.ai.cursor.body": "Cursor chạy bằng API key của tài khoản Cursor của bạn.",
+    "ig.ai.cursor.step1": "Mở Cursor Dashboard → Integrations và tạo một API key.",
+    "ig.ai.cursor.step2": "Dán key vào ô dưới đây và lưu.",
+    "ig.ai.cursor.label": "Cursor API key",
+    "ig.ai.cursor.placeholder": "API key",
+    "ig.ai.copilot.body": "Copilot chạy bằng token GitHub của bạn và tính vào gói Copilot của bạn.",
+    "ig.ai.copilot.step1": "Tạo fine-grained token trên GitHub với quyền Copilot Requests.",
+    "ig.ai.copilot.step2":
+      "Dán token (github_pat_…) vào ô dưới đây. Token classic (ghp_) không dùng được.",
+    "ig.ai.copilot.label": "Token GitHub cho Copilot",
+    "ig.ai.copilot.placeholder": "github_pat_…",
+    "ig.ai.antigravity.summary": "Không kết nối được theo từng người dùng",
+    "ig.ai.antigravity.body":
+      "CLI của Antigravity chỉ đọc đăng nhập Google từ thư mục home và không có cách nào khác để cấp đăng nhập. Vì platform không chạy agent bằng tài khoản của server, provider này hiện không chạy. Hãy dùng provider khác.",
     "ig.gh.summaryOff": "Push và mở pull request trên GitHub",
     "ig.gh.body":
       "Token cá nhân, quyền tối thiểu: fine-grained với Contents (đọc và ghi) và Pull requests trên đúng repository. Token này không cấp quyền trên nền tảng; admin vẫn phải cấp repository cho từng người.",
@@ -542,6 +570,35 @@ export const igMessages: Record<"vi" | "en", Record<string, string>> = {
       "The token is encrypted at rest and never shown again, not even to administrators. Only the Claude process running your work receives it.",
     "ig.claude.saved": "Claude Code connected",
     "ig.claude.usage": "View usage",
+    "ig.ai.title": "AI providers",
+    "ig.ai.hint":
+      "everyone connects their own account; the platform never runs agents on the server's account",
+    "ig.ai.summaryOn": "Connected {when} · runs on your account",
+    "ig.ai.summaryOff": "Not connected · this provider cannot run for you yet",
+    "ig.ai.saved": "{provider} connected",
+    "ig.ai.privacy":
+      "Encrypted at rest and never shown again, not even to administrators. Only the process running your work receives it.",
+    "ig.ai.codex.body":
+      "Codex runs on your ChatGPT sign-in. API keys are refused because they bill per token.",
+    "ig.ai.codex.step1":
+      "On your machine, run `codex login` and sign in with your ChatGPT account.",
+    "ig.ai.codex.step2": "Paste the whole content of ~/.codex/auth.json below.",
+    "ig.ai.codex.label": "Content of auth.json",
+    "ig.ai.cursor.body": "Cursor runs on your Cursor account's API key.",
+    "ig.ai.cursor.step1": "Open the Cursor Dashboard → Integrations and create an API key.",
+    "ig.ai.cursor.step2": "Paste the key below and save.",
+    "ig.ai.cursor.label": "Cursor API key",
+    "ig.ai.cursor.placeholder": "API key",
+    "ig.ai.copilot.body": "Copilot runs on your GitHub token and counts against your Copilot plan.",
+    "ig.ai.copilot.step1":
+      "Create a fine-grained token on GitHub with the Copilot Requests permission.",
+    "ig.ai.copilot.step2":
+      "Paste the token (github_pat_…) below. Classic tokens (ghp_) do not work.",
+    "ig.ai.copilot.label": "GitHub token for Copilot",
+    "ig.ai.copilot.placeholder": "github_pat_…",
+    "ig.ai.antigravity.summary": "Cannot be connected per user",
+    "ig.ai.antigravity.body":
+      "The Antigravity CLI only reads a Google login from the home directory and offers no other way to supply one. Because the platform never runs agents on the server's account, this provider does not run for now. Use another provider.",
     "ig.gh.summaryOff": "Push and open GitHub pull requests",
     "ig.gh.body":
       "Personal token, least privilege: a fine-grained token with Contents (read and write) and Pull requests on that repository only. The token is not a platform grant; an admin still grants each repository.",

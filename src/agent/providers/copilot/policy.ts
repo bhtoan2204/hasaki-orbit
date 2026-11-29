@@ -5,6 +5,11 @@ import { decideNativeInspection } from "../../nativeInspection.ts";
 import { decide, type Decision, type PolicyContext } from "../../toolPolicy.ts";
 
 const SECRET_PATTERNS: Array<[RegExp, string]> = [
+  // The private provider homes of every user (agent/providerAuth.ts): sign-ins that belong to other people.
+  [
+    /provider-homes(\/|\b)/i,
+    "Provider logins of platform users are not readable by workflow steps",
+  ],
   [
     /github-copilot|\.config[/\\]github-copilot/i,
     "GitHub Copilot credentials and configuration are not readable by workflow steps",

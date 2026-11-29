@@ -1,3 +1,4 @@
+import { withProviderLogin } from "../../providerAuth.ts";
 import { type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -93,7 +94,7 @@ function releaseSlot(max: number) {
   }
 }
 
-export async function copilotAgentTurn(input: CopilotTurnInput): Promise<CopilotTurnResult> {
+async function copilotAgentTurnAsOwner(input: CopilotTurnInput): Promise<CopilotTurnResult> {
   if (input.policy.delegation)
     return {
       isError: true,
@@ -551,3 +552,11 @@ export async function copilotAgentTurn(input: CopilotTurnInput): Promise<Copilot
     removeCopilotWorkspaceConfig(input.cwd);
   }
 }
+
+/** Runs as the owner's own copilot login (providerAuth.ts); refused before any process starts when there is none. */
+export const copilotAgentTurn = (
+  ...args: Parameters<typeof copilotAgentTurnAsOwner>
+): ReturnType<typeof copilotAgentTurnAsOwner> =>
+  withProviderLogin("copilot", () => copilotAgentTurnAsOwner(...args)) as ReturnType<
+    typeof copilotAgentTurnAsOwner
+  >;

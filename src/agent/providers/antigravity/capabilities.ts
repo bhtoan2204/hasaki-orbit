@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { antigravityConfig } from "../../../config.ts";
 import { agentEnvironment } from "../../environment.ts";
+import { applyProviderLogin, providerLoginKey } from "../../providerAuth.ts";
 import { providerCapabilities } from "../../providerCapabilities.ts";
 import { execution } from "../../../auth/execution.ts";
 
@@ -48,7 +49,7 @@ export function antigravityEnv(
   base: NodeJS.ProcessEnv,
   extra: Record<string, string> = {},
 ): NodeJS.ProcessEnv {
-  const out = agentEnvironment(base, "antigravity");
+  const out = applyProviderLogin("antigravity", agentEnvironment(base, "antigravity"));
   if (execution.getStore()?.evaluation?.fixtureAgent) {
     for (const k of Object.keys(out)) if (k.startsWith("FAKE_AGY_")) delete out[k];
     out.FAKE_AGY_MODE = "ok";
@@ -72,7 +73,7 @@ export async function antigravityCapabilities(
     ...antigravityConfig(),
     ...(selection ? { model: selection.model, effort: selection.effort } : {}),
   };
-  const key = `${cfg.bin}\u0000${cfg.model}\u0000${cfg.effort}\u0000${process.env.FAKE_AGY_MODE ?? ""}`;
+  const key = `${cfg.bin}\u0000${cfg.model}\u0000${cfg.effort}\u0000${process.env.FAKE_AGY_MODE ?? ""}\u0000${providerLoginKey()}`;
   if (!force && capCache && capCache.key === key && Date.now() - capCache.at < 5 * 60_000)
     return capCache.value;
   const value = await probe(cfg.bin, cfg.model, cfg.effort);

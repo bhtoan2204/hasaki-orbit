@@ -14,11 +14,11 @@ import { currentUserId } from "../auth/execution.ts";
 const QUOTA_TTL_MS = 30 * 60_000;
 const quotaUntil = new Map<string, number>();
 /**
- * Claude runs on each user's own login, so its readiness and quota are that user's: one user reaching their limit or
- * not having connected Claude says nothing about the next user. The other providers use the worker's login.
+ * Every provider runs on each user's own login, so readiness and quota are that user's: one user reaching their limit
+ * or not having connected a provider says nothing about the next user.
  */
 const ownerKey = () => currentUserId() ?? 0;
-const quotaKey = (provider: string) => (provider === "claude" ? `claude:${ownerKey()}` : provider);
+const quotaKey = (provider: string) => `${provider}:${ownerKey()}`;
 
 export interface AgentHealth {
   provider: AgentProvider;

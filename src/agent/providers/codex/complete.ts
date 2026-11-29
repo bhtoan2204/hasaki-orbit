@@ -1,3 +1,4 @@
+import { withProviderLogin } from "../../providerAuth.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -33,7 +34,7 @@ export function lastLine(s: string) {
  * One-shot text completion for auxiliary calls of a Codex run (ranking, report, test-failure explanation). Read-only
  * sandbox in an empty temp directory, no platform tools, ephemeral session. Returns the final agent message.
  */
-export async function codexComplete(
+async function codexCompleteAsOwner(
   prompt: string,
   opts: {
     signal?: AbortSignal;
@@ -161,3 +162,11 @@ export async function codexComplete(
     }),
   };
 }
+
+/** Runs as the owner's own codex login (providerAuth.ts); refused before any process starts when there is none. */
+export const codexComplete = (
+  ...args: Parameters<typeof codexCompleteAsOwner>
+): ReturnType<typeof codexCompleteAsOwner> =>
+  withProviderLogin("codex", () => codexCompleteAsOwner(...args)) as ReturnType<
+    typeof codexCompleteAsOwner
+  >;

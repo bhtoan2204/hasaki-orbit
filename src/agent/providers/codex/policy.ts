@@ -36,6 +36,11 @@ const SHELL = new Set([
 const PATCH = new Set(["apply_patch", "edit", "write", "multiedit"]);
 /** Never read these through the shell, even though the sandbox allows reads: Codex credentials and the per-attempt broker. */
 const SECRET_PATTERNS: Array<[RegExp, string]> = [
+  // The private provider homes of every user (agent/providerAuth.ts): sign-ins that belong to other people.
+  [
+    /provider-homes(\/|\b)/i,
+    "Provider logins of platform users are not readable by workflow steps",
+  ],
   [
     /auth\.json|\.codex(\/|\b)|CODEX_HOME/i,
     "Codex credentials and configuration are not readable by workflow steps",

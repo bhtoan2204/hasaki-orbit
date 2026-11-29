@@ -1,3 +1,4 @@
+import { withProviderLogin } from "../../providerAuth.ts";
 import { antigravityConfig } from "../../../config.ts";
 import { redactSecrets } from "../../../integrations/redact.ts";
 import { activityLabel, type CompletionStreamListener } from "../../completionStream.ts";
@@ -13,7 +14,7 @@ import { antigravityCapabilities, antigravityEnv } from "./capabilities.ts";
 import { AntigravityStream, classifyAntigravityError, type AntigravityEvent } from "./stream.ts";
 
 /** One-shot headless auxiliary completion (Phase 10). */
-export async function antigravityComplete(
+async function antigravityCompleteAsOwner(
   prompt: string,
   opts?: {
     signal?: AbortSignal;
@@ -164,3 +165,11 @@ export async function antigravityComplete(
     }),
   };
 }
+
+/** Runs as the owner's own antigravity login (providerAuth.ts); refused before any process starts when there is none. */
+export const antigravityComplete = (
+  ...args: Parameters<typeof antigravityCompleteAsOwner>
+): ReturnType<typeof antigravityCompleteAsOwner> =>
+  withProviderLogin("antigravity", () => antigravityCompleteAsOwner(...args)) as ReturnType<
+    typeof antigravityCompleteAsOwner
+  >;

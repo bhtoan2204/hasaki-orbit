@@ -1,3 +1,4 @@
+import { withProviderLogin } from "../../providerAuth.ts";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -61,7 +62,7 @@ export interface CodexTurnResult {
   threadId?: string;
 }
 
-export async function codexAgentTurn(input: CodexTurnInput): Promise<CodexTurnResult> {
+async function codexAgentTurnAsOwner(input: CodexTurnInput): Promise<CodexTurnResult> {
   const { ctx, metrics } = input;
   const turnMark = await checkpointMark(ctx.attempt.id);
   const cap = await codexCapabilities(false, {
@@ -480,3 +481,11 @@ export function codexEnvironmentNotes(mode: ToolMode): string {
     "- Finish by calling submit_result with the step's output object. A final chat message alone does not complete the step.",
   ].join("\n");
 }
+
+/** Runs as the owner's own codex login (providerAuth.ts); refused before any process starts when there is none. */
+export const codexAgentTurn = (
+  ...args: Parameters<typeof codexAgentTurnAsOwner>
+): ReturnType<typeof codexAgentTurnAsOwner> =>
+  withProviderLogin("codex", () => codexAgentTurnAsOwner(...args)) as ReturnType<
+    typeof codexAgentTurnAsOwner
+  >;

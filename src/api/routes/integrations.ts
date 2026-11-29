@@ -33,6 +33,15 @@ import {
 import { addGitlabInstance, removeGitlabInstance } from "../../platform/operatorSettings.ts";
 import { claudeStatus, clearClaudeToken, setClaudeToken } from "../../agent/claudeAuth.ts";
 import { invalidateSharedAgentHealth } from "../../agent/health.ts";
+import {
+  clearProviderCredential,
+  CONNECTABLE,
+  isConnectable,
+  providerStatus,
+  setProviderCredential,
+} from "../../agent/providerAuth.ts";
+import { resetProviderProbeCaches } from "../../agent/providerProbes.ts";
+import { HttpError } from "../../http/error.ts";
 import { audit, requireAdmin } from "../../authz/access.ts";
 import {
   backgroundGitStatus,
@@ -43,7 +52,42 @@ import { parseBody } from "../../http/validate.ts";
 import { BitbucketBody, GithubBody, GitlabBody, GitlabSshKeyBody } from "../../http/schemas.ts";
 import type { Route } from "./types.ts";
 
+const connectable = (id: string) => {
+  if (!isConnectable(id)) throw new HttpError(404, "not found");
+  return id;
+};
+
 export const integrationsRoutes: Route[] = [
+  // Each user's own Codex / Cursor / Copilot credential (agent/providerAuth.ts): stored encrypted, never returned.
+  [
+    "GET",
+    /^\/api\/integrations\/providers$/,
+    ({ actor }) => Promise.all(CONNECTABLE.map((p) => providerStatus(p, actor.id))),
+  ],
+  [
+    "POST",
+    /^\/api\/integrations\/providers\/(codex|cursor|copilot)$/,
+    async ({ actor, body, p }) => {
+      const provider = connectable(p[0]);
+      const status = await setProviderCredential(provider, actor.id, body.credential);
+      resetProviderProbeCaches();
+      invalidateSharedAgentHealth();
+      await audit(actor.id, `integration.${provider}.connect`, "user", String(actor.id));
+      return status;
+    },
+  ],
+  [
+    "POST",
+    /^\/api\/integrations\/providers\/(codex|cursor|copilot)\/clear$/,
+    async ({ actor, p }) => {
+      const provider = connectable(p[0]);
+      const status = await clearProviderCredential(provider, actor.id);
+      resetProviderProbeCaches();
+      invalidateSharedAgentHealth();
+      await audit(actor.id, `integration.${provider}.disconnect`, "user", String(actor.id));
+      return status;
+    },
+  ],
   // Each user's own Claude Code subscription token (claude setup-token). Stored encrypted; never returned, not even
   // masked. Saving or removing it is audited without the value.
   ["GET", /^\/api\/integrations\/claude$/, ({ actor }) => claudeStatus(actor.id)],

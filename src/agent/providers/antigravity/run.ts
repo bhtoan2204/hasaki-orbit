@@ -1,3 +1,4 @@
+import { withProviderLogin } from "../../providerAuth.ts";
 import { type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -95,7 +96,7 @@ function releaseSlot(max: number) {
   }
 }
 
-export async function antigravityAgentTurn(
+async function antigravityAgentTurnAsOwner(
   input: AntigravityTurnInput,
 ): Promise<AntigravityTurnResult> {
   if (input.policy.delegation)
@@ -555,3 +556,11 @@ export async function antigravityAgentTurn(
     removeAntigravityWorkspaceConfig(input.cwd);
   }
 }
+
+/** Runs as the owner's own antigravity login (providerAuth.ts); refused before any process starts when there is none. */
+export const antigravityAgentTurn = (
+  ...args: Parameters<typeof antigravityAgentTurnAsOwner>
+): ReturnType<typeof antigravityAgentTurnAsOwner> =>
+  withProviderLogin("antigravity", () => antigravityAgentTurnAsOwner(...args)) as ReturnType<
+    typeof antigravityAgentTurnAsOwner
+  >;
