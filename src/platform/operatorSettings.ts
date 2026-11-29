@@ -135,6 +135,8 @@ const Patch = z
         lsp: z.boolean().optional(),
         radar: z.boolean().optional(),
         semanticRetrieval: z.boolean().optional(),
+        /** Derived reasoning effort: snapshotted onto a run when it starts, so running runs keep what they had. */
+        effortDerivation: z.boolean().optional(),
       })
       .strict()
       .optional(),
@@ -348,6 +350,7 @@ const featureFlags = () => ({
   lsp: config.lsp.enabled,
   radar: config.radar.enabled,
   semanticRetrieval: config.retrieval.semantic.enabled,
+  effortDerivation: config.agent.effortDerivation.enabled,
 });
 
 function writeFeatures(next: OperatorPatch, fb: OperatorPatch) {
@@ -359,6 +362,11 @@ function writeFeatures(next: OperatorPatch, fb: OperatorPatch) {
     next.features,
     "semanticRetrieval",
     base.semanticRetrieval ?? false,
+  );
+  config.agent.effortDerivation.enabled = pick(
+    next.features,
+    "effortDerivation",
+    base.effortDerivation ?? false,
   );
 }
 

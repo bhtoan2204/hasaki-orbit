@@ -1,6 +1,6 @@
 # ADR 0008: CodeAct — read-only programmatic tool calling in the OS sandbox
 
-Status: accepted, behind `codeAct.enabled` (default off; `CODEACT_ENABLED=1`) · Date: 2026-11-21
+Status: accepted, behind `codeAct.enabled` (on by default since 2026-11-30; Settings → Features turns it off) · Date: 2026-11-21
 
 ## Context
 
@@ -50,8 +50,8 @@ args)` and `platform.listTools()` and returns a JSON value.
   `docs/validation/codeact-m3-composition.md`.
 - **Investigation workflow (M4).** `incident-investigation` template; claim provenance verifies `codeact:` refs
   (this run's recorded, finalized calls only) and `observed` assertions against recorded results; the
-  `evidence_report` step re-verifies and reports. Provider bridges (Codex, Cursor) get `CODEACT_ENABLED` /
-  `LSP_ENABLED` from the worker so they offer what the worker enabled. See
+  `evidence_report` step re-verifies and reports. Provider bridges (Codex, Cursor) get `PLATFORM_BRIDGE_CODEACT` /
+  `PLATFORM_BRIDGE_LSP` from the worker so they offer what the worker enabled. See
   `docs/validation/codeact-m4-investigation-workflow.md`.
 - **Disclosure.** When disabled the tool is not advertised (Claude MCP server, stdio bridge, Codex enabled tools) and
   the step prompt does not mention it.

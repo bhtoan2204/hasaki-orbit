@@ -172,8 +172,8 @@ export const COMMIT_TOOL: BridgeTool = {
  */
 export function bridgeCapabilityEnv(): Record<string, string> {
   return {
-    CODEACT_ENABLED: codeActEnabled() ? "1" : "0",
-    LSP_ENABLED: config.lsp.enabled ? "1" : "0",
+    PLATFORM_BRIDGE_CODEACT: codeActEnabled() ? "1" : "0",
+    PLATFORM_BRIDGE_LSP: config.lsp.enabled ? "1" : "0",
   };
 }
 

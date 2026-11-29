@@ -18,6 +18,10 @@ Tính năng bổ sung tầng derive `reasoning_effort` xác định (determinist
   5. Cập nhật `test/step-agent.integration.ts` (khi bật derive) sang kiểm tra `field_sources.reasoning_effort !== "step"`.
 - **Bổ sung bảng chân trị** cho thứ tự ưu tiên và **bảng cổng bật mặc định** (không bịa ngưỡng số).
 
+### Cập nhật 2026-11-30: công tắc nằm ở Settings của admin, không còn ở env
+
+Biến `EFFORT_DERIVATION_ENABLED` đã bị gỡ. Công tắc là `features.effortDerivation` trong operator settings (trang Settings → Tính năng, chỉ admin; có version, rollback và audit như mọi setting khác), ghi lên `config.agent.effortDerivation.enabled` khi lưu và khi instance khác nhận `settings_changed`. Mặc định tắt. Mọi chỗ bên dưới nhắc "cờ env" nay hiểu là công tắc này; cơ chế snapshot lúc tạo run không đổi.
+
 ### Làm rõ khi triển khai PR1 (prompt v6)
 
 Các điểm sau **ghi đè** mô tả cũ trong plan khi triển khai PR1:

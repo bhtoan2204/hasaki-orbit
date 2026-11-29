@@ -1,6 +1,6 @@
 # ADR 0009: Semantic code navigation through language servers
 
-Status: accepted, behind `lsp.enabled` (default off; `LSP_ENABLED=1`) · Date: 2026-11-21
+Status: accepted, behind `lsp.enabled` (on by default since 2026-11-30; Settings → Features turns it off) · Date: 2026-11-21
 
 ## Context
 

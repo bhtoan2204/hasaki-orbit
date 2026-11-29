@@ -195,7 +195,7 @@ test("default changes and disable/re-enable preserve independent provider values
 import { one } from "../src/db/pool.ts";
 import { snapshotEffortDerivation } from "../src/agent/effortDerivation.ts";
 
-test("effort_derivation follows the env flag on load and is never persisted to settings", async () => {
+test("effort_derivation follows the administrator switch on load and is never persisted to settings", async () => {
   const previous = config.agent.effortDerivation.enabled;
   try {
     await q(pool, "DELETE FROM settings WHERE key='agent_configuration'");

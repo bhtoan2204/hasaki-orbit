@@ -96,7 +96,7 @@ const NUMBERS = {
   ],
 } as const;
 const ENDPOINTS = ["argocd", "vault", "kafka", "splunk", "hasakiWorkApi", "hasakiWorkWeb"] as const;
-const FEATURES = ["codeAct", "lsp", "radar", "semanticRetrieval"] as const;
+const FEATURES = ["codeAct", "lsp", "radar", "semanticRetrieval", "effortDerivation"] as const;
 type FeatureId = (typeof FEATURES)[number];
 type View = { effective: Form; saved: Partial<Record<keyof Form, unknown>> };
 

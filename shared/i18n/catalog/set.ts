@@ -46,6 +46,9 @@ export const setMessages: Record<"vi" | "en", Record<string, string>> = {
     "set.feature.semanticRetrieval": "Truy hồi ngữ nghĩa",
     "set.feature.semanticRetrieval.hint":
       "Xếp hạng knowledge bằng embedding qua platform-go; tắt thì chỉ xếp hạng theo từ khoá.",
+    "set.feature.effortDerivation": "Tự suy effort theo profile",
+    "set.feature.effortDerivation.hint":
+      "Khi effort để trống ở mọi cấp, chọn mức theo profile và vai trò (tối đa high). Áp dụng cho run tạo sau khi bật; run đang chạy giữ nguyên.",
     "set.history.title": "Lịch sử cấu hình",
     "set.history.hint":
       "Mỗi lần lưu tạo một phiên bản. Khôi phục một phiên bản cũ sẽ tạo phiên bản mới với nội dung đó; lịch sử không bị sửa.",
@@ -195,6 +198,9 @@ export const setMessages: Record<"vi" | "en", Record<string, string>> = {
     "set.feature.semanticRetrieval": "Semantic retrieval",
     "set.feature.semanticRetrieval.hint":
       "Rank knowledge with embeddings through platform-go; off means lexical ranking only.",
+    "set.feature.effortDerivation": "Derive effort from the profile",
+    "set.feature.effortDerivation.hint":
+      "When effort is empty at every level, pick a level from the profile and role (high at most). Applies to runs created after it is turned on; running runs keep what they had.",
     "set.history.title": "Settings history",
     "set.history.hint":
       "Every save creates a version. Restoring an older one creates a new version with that content; history is never rewritten.",

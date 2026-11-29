@@ -55,18 +55,17 @@ function loadAsync(env: Record<string, string>, expr: string) {
 test("boolean flags accept 1/true/yes/on and 0/false/no/off in any case", async () => {
   const cases: Array<{ name: string; path: string; value: string; expected: string }> = [];
   for (const [name, path] of [
-    ["CODEACT_ENABLED", "config.codeAct.enabled"],
-    ["LSP_ENABLED", "config.lsp.enabled"],
-    ["RADAR_ENABLED", "config.radar.enabled"],
-    ["RETRIEVAL_SEMANTIC_ENABLED", "config.retrieval.semantic.enabled"],
-    ["EFFORT_DERIVATION_ENABLED", "config.agent.effortDerivation.enabled"],
+    // Set by the worker for a provider's bridge process only (bridgeCapabilityEnv), never by an operator.
+    ["PLATFORM_BRIDGE_CODEACT", "config.codeAct.enabled"],
+    ["PLATFORM_BRIDGE_LSP", "config.lsp.enabled"],
+    ["SHARED_RESULTS_PROD_ERRORS", "config.sharedResults.prodErrors"],
   ] as const) {
     for (const value of ["1", "true", "TRUE", "Yes", "on"])
       cases.push({ name, path, value, expected: "true" });
     for (const value of ["0", "false", "No", "OFF"])
       cases.push({ name, path, value, expected: "false" });
   }
-  // 45 fresh processes: a few at a time instead of one after another.
+  // 27 fresh processes: a few at a time instead of one after another.
   let next = 0;
   await Promise.all(
     Array.from({ length: 8 }, async () => {
@@ -80,14 +79,24 @@ test("boolean flags accept 1/true/yes/on and 0/false/no/off in any case", async 
   );
 });
 
-test("EFFORT_DERIVATION_ENABLED defaults to false when unset", () => {
-  assert.equal(load({}, "config.agent.effortDerivation.enabled").out, "false");
+test("feature switches are administrator settings: their old environment variables are not read", () => {
+  for (const [name, path] of [
+    ["EFFORT_DERIVATION_ENABLED", "config.agent.effortDerivation.enabled"],
+    ["CODEACT_ENABLED", "config.codeAct.enabled"],
+    ["LSP_ENABLED", "config.lsp.enabled"],
+    ["RADAR_ENABLED", "config.radar.enabled"],
+    ["RETRIEVAL_SEMANTIC_ENABLED", "config.retrieval.semantic.enabled"],
+  ] as const) {
+    const unset = load({}, path).out;
+    assert.match(unset, /^(true|false)$/, name);
+    assert.equal(load({ [name]: unset === "true" ? "0" : "1" }, path).out, unset, name);
+  }
 });
 
 test("an unrecognised boolean keeps the default and warns", () => {
-  const r = load({ CODEACT_ENABLED: "maybe" }, "config.codeAct.enabled");
+  const r = load({ PLATFORM_BRIDGE_CODEACT: "maybe" }, "config.codeAct.enabled");
   assert.equal(r.out, "false");
-  assert.match(r.err, /Ignoring CODEACT_ENABLED="maybe"/);
+  assert.match(r.err, /Ignoring PLATFORM_BRIDGE_CODEACT="maybe"/);
 });
 
 test("PORT is validated at startup instead of becoming NaN", () => {

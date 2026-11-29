@@ -47,9 +47,12 @@ test("the Codex MCP bridge process learns which optional capabilities are enable
     config.lsp.enabled = false;
     const args = codexArgs({ mode: "analysis", cwd: "/data/agent", scratch: "/tmp/codex-args" });
     const env = args.find((a) => a.startsWith("mcp_servers.platform.env="));
-    assert.match(env ?? "", /CODEACT_ENABLED="1"/);
-    assert.match(env ?? "", /LSP_ENABLED="0"/);
-    assert.deepEqual(bridgeCapabilityEnv(), { CODEACT_ENABLED: "1", LSP_ENABLED: "0" });
+    assert.match(env ?? "", /PLATFORM_BRIDGE_CODEACT="1"/);
+    assert.match(env ?? "", /PLATFORM_BRIDGE_LSP="0"/);
+    assert.deepEqual(bridgeCapabilityEnv(), {
+      PLATFORM_BRIDGE_CODEACT: "1",
+      PLATFORM_BRIDGE_LSP: "0",
+    });
     // What the bridge then advertises follows those flags.
     const { spawnSync } = await import("node:child_process");
     const listed = spawnSync(

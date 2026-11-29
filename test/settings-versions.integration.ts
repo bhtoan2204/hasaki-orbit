@@ -139,3 +139,19 @@ test("the command line can list history and reset when the Settings page cannot 
   await loadOperatorSettings();
   assert.equal(config.lsp.enabled, startup.lsp);
 });
+
+test("the effort derivation switch is an administrator setting: new agent configurations pick it up, clearing turns it off", async () => {
+  const { loadAgentConfiguration } = await import("../src/agent/configurationStore.ts");
+  try {
+    assert.equal(config.agent.effortDerivation.enabled, false);
+    const saved = await saveOperatorSettings({ features: { effortDerivation: true } }, admin);
+    assert.equal(saved.effective.features.effortDerivation, true);
+    assert.equal(config.agent.effortDerivation.enabled, true);
+    assert.equal((await loadAgentConfiguration()).effort_derivation?.mode, "auto");
+    await clearOperatorSettings(admin);
+    assert.equal(config.agent.effortDerivation.enabled, false);
+    assert.equal((await loadAgentConfiguration()).effort_derivation, undefined);
+  } finally {
+    await clearOperatorSettings(admin);
+  }
+});

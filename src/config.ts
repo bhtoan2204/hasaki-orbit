@@ -319,7 +319,7 @@ export interface Config {
   analytics: AnalyticsConfig;
   /**
    * Engineering Radar (src/radar): deterministic detection over stored production-error observations, workflow and CI
-   * failures. Reads only the platform's own database; RADAR_ENABLED=0 turns it off. Intake ingestion additionally
+   * failures. Reads only the platform's own database; Settings → Features turns it off. Intake ingestion additionally
    * needs an intake policy for source "radar".
    */
   radar: { enabled: boolean; intervalSeconds: number; maxSeries: number; maxIngestPerScan: number };
@@ -697,7 +697,7 @@ export interface Config {
   };
   /**
    * LSP semantic navigation (P1-B, ADR 0009): definition/references/symbols/diagnostics/incoming calls from gopls and
-   * the TypeScript language service, over an authorized checkout or run worktree. Off by default (LSP_ENABLED=1).
+   * the TypeScript language service, over an authorized checkout or run worktree. On by default on a running platform; an administrator can turn it off under Settings → Features.
    * Servers run in the OS sandbox; without one only when allowUnsandboxed (operator opt-in). gopls: binary override.
    */
   lsp: {
@@ -712,8 +712,9 @@ export interface Config {
   };
   /**
    * CodeAct (P1-A, ADR 0008): read-only programmatic tool calling. A short JavaScript program runs in the OS sandbox
-   * (no network, no credentials) and reaches read-only registry tools only through the parent broker. Off by default;
-   * unavailable whenever the isolation runtime is (never runs in the worker process). CODEACT_ENABLED=1 turns it on.
+   * (no network, no credentials) and reaches read-only registry tools only through the parent broker. On by default on a
+   * running platform (Settings → Features turns it off); unavailable whenever the isolation runtime is (never runs in
+   * the worker process).
    */
   codeAct: {
     enabled: boolean;
@@ -861,12 +862,18 @@ const isLoopback = (url: string | undefined, fallback: string) => {
  * the rest, one agent or one verification command may take at most a third, and slots are counted so that the limits
  * of every slot of both classes together never exceed it — a full host cannot be overcommitted by its own caps.
  */
-export function supervisionBudget(hostMb: number, cpus: number, env: NodeJS.ProcessEnv) {
+export function supervisionBudget(
+  hostMb: number,
+  cpus: number,
+  env: NodeJS.ProcessEnv,
+  /** Semantic retrieval may run here: on by default on a running platform, and Settings can turn it on at any time. */
+  semantic = false,
+) {
   const reserved =
     1024 +
     512 +
     (isLoopback(env.DATABASE_URL, "postgres://localhost") ? 1024 : 0) +
-    (env.RETRIEVAL_SEMANTIC_ENABLED === "true" &&
+    (semantic &&
     (env.EMBEDDING_PROVIDER ?? "ollama") === "ollama" &&
     isLoopback(env.EMBEDDING_URL, "http://127.0.0.1:11434")
       ? 2048
@@ -884,11 +891,6 @@ export function supervisionBudget(hostMb: number, cpus: number, env: NodeJS.Proc
   );
   return { reservedMb: reserved, workloadMb, agentMb, verifyMb, slots: { agent, verification } };
 }
-const BUDGET = supervisionBudget(
-  Math.floor(totalmem() / 1048576),
-  availableParallelism(),
-  process.env,
-);
 
 /**
  * Running platform (not the test suites): the platform-go engines, code intelligence and semantic retrieval are on by
@@ -897,6 +899,12 @@ const BUDGET = supervisionBudget(
  */
 const LIVE = process.env.PLATFORM_TEST !== "1";
 const ENGINE = LIVE ? ("go" as const) : ("typescript" as const);
+const BUDGET = supervisionBudget(
+  Math.floor(totalmem() / 1048576),
+  availableParallelism(),
+  process.env,
+  LIVE,
+);
 
 const defaults: Config = {
   auth: {},
@@ -1105,7 +1113,7 @@ const defaults: Config = {
     requiredChecks: {},
   },
   lsp: {
-    enabled: false,
+    enabled: LIVE,
     allowUnsandboxed: false,
     gopls: "",
     maxSessions: 4,
@@ -1115,7 +1123,7 @@ const defaults: Config = {
     maxResults: 50,
   },
   codeAct: {
-    enabled: false,
+    enabled: LIVE,
     timeoutMs: 20000,
     maxCodeBytes: 16384,
     maxOutputBytes: 16000,
@@ -1384,12 +1392,10 @@ function load(): Config {
     "analytics.timeoutMs",
     integer("ANALYTICS_TIMEOUT_MS", cfg.analytics.timeoutMs, 1, 3_600_000),
   );
-  cfg.codeAct.enabled = flag("CODEACT_ENABLED", cfg.codeAct.enabled);
-  cfg.agent.effortDerivation.enabled = flag(
-    "EFFORT_DERIVATION_ENABLED",
-    cfg.agent.effortDerivation.enabled,
-  );
-  cfg.lsp.enabled = flag("LSP_ENABLED", cfg.lsp.enabled);
+  // Not operator configuration (that is Settings → Features): a provider's MCP bridge process is told by the worker
+  // that started it which optional capabilities are on (bridgeCapabilityEnv). It has no database to read them from.
+  cfg.codeAct.enabled = flag("PLATFORM_BRIDGE_CODEACT", cfg.codeAct.enabled);
+  cfg.lsp.enabled = flag("PLATFORM_BRIDGE_LSP", cfg.lsp.enabled);
   if (process.env.PROD_SLOW_THRESHOLD_MS)
     cfg.prodErrors.slowThresholdMs = Math.max(0, Number(process.env.PROD_SLOW_THRESHOLD_MS) || 0);
   cfg.prodErrors.extraLevels = flag("PROD_ERRORS_EXTRA_LEVELS", cfg.prodErrors.extraLevels);
@@ -1423,7 +1429,6 @@ function load(): Config {
       .map((x) => x.trim())
       .filter(Boolean);
   const semantic = cfg.retrieval.semantic;
-  cfg.radar.enabled = flag("RADAR_ENABLED", cfg.radar.enabled);
   const shared = cfg.sharedResults;
   shared.prodErrors = flag("SHARED_RESULTS_PROD_ERRORS", shared.prodErrors);
   shared.codeAssessment = flag("SHARED_RESULTS_CODE_ASSESSMENT", shared.codeAssessment);
@@ -1466,7 +1471,6 @@ function load(): Config {
   );
   if (process.env.RADAR_INTERVAL_SECONDS)
     cfg.radar.intervalSeconds = Math.max(60, Number(process.env.RADAR_INTERVAL_SECONDS) || 300);
-  semantic.enabled = flag("RETRIEVAL_SEMANTIC_ENABLED", semantic.enabled);
   if (process.env.RETRIEVAL_SEMANTIC_URL) semantic.url = process.env.RETRIEVAL_SEMANTIC_URL;
   if (process.env.RETRIEVAL_SEMANTIC_TIMEOUT_MS)
     semantic.timeoutMs = Number(process.env.RETRIEVAL_SEMANTIC_TIMEOUT_MS);

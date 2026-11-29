@@ -12,13 +12,13 @@ Radar finding ─► Intake candidate ─► investigation run ─► impact ana
 `test/engineering-intelligence.integration.ts` exercises that contract end to end, and checks that each part keeps
 working when the others are disabled.
 
-| Capability                | Code                                                                                                         | Data                                                                               | Turn on                                                                                             |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Proof-of-Fix              | `src/agent/proofOfFix.ts`, `src/workflow/proofOfFixStep.ts`, `src/agent/rootCause.ts`, `src/agent/verify.ts` | `fix_proofs` (098)                                                                 | Built into the `bug-investigation` and `incident-investigation` templates                           |
-| Engineering Radar         | `src/radar/detect.ts`, `src/radar/scan.ts`                                                                   | `radar_findings`, `radar_scans`, `radar_series_state`, intake source `radar` (099) | On by default (`RADAR_ENABLED=0` turns it off). An intake policy for source `radar` feeds the queue |
-| Cross-repository impact   | `src/impact/contracts.ts`, `index.ts`, `analyze.ts`, `step.ts`                                               | `impact_contracts`, `impact_index_state` (100)                                     | Always available (chat tool, API, `impact` step)                                                    |
-| Evaluation-driven routing | `src/routing/adaptive.ts`, hook in `src/eval/optimization.ts`                                                | `adaptive_routing_preferences`; decisions in `agent_optimization_decisions` (101)  | Opt-in per owner: `POST /api/routing/preference`                                                    |
-| Causal memory             | `src/memory/causal.ts`                                                                                       | `causal_memories`, `causal_memory_versions` (102)                                  | Automatic after every `proof_of_fix` step of an owned run                                           |
+| Capability                | Code                                                                                                         | Data                                                                               | Turn on                                                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Proof-of-Fix              | `src/agent/proofOfFix.ts`, `src/workflow/proofOfFixStep.ts`, `src/agent/rootCause.ts`, `src/agent/verify.ts` | `fix_proofs` (098)                                                                 | Built into the `bug-investigation` and `incident-investigation` templates                             |
+| Engineering Radar         | `src/radar/detect.ts`, `src/radar/scan.ts`                                                                   | `radar_findings`, `radar_scans`, `radar_series_state`, intake source `radar` (099) | On by default (Settings → Features turns it off). An intake policy for source `radar` feeds the queue |
+| Cross-repository impact   | `src/impact/contracts.ts`, `index.ts`, `analyze.ts`, `step.ts`                                               | `impact_contracts`, `impact_index_state` (100)                                     | Always available (chat tool, API, `impact` step)                                                      |
+| Evaluation-driven routing | `src/routing/adaptive.ts`, hook in `src/eval/optimization.ts`                                                | `adaptive_routing_preferences`; decisions in `agent_optimization_decisions` (101)  | Opt-in per owner: `POST /api/routing/preference`                                                      |
+| Causal memory             | `src/memory/causal.ts`                                                                                       | `causal_memories`, `causal_memory_versions` (102)                                  | Automatic after every `proof_of_fix` step of an owned run                                             |
 
 ---
 
@@ -347,7 +347,7 @@ handling, exact-match recall, and promotion through proposals.
 - **Reconcile tick tasks:** `radarTick` (interval-gated, single-flight through an advisory lock) and causal invalidation
   (every 30 minutes).
 - **Turning things off:**
-  - `RADAR_ENABLED=0`.
+  - Settings → Features → Engineering Radar (administrators).
   - Delete or disable the radar intake policy (detection continues, ingestion stops).
   - Routing: `{"enabled": false}`.
   - Proof-of-Fix and impact steps: remove them from a custom workflow definition.

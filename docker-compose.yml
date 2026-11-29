@@ -105,7 +105,6 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
       # platform-go is its own service: the server calls it by name and does not start a copy of its own.
       RETRIEVAL_SEMANTIC_URL: http://platform-go:4646
-      RETRIEVAL_SEMANTIC_ENABLED: ${RETRIEVAL_SEMANTIC_ENABLED:-true}
       RETRIEVAL_INTERNAL_TOKEN: ${RETRIEVAL_INTERNAL_TOKEN:?set RETRIEVAL_INTERNAL_TOKEN (32+ characters) in .env}
       # platform-go calls back from its own container; the bearer token above still guards /internal/.
       INTERNAL_API_ALLOW_NONLOOPBACK: "true"
