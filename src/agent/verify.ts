@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { stripVTControlCharacters } from "node:util";
 import { verificationReplay } from "../workflow/replay.ts";
 import { fileURLToPath } from "node:url";
@@ -829,11 +830,37 @@ export async function beforeAfterProof(
       await requiredTestTargets([{ repo: w.repo, path: fixed }], [id], false, raced)
     ).targets.get(w.repo)?.[0];
     if (!fixedTarget) return unmeasured("the test cannot be resolved on the fixed commit");
-    const b = requiredTestStatus((await run(before.command, tmp)).output, before);
+    // Every run is kept as evidence: the command, its exit code and a digest of its output, next to the status read
+    // from the test report. The status decides; the exit code must not contradict it.
+    const runs: NonNullable<import("./rootCause.ts").RegressionProof["runs"]> = [];
+    const measure = async (
+      phase: "before" | "before_repeat" | "after",
+      target: NonNullable<typeof before>,
+      cwd: string,
+    ) => {
+      const started = Date.now();
+      const result = await run(target.command, cwd);
+      const status = requiredTestStatus(result.output, target);
+      runs.push({
+        phase,
+        command: target.command,
+        exit_code: result.code,
+        status,
+        duration_ms: Date.now() - started,
+        output_sha256: createHash("sha256").update(result.output).digest("hex"),
+      });
+      return status;
+    };
+    const b = await measure("before", before, tmp);
     // Attribution: the failure must reproduce. A second pre-fix run only when the first one failed.
-    const b2 =
-      b === "failed" ? requiredTestStatus((await run(before.command, tmp)).output, before) : null;
-    const a = requiredTestStatus((await run(fixedTarget.command, fixed)).output, fixedTarget);
+    const b2 = b === "failed" ? await measure("before_repeat", before, tmp) : null;
+    const a = await measure("after", fixedTarget, fixed);
+    const contradiction = runs.find(
+      (r) =>
+        r.exit_code != null &&
+        ((r.status === "failed" && r.exit_code === 0) ||
+          (r.status === "passed" && r.exit_code !== 0)),
+    );
     const proof = {
       repo: w.repo,
       test_id: id,
@@ -844,7 +871,14 @@ export async function beforeAfterProof(
       before: b,
       before_repeat: b2,
       after: a,
+      runs,
     };
+    if (contradiction)
+      return {
+        ...proof,
+        status: "invalid",
+        reason: `the ${contradiction.phase} run's exit code (${contradiction.exit_code}) contradicts its test report (${contradiction.status}): the result cannot be trusted`,
+      };
     if (b === "failed" && b2 === "failed" && a === "passed")
       return {
         ...proof,
@@ -1629,6 +1663,9 @@ export function verificationSummary(cfg: VerifyConfig, res: LoopResult<unknown>)
           tested_state,
           contract_revision,
           required_tests,
+          test_evidence,
+          duration_ms,
+          commit_sha,
           slop,
         }) => ({
           repo,
@@ -1650,6 +1687,10 @@ export function verificationSummary(cfg: VerifyConfig, res: LoopResult<unknown>)
           tested_state,
           contract_revision,
           required_tests,
+          // What makes a pass checkable afterwards (verificationVerdict.ts): the tests that provably ran, and where.
+          test_evidence,
+          duration_ms,
+          commit_sha,
           ...(slop ? { slop: { ...slop, findings: slop.findings.slice(0, 50) } } : {}),
         }),
       ) ?? [],

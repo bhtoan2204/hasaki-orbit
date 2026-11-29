@@ -67,6 +67,24 @@ test("the same test fails on the pre-fix source and passes on the fix: verified,
   assert.equal(proof.head_sha, head);
   assert.equal(proof.base_sha, git(dir, "rev-parse", "origin/main"));
   assert.deepEqual(proof.reverted_files, ["src/phone.js"]);
+  // Each measured run is evidence of its own: the command, how it exited and a digest of what it printed.
+  assert.deepEqual(
+    proof.runs?.map((r) => [r.phase, r.status, r.exit_code === 0]),
+    [
+      ["before", "failed", false],
+      ["before_repeat", "failed", false],
+      ["after", "passed", true],
+    ],
+  );
+  assert.ok(proof.runs!.every((r) => /^[0-9a-f]{64}$/.test(r.output_sha256) && r.command));
+  // A run whose exit code contradicts its test report cannot be trusted, whichever way it points.
+  const lying = await beforeAfterProof(
+    { repo: "r", path: dir, baseBranch: "main" },
+    "r::test/phone.test.js",
+    async (command, cwd) => ({ ...(await shell(command, cwd)), code: 0 }),
+  );
+  assert.equal(lying.status, "invalid");
+  assert.match(lying.reason, /before run's exit code \(0\) contradicts its test report \(failed\)/);
   assert.equal(git(dir, "status", "--porcelain"), "");
   assert.equal(git(dir, "rev-parse", "HEAD"), head);
   assert.equal(git(dir, "worktree", "list").split("\n").length, 1, "temporary worktree removed");

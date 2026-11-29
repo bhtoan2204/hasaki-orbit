@@ -8,6 +8,8 @@ import { startRun } from "../src/workflow/engine.ts";
 import { workItems } from "../src/workitems/service.ts";
 import { runTrajectory, windowScorecard, workItemScorecard } from "../src/eval/trajectoryStore.ts";
 import { createRunComparison, runComparison } from "../src/eval/runComparison.ts";
+import { verdictGate } from "../src/workflow/executors/builtin.ts";
+import { config } from "../src/config.ts";
 
 let owner = 0;
 let other = 0;
@@ -139,6 +141,9 @@ test("the same work item under two models: the trace tells them apart even thoug
     pull_requests: 1,
   });
 
+  // The fixture stored only attempt metrics, no platform-measured step output: nothing verifies the change.
+  assert.equal(clean.verification?.verdict, "INCONCLUSIVE");
+  assert.ok(clean.verification!.missing.some((m) => /no platform verification result/.test(m)));
   const skipped = await runTrajectory(shortcut);
   assert.equal(skipped.verdict, "violations");
   assert.deepEqual(
@@ -316,4 +321,92 @@ test("a role that may not run a workflow cannot start a comparison of it either"
     (await q(pool, "SELECT 1 FROM run_comparisons WHERE work_item_id = $1", [item])).length,
     0,
   );
+});
+
+test("verdict gate: a pull request needs a VERIFIED verdict; an administrator can turn the gate off", async () => {
+  const HEAD = "a".repeat(40);
+  const runId = await finishedRun({
+    model: "opus",
+    verified: true,
+    testStatus: "COMPLETED",
+    cost: 1,
+    duplicates: 0,
+  });
+  const steps = async () =>
+    (
+      await q<{ key: string; type: string; status: string; output: unknown }>(
+        pool,
+        "SELECT key, type, status, output FROM workflow_steps WHERE run_id = $1 ORDER BY position",
+        [runId],
+      )
+    ).map((s) => ({ ...s, independent: s.key === "review" }));
+  const publish = { "traj-repo": { head: HEAD, branchTip: HEAD, equivalent: [] } };
+  const previous = config.verification.verdictGate;
+  try {
+    // The run completed and has a pull request step, but nothing the platform measured is stored.
+    config.verification.verdictGate = true;
+    const blocked = await verdictGate(runId, await steps(), publish);
+    assert.equal(blocked.length, 1);
+    assert.match(blocked[0], /verification verdict is INCONCLUSIVE, not VERIFIED/);
+    assert.match(blocked[0], /no platform verification result/);
+    assert.match(blocked[0], /Settings → Features/);
+    config.verification.verdictGate = false;
+    assert.deepEqual(
+      await verdictGate(runId, await steps(), publish),
+      [],
+      "gate off: not consulted",
+    );
+
+    // The same run with what a real verification stores, and an independent PASS on that commit.
+    config.verification.verdictGate = true;
+    await q(pool, "UPDATE workflow_steps SET output = $2 WHERE run_id = $1 AND key = 'implement'", [
+      runId,
+      JSON.stringify({
+        verification: {
+          passed: true,
+          last: [
+            {
+              repo: "traj-repo",
+              status: "passed",
+              passed: true,
+              exit_code: 0,
+              test_evidence: { executed: 7, skipped: 0, marker: true },
+              tested_state: { head: HEAD, fingerprint: "f" },
+              weakened: [],
+              suspected: [],
+              needs_review: false,
+            },
+          ],
+        },
+        tested_heads: { "traj-repo": HEAD },
+      }),
+    ]);
+    await q(pool, "UPDATE workflow_steps SET output = $2 WHERE run_id = $1 AND key = 'test'", [
+      runId,
+      JSON.stringify({ passed: true }),
+    ]);
+    const withoutReview = await verdictGate(runId, await steps(), publish);
+    assert.match(withoutReview[0], /verdict is PARTIAL.*no independent review/);
+    const reviewed = [
+      ...(await steps()),
+      {
+        key: "review",
+        type: "agent",
+        status: "COMPLETED",
+        independent: true,
+        // Judged before a rebase: the pre-publish gate established it is the same change as the pushed head.
+        output: { verdict: "PASS", verified_heads: { "traj-repo": "b".repeat(40) } },
+      },
+    ];
+    assert.match((await verdictGate(runId, reviewed, publish))[0], /judged another commit/);
+    assert.deepEqual(
+      await verdictGate(runId, reviewed, {
+        "traj-repo": { head: HEAD, branchTip: HEAD, equivalent: ["b".repeat(40)] },
+      }),
+      [],
+      "VERIFIED: the pull request may be opened",
+    );
+  } finally {
+    config.verification.verdictGate = previous;
+  }
 });

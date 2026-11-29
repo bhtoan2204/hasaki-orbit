@@ -14,6 +14,7 @@ interface ScorecardRow {
   task_success_rate: Rate;
   success_basis: "graded" | "completed_and_clean" | "mixed";
   verification_pass_rate: Rate;
+  verified_rate: Rate;
   regression_rate: Rate;
   false_positive_rate: Rate;
   tool_efficiency: Rate;
@@ -40,6 +41,7 @@ export function ScorecardTable({ data }: { data: Scorecard }) {
   const columns: Array<[label: string, tip: string, value: (r: ScorecardRow) => string]> = [
     [t("sc.success"), t("sc.successTip"), (r) => pct(r.task_success_rate)],
     [t("sc.verification"), t("sc.verificationTip"), (r) => pct(r.verification_pass_rate)],
+    [t("sc.verified"), t("sc.verifiedTip"), (r) => pct(r.verified_rate)],
     [t("sc.regression"), t("sc.regressionTip"), (r) => pct(r.regression_rate)],
     [t("sc.falsePositive"), t("sc.falsePositiveTip"), (r) => pct(r.false_positive_rate)],
     [
@@ -175,6 +177,22 @@ interface Trajectory {
     review_steps: number;
     pull_requests: number;
   };
+  /** Evidence-only verdict of the change; null when the run changed no code. */
+  verification: {
+    verdict: "VERIFIED" | "PARTIAL" | "INCONCLUSIVE" | "FAILED";
+    reasons: string[];
+    missing: string[];
+    reproduction: string;
+    evidence: Array<{
+      source: string;
+      kind: string;
+      step: string;
+      repository: string | null;
+      commit: string | null;
+      exit_code: number | null;
+      detail: string;
+    }>;
+  } | null;
 }
 
 /** On a run: how it got to its result. Shown only when something was checked or found. */
@@ -184,11 +202,18 @@ export function TrajectoryCard({ runId, finished }: { runId: number; finished: b
   if (!data) return null;
   const c = data.checked;
   if (!data.findings.length && !c.coding_steps && !c.test_steps && !c.review_steps) return null;
+  const v = data.verification;
+  const tone =
+    v?.verdict === "FAILED" || data.verdict === "violations"
+      ? "--st-err"
+      : v && v.verdict !== "VERIFIED"
+        ? "--st-wait"
+        : "--st-ok";
   return (
     <div
       className="card"
       style={{
-        borderLeft: `4px solid var(${data.verdict === "clean" ? "--st-ok" : "--st-err"})`,
+        borderLeft: `4px solid var(${tone})`,
       }}
     >
       <div className="card-head">
@@ -204,6 +229,39 @@ export function TrajectoryCard({ runId, finished }: { runId: number; finished: b
           prs: c.pull_requests,
         })}
       </p>
+      {v && (
+        <div className="small">
+          <b>
+            {t("sc.verificationVerdict")}: {v.verdict}
+          </b>{" "}
+          · {t(`sc.reproduction.${v.reproduction}`)}
+          <div className="muted">{v.reasons.join("; ")}</div>
+          {v.missing.length > 0 && (
+            <>
+              <div>{t("sc.verificationMissing")}</div>
+              <ul>
+                {v.missing.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {v.evidence.length > 0 && (
+            <details>
+              <summary>{t("sc.verificationEvidence", { n: v.evidence.length })}</summary>
+              <ul className="mono">
+                {v.evidence.map((e) => (
+                  <li key={`${e.kind}:${e.step}:${e.repository}`}>
+                    [{e.source}] {e.step}
+                    {e.repository ? ` · ${e.repository}` : ""}
+                    {e.commit ? ` @ ${e.commit.slice(0, 12)}` : ""}: {e.detail}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
       {data.findings.length > 0 && (
         <ul className="small">
           {data.findings.map((f) => (

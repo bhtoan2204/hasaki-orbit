@@ -58,6 +58,9 @@ export const setMessages: Record<"vi" | "en", Record<string, string>> = {
     "set.feature.semanticRetrieval": "Truy hồi ngữ nghĩa",
     "set.feature.semanticRetrieval.hint":
       "Xếp hạng knowledge bằng embedding qua platform-go; tắt thì chỉ xếp hạng theo từ khoá.",
+    "set.feature.verdictGate": "Chặn PR khi chưa VERIFIED",
+    "set.feature.verdictGate.hint":
+      "PR chỉ được mở khi verdict kiểm chứng là VERIFIED: test do platform đo trên đúng commit, review độc lập PASS, và bản sửa lỗi có tái hiện trước khi sửa. Tắt thì PR chỉ còn qua các cổng cũ.",
     "set.feature.effortDerivation": "Tự suy effort theo profile",
     "set.feature.effortDerivation.hint":
       "Khi effort để trống ở mọi cấp, chọn mức theo profile và vai trò (tối đa high). Áp dụng cho run tạo sau khi bật; run đang chạy giữ nguyên.",
@@ -222,6 +225,9 @@ export const setMessages: Record<"vi" | "en", Record<string, string>> = {
     "set.feature.semanticRetrieval": "Semantic retrieval",
     "set.feature.semanticRetrieval.hint":
       "Rank knowledge with embeddings through platform-go; off means lexical ranking only.",
+    "set.feature.verdictGate": "Block PRs that are not VERIFIED",
+    "set.feature.verdictGate.hint":
+      "A pull request is opened only when the verification verdict is VERIFIED: platform-measured tests on the published commit, an independent PASS and, for a defect fix, a pre-fix reproduction. Off: only the earlier gates apply.",
     "set.feature.effortDerivation": "Derive effort from the profile",
     "set.feature.effortDerivation.hint":
       "When effort is empty at every level, pick a level from the profile and role (high at most). Applies to runs created after it is turned on; running runs keep what they had.",

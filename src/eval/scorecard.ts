@@ -11,6 +11,8 @@ export interface EvaluatedTask {
   task: string;
   variant: string;
   trajectory: TrajectoryEvaluation;
+  /** Evidence-only verification verdict of the change (agent/verificationVerdict.ts); null when no code changed. */
+  verification?: "VERIFIED" | "PARTIAL" | "INCONCLUSIVE" | "FAILED" | null;
   /** Graded benchmark tasks only (hidden acceptance tests); null for ordinary runs. */
   graded: { correct: boolean | null; regression: boolean | null; verdict: string | null } | null;
 }
@@ -33,6 +35,11 @@ export interface ScorecardRow {
   task_success_rate: Rate;
   success_basis: "graded" | "completed_and_clean" | "mixed";
   verification_pass_rate: Rate;
+  /**
+   * Changes whose final verdict is VERIFIED: platform evidence on the tested commit, an independent PASS on that
+   * commit and, for a defect fix, a pre-fix reproduction. Stricter than verification_pass_rate (tests passed).
+   */
+  verified_rate: Rate;
   /** Graded tasks whose existing tests broke. Not measurable outside benchmarks. */
   regression_rate: Rate;
   /** The reviewer rejected work the hidden tests accept. Not measurable outside benchmarks. */
@@ -83,6 +90,10 @@ export function scorecard(tasks: EvaluatedTask[]): ScorecardRow[] {
         verification_pass_rate: rate(
           verified.filter((m) => m.verification_passed).length,
           verified.length,
+        ),
+        verified_rate: rate(
+          rows.filter((r) => r.verification === "VERIFIED").length,
+          rows.filter((r) => r.verification != null).length,
         ),
         regression_rate: rate(
           regressionChecked.filter((r) => r.graded!.regression).length,

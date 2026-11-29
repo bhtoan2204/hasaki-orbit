@@ -1,4 +1,9 @@
 import { isVerificationCommand, verificationReplay } from "../replay.ts";
+import {
+  buildVerificationVerdict,
+  verdictInputFromSteps,
+  type VerificationVerdict,
+} from "../../agent/verificationVerdict.ts";
 import { proofOfFixStep } from "../proofOfFixStep.ts";
 import { impactAnalysisStep } from "../../impact/step.ts";
 import { fileURLToPath } from "node:url";
@@ -1331,6 +1336,45 @@ export const integrationExecutor: StepExecutor = {
 
 // ---------------------------------------------------------------- git_pull_request
 
+/**
+ * The verdict gate (Settings → Features, on by default): a pull request is opened only for a change whose
+ * evidence-only verdict is VERIFIED — platform-measured tests on the published commit, an independent PASS on that
+ * commit and, for a defect fix, a pre-fix reproduction. Everything the verdict is short of is listed, so the block
+ * says what to do. A run that changed no code has no verdict and is not gated.
+ */
+export async function verdictGate(
+  runId: number,
+  steps: Array<{
+    key: string;
+    type: string;
+    status: string;
+    output?: unknown;
+    independent: boolean;
+  }>,
+  publish: Record<string, Pick<PublishState, "head" | "branchTip" | "equivalent">>,
+): Promise<string[]> {
+  if (!config.verification.verdictGate) return [];
+  const proof = await one<{ verdict: VerificationVerdict }>(
+    pool,
+    "SELECT verdict FROM fix_proofs WHERE run_id = $1 ORDER BY id DESC LIMIT 1",
+    [runId],
+  );
+  const equivalent = Object.fromEntries(
+    Object.entries(publish).map(([repo, p]) => [
+      repo,
+      [p.head, p.branchTip, ...(p.equivalent ?? [])].filter(Boolean),
+    ]),
+  );
+  const report = buildVerificationVerdict(
+    verdictInputFromSteps(steps, proof?.verdict ?? null, equivalent),
+  );
+  if (!report || report.verdict === "VERIFIED") return [];
+  const short = [...(report.verdict === "FAILED" ? report.reasons : []), ...report.missing];
+  return [
+    `verification verdict is ${report.verdict}, not VERIFIED (${short.slice(0, 6).join("; ")}). An administrator can turn this gate off in Settings → Features`,
+  ];
+}
+
 /** PR title/summary/decisions for one repo, from the content step's output (shared with the PR preview). */
 interface PrContent {
   title?: unknown;
@@ -1644,6 +1688,7 @@ export const pullRequestExecutor: StepExecutor = {
           tested: publicationTested,
         }),
         ...(verifiers.length ? verificationGate(verifiers, publish) : []),
+        ...(await verdictGate(ctx.run.id, steps, publish)),
       ]),
     ];
     if (problems.length) {

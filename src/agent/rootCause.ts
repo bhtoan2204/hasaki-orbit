@@ -501,6 +501,15 @@ export interface RegressionProof {
   /** Second pre-fix run (only after a first failure): attribution needs the failure to repeat. */
   before_repeat?: string | null;
   after?: string;
+  /** Each measured run: what was executed, how it exited and a digest of what it printed. */
+  runs?: Array<{
+    phase: "before" | "before_repeat" | "after";
+    command: string;
+    exit_code: number | null;
+    status: string | null;
+    duration_ms: number;
+    output_sha256: string;
+  }>;
 }
 
 /** Why a proof does not count, or null when it does: wrong result, or measured on another commit than the one tested. */

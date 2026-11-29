@@ -142,6 +142,8 @@ const Patch = z
         semanticRetrieval: z.boolean().optional(),
         /** Derived reasoning effort: snapshotted onto a run when it starts, so running runs keep what they had. */
         effortDerivation: z.boolean().optional(),
+        /** A pull request needs a VERIFIED verification verdict. */
+        verdictGate: z.boolean().optional(),
       })
       .strict()
       .optional(),
@@ -357,6 +359,7 @@ const featureFlags = () => ({
   radar: config.radar.enabled,
   semanticRetrieval: config.retrieval.semantic.enabled,
   effortDerivation: config.agent.effortDerivation.enabled,
+  verdictGate: config.verification.verdictGate,
 });
 
 function writeFeatures(next: OperatorPatch, fb: OperatorPatch) {
@@ -374,6 +377,7 @@ function writeFeatures(next: OperatorPatch, fb: OperatorPatch) {
     "effortDerivation",
     base.effortDerivation ?? false,
   );
+  config.verification.verdictGate = pick(next.features, "verdictGate", base.verdictGate ?? true);
 }
 
 export function applyOperator(next: OperatorPatch) {

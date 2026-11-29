@@ -2,6 +2,12 @@ import { createHash } from "node:crypto";
 import { one, pool, q } from "../db/pool.ts";
 import { HttpError } from "../http/error.ts";
 import { evaluateTrajectory, type Trace, type TraceAttempt, type TraceStep } from "./trajectory.ts";
+import {
+  buildVerificationVerdict,
+  verdictInputFromSteps,
+  type VerdictReport,
+  type VerificationVerdict,
+} from "../agent/verificationVerdict.ts";
 import { scorecard, sharedTasks, type EvaluatedTask } from "./scorecard.ts";
 
 /**
@@ -32,7 +38,7 @@ interface RunRow {
 const sum = (calls: Record<string, number> | undefined) =>
   Object.values(calls ?? {}).reduce((a, b) => a + (Number(b) || 0), 0);
 
-type LoadedTrace = Trace & { row: RunRow; skills: Set<string> };
+type LoadedTrace = Trace & { row: RunRow; skills: Set<string>; verification: VerdictReport | null };
 
 async function loadTraces(runIds: number[]): Promise<Map<number, LoadedTrace>> {
   const out = new Map<number, LoadedTrace>();
@@ -85,6 +91,7 @@ async function loadTraces(runIds: number[]): Promise<Map<number, LoadedTrace>> {
     out.set(Number(r.id), {
       row: r,
       skills: new Set(),
+      verification: null,
       run: { id: Number(r.id), status: r.status, workflow: r.workflow },
       steps: [],
       attempts: [],
@@ -114,6 +121,38 @@ async function loadTraces(runIds: number[]): Promise<Map<number, LoadedTrace>> {
       if (s?.key) trace?.skills.add(`${s.key}@${s.version ?? "?"}`);
   }
   for (const { run_id, ...p } of prs) out.get(Number(run_id))?.pull_requests.push(p);
+  // The verification verdict reads stored step outputs: what the platform measured, never what an agent said.
+  const [outputs, proofs] = await Promise.all([
+    q<{
+      run_id: number;
+      key: string;
+      type: string;
+      status: string;
+      independent: boolean;
+      review: boolean;
+      output: unknown;
+    }>(
+      pool,
+      `SELECT run_id, key, type, status, (config->>'independent' = 'true') AS independent,
+              (type = 'agent' AND output ? 'verdict') AS review, output
+         FROM workflow_steps
+        WHERE run_id = ANY($1) AND (type IN ('coding_agent', 'command') OR output ? 'verdict'
+              OR config->>'independent' = 'true')
+        ORDER BY run_id, position`,
+      [runIds],
+    ),
+    q<{ run_id: number; verdict: VerificationVerdict }>(
+      pool,
+      "SELECT DISTINCT ON (run_id) run_id, verdict FROM fix_proofs WHERE run_id = ANY($1) ORDER BY run_id, id DESC",
+      [runIds],
+    ),
+  ]);
+  for (const [runId, trace] of out) {
+    const mine = outputs.filter((o) => Number(o.run_id) === runId);
+    trace.verification = buildVerificationVerdict(
+      verdictInputFromSteps(mine, proofs.find((p) => Number(p.run_id) === runId)?.verdict ?? null),
+    );
+  }
   return out;
 }
 
@@ -137,6 +176,8 @@ export async function runTrajectory(runId: number) {
     variant: variantOf(evaluation.metrics, trace.row),
     /** The skill versions this run was given ("key@version"): part of what a configuration is. */
     skills: [...trace.skills].sort(),
+    /** The evidence-only verification verdict of the change; null when the run changed no code. */
+    verification: trace.verification,
   };
 }
 
@@ -164,6 +205,7 @@ export async function evaluateRuns(runIds: number[], withSkills: boolean): Promi
       variant: `${variantOf(trajectory.metrics, trace.row)}${fingerprint ? ` · ${fingerprint}` : ""}`,
       trajectory,
       graded: null,
+      verification: trace.verification?.verdict ?? null,
       skills: [...trace.skills].sort(),
       status: trace.row.status,
     };

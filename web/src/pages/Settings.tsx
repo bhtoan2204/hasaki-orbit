@@ -109,7 +109,14 @@ const ROLE_CAPABILITIES = [
   "workflows.edit",
   "runs.approve",
 ] as const;
-const FEATURES = ["codeAct", "lsp", "radar", "semanticRetrieval", "effortDerivation"] as const;
+const FEATURES = [
+  "codeAct",
+  "lsp",
+  "radar",
+  "semanticRetrieval",
+  "effortDerivation",
+  "verdictGate",
+] as const;
 type FeatureId = (typeof FEATURES)[number];
 type View = { effective: Form; saved: Partial<Record<keyof Form, unknown>> };
 

@@ -235,6 +235,11 @@ export interface Config {
     evidenceRetentionDays?: string;
     /** VERIFY_MAX_CONCURRENT */
     maxConcurrent?: string;
+    /**
+     * A pull request needs a VERIFIED verification verdict (agent/verificationVerdict.ts). On by default on a running
+     * platform; an administrator turns it off under Settings → Features.
+     */
+    verdictGate: boolean;
   };
   /** Task memory aging (knowledge/aging.ts). Raw env strings; the job applies documented defaults to blanks. */
   memoryAging: {
@@ -921,7 +926,7 @@ const defaults: Config = {
   binaries: {},
   polling: {},
   trace: {},
-  verification: {},
+  verification: { verdictGate: LIVE },
   memoryAging: {},
   knowledge: { ponytail: { enabled: false, mapChars: 2000 } },
   retrieval: {
