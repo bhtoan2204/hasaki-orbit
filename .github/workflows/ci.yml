@@ -20,7 +20,7 @@ jobs:
   typecheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -43,7 +43,7 @@ jobs:
   lint-and-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -81,14 +81,14 @@ jobs:
             scripts: smoke:ui-quality
     name: browser smoke (${{ matrix.suite }})
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
       # The analytics dashboards (smoke:ui-quality) are served only by platform-go, which the test builds.
       # The Go module is its own repository (hasaki-orbit-worker); the code expects it next to this checkout
       # (src/platform/workerRepo.ts). Checked out inside the workspace (actions can only write there) and linked.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/hasaki-orbit-worker
           path: .worker
@@ -136,7 +136,7 @@ jobs:
   architecture:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -146,7 +146,7 @@ jobs:
   autonomy-eval:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -176,7 +176,7 @@ jobs:
         shard: [1, 2, 3, 4]
     name: test (${{ matrix.shard }}/4)
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -191,7 +191,7 @@ jobs:
       # cluster, and the contract tests read its schemas; they fail (never skip) without a Go toolchain.
       # The Go module is its own repository (hasaki-orbit-worker); the code expects it next to this checkout
       # (src/platform/workerRepo.ts). Checked out inside the workspace (actions can only write there) and linked.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/hasaki-orbit-worker
           path: .worker
@@ -269,7 +269,7 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
