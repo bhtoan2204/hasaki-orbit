@@ -44,6 +44,12 @@ let modelCatalogCache: {
   models: NonNullable<CodexCapability["models"]>;
 } | null = null;
 
+/** Clears capability and model-catalog caches (tests and forced re-probe bookkeeping). */
+export function resetCapabilitiesCache(): void {
+  capCache = null;
+  modelCatalogCache = null;
+}
+
 /** Environment for every Codex child: no platform secrets, no API keys (no silent switch to API billing). */
 export function codexEnv(
   base: NodeJS.ProcessEnv,
@@ -76,12 +82,17 @@ export async function codexCapabilities(
   const key = `${cfg.bin}\u0000${cfg.model}\u0000${cfg.reasoningEffort}`;
   if (!force && capCache && capCache.key === key && Date.now() - capCache.at < 5 * 60_000)
     return capCache.value;
-  const value = await probe(cfg.bin, cfg.model, cfg.reasoningEffort);
+  const value = await probe(cfg.bin, cfg.model, cfg.reasoningEffort, force);
   capCache = { key, at: Date.now(), value };
   return value;
 }
 
-async function probe(bin: string, model: string, effort: string): Promise<CodexCapability> {
+async function probe(
+  bin: string,
+  model: string,
+  effort: string,
+  force = false,
+): Promise<CodexCapability> {
   let version = "";
   try {
     const v = await run(bin, ["--version"]);
@@ -164,7 +175,7 @@ async function probe(bin: string, model: string, effort: string): Promise<CodexC
         .slice(0, 200)}). Run \`codex login\` on the worker machine. ${NO_FALLBACK}`,
     };
   }
-  const models = await modelCatalog(bin, 30_000);
+  const models = await modelCatalog(bin, 30_000, force);
   const cap: CodexCapability = { ok: true, bin, version, auth, models: models ?? undefined };
   const problem = models ? checkModel(models, model, effort) : null;
   if (problem) return { ...cap, ok: false, kind: "model", error: `${problem} ${NO_FALLBACK}` };
@@ -180,8 +191,10 @@ interface CatalogModel {
 async function modelCatalog(
   bin: string,
   timeoutMs = 30_000,
+  force = false,
 ): Promise<CodexCapability["models"] | null> {
   if (
+    !force &&
     modelCatalogCache &&
     modelCatalogCache.bin === bin &&
     Date.now() - modelCatalogCache.at < 5 * 60_000
@@ -206,8 +219,10 @@ async function modelCatalog(
           typeof m.default_reasoning_level === "string" ? m.default_reasoning_level : undefined,
       }));
     if (models.length) modelCatalogCache = { bin, at: Date.now(), models };
+    else if (force) modelCatalogCache = null;
     return models;
   } catch {
+    if (force) modelCatalogCache = null;
     return null; // catalog unavailable: the CLI reports an unsupported model when the turn starts
   }
 }

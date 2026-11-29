@@ -34,6 +34,10 @@ if (argv[0] === "login" && argv[1] === "status") {
   process.exit(0);
 }
 if (argv[0] === "debug" && argv[1] === "models") {
+  if (process.env.FAKE_CODEX_CATALOG_FILE) {
+    console.log(readFileSync(process.env.FAKE_CODEX_CATALOG_FILE, "utf8"));
+    process.exit(0);
+  }
   console.log(
     JSON.stringify({
       models: [
