@@ -345,6 +345,28 @@ test("a completed run replays its history and its stream simply stays quiet", as
   await s.close();
 });
 
+test("a notification that arrives late for an event the client already has is not streamed as a new change", async () => {
+  const { runId } = await newRun(A.call, "late notify");
+  await emit(runId, "tool");
+  const from = await lastEventId(); // the event just written: the client says it already has it
+  const s = await stream(A.cookie, `?run_id=${runId}&after=${from}`);
+  await s.until(() => s.hello().length === 1);
+  assert.equal(s.changes().length, 0);
+  // NOTIFY is asynchronous: under load the one for an older event can reach the server after the client connected.
+  await pool.query("SELECT pg_notify('workflow_events', $1)", [
+    JSON.stringify({ id: from, run_id: runId, step_id: null, attempt_id: null, kind: "tool" }),
+  ]);
+  await emit(runId, "status");
+  await s.until(() => s.changes().length >= 1);
+  await sleep(150);
+  assert.deepEqual(
+    s.changes().map((f) => f.data.kind),
+    ["status"],
+    "only the new event",
+  );
+  await s.close();
+});
+
 test("a gap larger than the replay limit asks the client to reload instead of streaming it", async () => {
   const { runId, stepId } = await newRun(A.call, "big gap");
   const from = await lastEventId();

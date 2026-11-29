@@ -37,6 +37,11 @@ type Client = {
   sent: Set<number>;
   /** Newest event id this client has been brought up to (replay point after a listener outage). */
   cursor: number | null;
+  /**
+   * Everything up to here was replayed to this client or covered by a reset when it (re)connected. A notification
+   * for such an event can still be on its way (NOTIFY is asynchronous): it is not a new change and is not streamed.
+   */
+  floor: number;
 };
 const clients = new Set<Client>();
 let unsubscribe: Unsubscribe | null = null;
@@ -93,7 +98,7 @@ function fanOut(p: LivePayload) {
       for (const cl of clients) {
         if (!visible(cl, p.run_id, ownerId)) continue;
         if (cl.queued) cl.queued.push(p);
-        else send(cl, p);
+        else if (p.id > cl.floor) send(cl, p);
       }
     })
     .catch((e) => log.error("event stream fan-out:", (e as Error).message));
@@ -162,6 +167,7 @@ async function catchUp(client: Client, afterId: number | null) {
     client.queued = null;
     // Everything up to the cursor was replayed, or is covered by a reset: a late NOTIFY for it must not stream again.
     const floor = client.cursor ?? 0;
+    client.floor = floor;
     for (const p of queued) if (p.id > floor) send(client, p);
   }
 }
@@ -267,6 +273,7 @@ export async function handleStream(
     queued: [],
     sent: new Set(),
     cursor: after,
+    floor: 0,
   };
   client = self;
   clients.add(self);
