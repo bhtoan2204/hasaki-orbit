@@ -239,13 +239,16 @@ export const chat = {
   async get(actor: Actor, id: number) {
     await recoverStaleTurns(id);
     const c = await requireConversation(id, actor);
-    const [readable, messageRows, toolRows, turnRows, active, delegations, operationRows] =
+    // Read first, on its own: a turn ends and stores its answer in one transaction, so "no active turn" seen here
+    // means the messages read afterwards already include that answer. Read side by side, the two could straddle the
+    // commit and report a finished turn without its answer.
+    const active = await chatRepository.activeTurn(id);
+    const [readable, messageRows, toolRows, turnRows, delegations, operationRows] =
       await Promise.all([
         readableRepositories(actor.id),
         chatRepository.listMessages(id, { limit: 200 }),
         chatRepository.recentToolCalls(id, 300),
         chatRepository.listTurns(id, 50),
-        chatRepository.activeTurn(id),
         chatRepository.delegationsOf(id),
         operationsOf(id, actor.id),
       ]);
