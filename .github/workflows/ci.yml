@@ -275,6 +275,8 @@ jobs:
         with:
           name: coverage-${{ matrix.shard }}
           path: .coverage/*.info
+          # .coverage is a hidden directory: upload-artifact leaves those out unless told otherwise.
+          include-hidden-files: true
           if-no-files-found: error
 
   # Line floors in scripts/coverage-thresholds.json (src/auth, src/authz, src/workflow), on the merged reports of the

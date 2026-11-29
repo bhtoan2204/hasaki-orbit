@@ -65,16 +65,17 @@ export function RunComparisons(p: {
   };
   return (
     <section className="wi-section">
-      <div className="wi-section-head">
+      {/* Wraps on a narrow screen: the title and the button do not fit side by side at 320px. */}
+      <div className="wi-section-head" style={{ flexWrap: "wrap" }}>
         <GitCompareArrows size={16} strokeWidth={2} />
-        <h4>{t("cmp.title")}</h4>
-        <span className="muted small grow">{t("cmp.subtitle")}</span>
+        <h4 className="grow">{t("cmp.title")}</h4>
         {!open && (
           <button type="button" className="sm ghost" onClick={() => setOpen(true)}>
             <Plus size={14} /> {t("cmp.new")}
           </button>
         )}
       </div>
+      <p className="muted small">{t("cmp.subtitle")}</p>
       {open && (
         <div className="card">
           <label className="field">

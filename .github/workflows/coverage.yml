@@ -74,3 +74,4 @@ jobs:
         with:
           name: coverage-lcov
           path: .coverage/lcov.info
+          include-hidden-files: true
