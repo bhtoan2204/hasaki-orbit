@@ -195,7 +195,15 @@ describe("effortDerivation pure module", () => {
   });
 });
 
-import { legacyAgentConfiguration, parseAgentConfiguration } from "../src/agent/configuration.ts";
+import {
+  legacyAgentConfiguration,
+  parseAgentConfiguration,
+  previewAgentValues,
+  refreshEnvironmentDefaults,
+  resolveAgentValues,
+  type AgentConfiguration,
+} from "../src/agent/configuration.ts";
+import { resolveStepAgent } from "../src/agent/stepAgent.ts";
 
 describe("AgentConfiguration effort_derivation schema (commit 2)", () => {
   test("accepts optional effort_derivation while keeping version 1", () => {
@@ -210,5 +218,201 @@ describe("AgentConfiguration effort_derivation schema (commit 2)", () => {
 
     const without = parseAgentConfiguration(base);
     assert.equal(without.effort_derivation, undefined);
+  });
+});
+
+/** Helper: build a minimal AgentConfiguration with effort_derivation. */
+function configWithDerivation(mode: "auto" | "off" | undefined): AgentConfiguration {
+  const doc = legacyAgentConfiguration();
+  for (const provider of Object.keys(doc.providers) as Array<keyof typeof doc.providers>) {
+    delete doc.providers[provider].defaults.reasoning_effort;
+  }
+  if (mode === undefined) delete doc.effort_derivation;
+  else
+    doc.effort_derivation =
+      mode === "auto" ? snapshotEffortDerivation(true)! : { mode: "off" as const };
+  return doc;
+}
+
+describe("resolveAgentValues effort derivation (commit 3)", () => {
+  test("legacyAgentConfiguration omits empty reasoning_effort (undefined, not null)", () => {
+    const doc = legacyAgentConfiguration();
+    // Claude hardcodes effort: "" → must not write null
+    assert.equal(doc.providers.claude.defaults.reasoning_effort, undefined);
+    assert.equal(doc.providers.claude.default_sources?.reasoning_effort, "legacy provider default");
+  });
+
+  test("refreshEnvironmentDefaults clears legacy null but keeps provider-default null", () => {
+    const legacyNull = legacyAgentConfiguration();
+    legacyNull.providers.claude.defaults.reasoning_effort = null;
+    legacyNull.providers.claude.default_sources = {
+      ...legacyNull.providers.claude.default_sources,
+      reasoning_effort: "legacy provider default",
+    };
+    const cleaned = refreshEnvironmentDefaults(legacyNull);
+    assert.equal(cleaned.providers.claude.defaults.reasoning_effort, undefined);
+
+    const explicitNull = legacyAgentConfiguration();
+    explicitNull.providers.claude.defaults.reasoning_effort = null;
+    explicitNull.providers.claude.default_sources = {
+      ...explicitNull.providers.claude.default_sources,
+      reasoning_effort: "provider default",
+    };
+    const kept = refreshEnvironmentDefaults(explicitNull);
+    assert.equal(kept.providers.claude.defaults.reasoning_effort, null);
+  });
+
+  test("derives when all layers are undefined and mode is auto", () => {
+    const doc = configWithDerivation("auto");
+    const { values, sources } = resolveAgentValues(doc, "claude", "DEEP", "coding_agent");
+    assert.equal(values.reasoning_effort, "high");
+    assert.match(sources.reasoning_effort!, /^auto: profile DEEP\/coding_agent/);
+  });
+
+  test("does not derive when mode is off or field is absent", () => {
+    for (const mode of ["off", undefined] as const) {
+      const doc = configWithDerivation(mode);
+      const { values, sources } = resolveAgentValues(doc, "claude", "DEEP", "coding_agent");
+      assert.equal(values.reasoning_effort, undefined);
+      assert.equal(sources.reasoning_effort, "account/CLI default (external)");
+    }
+  });
+
+  test("explicit null at step blocks derivation", () => {
+    const doc = configWithDerivation("auto");
+    const { values, sources } = resolveAgentValues(doc, "claude", "STANDARD", "agent", {
+      reasoning_effort: null,
+    });
+    assert.equal(values.reasoning_effort, null);
+    assert.equal(sources.reasoning_effort, "step");
+  });
+
+  test("explicit null at profile scope/role blocks derivation", () => {
+    const doc = configWithDerivation("auto");
+    doc.providers.claude.profiles = { DEEP: { coding_agent: { reasoning_effort: null } } };
+    const { values, sources } = resolveAgentValues(doc, "claude", "DEEP", "coding_agent");
+    assert.equal(values.reasoning_effort, null);
+    assert.equal(sources.reasoning_effort, "profile DEEP/coding_agent");
+  });
+
+  test("explicit null at profile */role blocks derivation", () => {
+    const doc = configWithDerivation("auto");
+    doc.providers.claude.profiles = { "*": { coding_agent: { reasoning_effort: null } } };
+    const { values, sources } = resolveAgentValues(doc, "claude", "DEEP", "coding_agent");
+    assert.equal(values.reasoning_effort, null);
+    assert.equal(sources.reasoning_effort, "profile */coding_agent");
+  });
+
+  test("explicit null at provider default blocks derivation", () => {
+    const doc = configWithDerivation("auto");
+    doc.providers.claude.defaults.reasoning_effort = null;
+    doc.providers.claude.default_sources = {
+      ...doc.providers.claude.default_sources,
+      reasoning_effort: "provider default",
+    };
+    const { values, sources } = resolveAgentValues(doc, "claude", "DEEP", "coding_agent");
+    assert.equal(values.reasoning_effort, null);
+    assert.equal(sources.reasoning_effort, "provider default");
+  });
+
+  test("explicit effort at profile or provider default wins over derive", () => {
+    const doc = configWithDerivation("auto");
+    doc.providers.claude.profiles = { DEEP: { coding_agent: { reasoning_effort: "low" } } };
+    const profiled = resolveAgentValues(doc, "claude", "DEEP", "coding_agent");
+    assert.equal(profiled.values.reasoning_effort, "low");
+    assert.equal(profiled.sources.reasoning_effort, "profile DEEP/coding_agent");
+
+    const doc2 = configWithDerivation("auto");
+    doc2.providers.claude.defaults.reasoning_effort = "medium";
+    doc2.providers.claude.default_sources = {
+      ...doc2.providers.claude.default_sources,
+      reasoning_effort: "provider default",
+    };
+    const defaulted = resolveAgentValues(doc2, "claude", "DEEP", "coding_agent");
+    assert.equal(defaulted.values.reasoning_effort, "medium");
+    assert.equal(defaulted.sources.reasoning_effort, "provider default");
+  });
+
+  test("Cursor auto-derive leaves effort undefined without throwing", () => {
+    const doc = configWithDerivation("auto");
+    const { values, sources } = resolveAgentValues(doc, "cursor", "DEEP", "coding_agent");
+    assert.equal(values.reasoning_effort, undefined);
+    assert.equal(sources.reasoning_effort, "account/CLI default (external)");
+  });
+
+  test("truth table sample: scope×role×provider expected efforts", () => {
+    const cases: Array<[string, string, string, string]> = [
+      ["claude", "MICRO", "agent", "low"],
+      ["claude", "FAST", "agent", "low"],
+      ["claude", "FAST", "coding_agent", "medium"],
+      ["claude", "STANDARD", "coding_agent", "medium"],
+      ["claude", "DEEP", "coding_agent", "high"],
+      ["claude", "DEEP", "verifier", "medium"],
+      ["codex", "MICRO", "agent", "low"],
+      ["codex", "DEEP", "coding_agent", "high"],
+    ];
+    for (const [provider, scope, role, expected] of cases) {
+      const doc = configWithDerivation("auto");
+      const { values } = resolveAgentValues(doc, provider as "claude" | "codex", scope, role);
+      assert.equal(
+        values.reasoning_effort,
+        expected,
+        `${provider}/${scope}/${role}: expected ${expected} got ${values.reasoning_effort}`,
+      );
+    }
+  });
+
+  test("resolveStepAgent and previewAgentValues agree on derived value and field_sources", () => {
+    const doc = configWithDerivation("auto");
+    const run = { agent_provider: "claude", profile: "DEEP", agent_configuration: doc };
+    const step = { type: "coding_agent", config: {} };
+    const resolved = resolveStepAgent(run, step);
+    assert.ok(resolved);
+    assert.equal(resolved.reasoning_effort, "high");
+    assert.match(resolved.field_sources!.reasoning_effort!, /^auto: profile DEEP\/coding_agent/);
+
+    const preview = previewAgentValues(doc, "claude", "DEEP", "coding_agent", {});
+    assert.equal(preview.values.reasoning_effort, resolved.reasoning_effort);
+    assert.equal(preview.sources.reasoning_effort, resolved.field_sources!.reasoning_effort);
+  });
+
+  test("frozen run without effort_derivation does not derive after flag would be on", () => {
+    const doc = configWithDerivation(undefined);
+    const result = resolveStepAgent(
+      { agent_provider: "claude", profile: "DEEP", agent_configuration: doc },
+      { type: "coding_agent", config: {} },
+    );
+    assert.ok(result);
+    assert.equal(result.reasoning_effort, undefined);
+  });
+
+  test("modelEfforts clamp is applied only when provider/model match", () => {
+    const doc = configWithDerivation("auto");
+    const clamped = resolveAgentValues(
+      doc,
+      "codex",
+      "STANDARD",
+      "coding_agent",
+      {},
+      {
+        modelEfforts: { provider: "codex", model: "gpt-test", efforts: ["low", "high"] },
+      },
+    );
+    // Without a resolved model matching gpt-test, clamp is skipped (provider-only).
+    assert.equal(clamped.values.reasoning_effort, "medium");
+
+    doc.providers.codex.defaults.model = "gpt-test";
+    const matched = resolveAgentValues(
+      doc,
+      "codex",
+      "STANDARD",
+      "coding_agent",
+      {},
+      {
+        modelEfforts: { provider: "codex", model: "gpt-test", efforts: ["low", "high"] },
+      },
+    );
+    assert.equal(matched.values.reasoning_effort, "low");
+    assert.match(matched.sources.reasoning_effort!, /clamped to low/);
   });
 });

@@ -8,6 +8,7 @@ import {
   type AgentConfiguration,
   type FieldSources,
 } from "./configuration.ts";
+import type { ModelEffortsConstraint } from "./effortDerivation.ts";
 import {
   agentProvider,
   AGENT_PROVIDERS,
@@ -133,6 +134,7 @@ export function resolveStepAgent(
     agent_configuration?: AgentConfiguration | null;
   },
   step: { type: string; config: Record<string, unknown>; agent_override?: unknown },
+  opts?: { modelEfforts?: ModelEffortsConstraint | null },
 ): EffectiveAgent | null {
   if (!["agent", "coding_agent"].includes(step.type)) return null;
   step = { ...step, config: step.config ?? {} };
@@ -165,7 +167,7 @@ export function resolveStepAgent(
       .map((key) => [key, merged[key]]),
   );
   const role = step.config.independent === true ? "verifier" : step.type;
-  const { values, sources } = resolveAgentValues(snapshot, provider, profile, role, explicit);
+  const { values, sources } = resolveAgentValues(snapshot, provider, profile, role, explicit, opts);
   if (run.profile === "MICRO") {
     if ((values.timeout_ms ?? 600000) > 600000) sources.timeout_ms = "MICRO safety cap";
     values.timeout_ms = Math.min(600000, values.timeout_ms ?? 600000);

@@ -4,6 +4,11 @@ import { config, codexConfig, antigravityConfig, copilotConfig } from "../config
 import { isOwned } from "../platform/operatorState.ts";
 import { AGENT_PROVIDERS, type AgentProvider } from "./provider.ts";
 import { assertModelAllowed } from "./modelPolicy.ts";
+import {
+  deriveReasoningEffort,
+  type EffortDerivationConfig,
+  type ModelEffortsConstraint,
+} from "./effortDerivation.ts";
 
 export const ROUTING_SCOPES = ["*", "MICRO", "FAST", "STANDARD", "DEEP"] as const;
 export const ROUTING_ROLES = ["agent", "coding_agent", "verifier"] as const;
@@ -259,7 +264,13 @@ export function legacyAgentConfiguration(): AgentConfiguration {
             ),
             defaults: {
               model: old.model || null,
-              reasoning_effort: old.effort || null,
+              // Empty legacy effort stays undefined so refresh can clear stale nulls;
+              // explicit null ("provider default") remains the opt-out for account/CLI default.
+              ...(old.effort
+                ? {
+                    reasoning_effort: AgentValues.shape.reasoning_effort.parse(old.effort),
+                  }
+                : {}),
               timeout_ms: old.timeoutMs,
               ...(provider === "antigravity" || provider === "copilot"
                 ? {
@@ -295,6 +306,7 @@ export function resolveAgentValues(
   scope: string,
   role: string,
   explicit: AgentValues = {},
+  opts?: { modelEfforts?: ModelEffortsConstraint | null },
 ): { values: AgentValues; sources: FieldSources } {
   const entry = document.providers[provider];
   if (!entry.enabled)
@@ -315,6 +327,22 @@ export function resolveAgentValues(
       layer?.[0] === "provider default"
         ? (entry.default_sources?.[key] ?? "provider default")
         : (layer?.[0] ?? "account/CLI default (external)");
+  }
+  // Derive only when every explicit layer left reasoning_effort undefined and the snapshot opts in.
+  const edCfg = document.effort_derivation as EffortDerivationConfig | undefined;
+  if (values.reasoning_effort === undefined && edCfg?.mode === "auto") {
+    const derived = deriveReasoningEffort({
+      provider,
+      scope,
+      role,
+      model: values.model,
+      config: edCfg,
+      modelEfforts: opts?.modelEfforts,
+    });
+    if (derived) {
+      values.reasoning_effort = derived.value;
+      sources.reasoning_effort = derived.source;
+    }
   }
   for (const key of ["sandbox", "max_concurrent"] as const) {
     const layer = layers.find(([, value]) => value?.options?.[key] !== undefined);
