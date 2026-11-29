@@ -142,9 +142,4 @@ test("Telegram bots belong to an instance: another instance's bot and the old te
   );
   const status = await acc.telegramStatus();
   assert.equal(status.configured, false);
-  assert.equal(
-    status.legacySharedBot,
-    true,
-    "the UI can say that the old team bot is no longer used",
-  );
 });

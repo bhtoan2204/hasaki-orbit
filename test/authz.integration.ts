@@ -10,7 +10,6 @@ import { seedTemplates } from "../src/workflow/definitions.ts";
 import { seedKnowledge } from "../src/knowledge/service.ts";
 import { handle } from "../src/http/app.ts";
 import { createUser, setActive, setPassword } from "../src/auth/users.ts";
-import { claimLegacy } from "../src/auth/legacy.ts";
 import { knowledge } from "../src/knowledge/service.ts";
 import { workItems } from "../src/workitems/service.ts";
 import { startRun } from "../src/workflow/engine.ts";
@@ -361,7 +360,7 @@ test("secrets stay on the owning account, and logout, reset and deactivation rev
   await setActive(a.id, true);
 });
 
-test("unassigned legacy rows stay hidden until an admin claims them", async () => {
+test("a private row with no owner is visible to nobody, administrators included; shared templates stay shared", async () => {
   await q(
     pool,
     "INSERT INTO work_items (code, source, title, owner_id) VALUES ('LEGACY-1', 'manual', 'old', NULL)",
@@ -380,33 +379,6 @@ test("unassigned legacy rows stay hidden until an admin claims them", async () =
     "SELECT id FROM work_items WHERE code = 'LEGACY-1' AND owner_id IS NULL",
   ))!.id;
   assert.equal((await admin.call(`/api/work-items/${id}`)).status, 404);
-  const adminId = (await one<{ id: number }>(
-    pool,
-    "SELECT id FROM users WHERE username = 'admin'",
-  ))!.id;
-  const ownedBefore = (
-    await pool.query("SELECT id, owner_id FROM work_items WHERE owner_id IS NOT NULL ORDER BY id")
-  ).rows;
-  const sharedBefore = (
-    await pool.query("SELECT id FROM knowledge_items WHERE owner_id IS NULL ORDER BY id")
-  ).rows;
-  const claimed = await claimLegacy(adminId);
-  assert.deepEqual(
-    (
-      await pool.query(
-        "SELECT id, owner_id FROM work_items WHERE id = ANY($1::bigint[]) ORDER BY id",
-        [ownedBefore.map((r) => r.id)],
-      )
-    ).rows,
-    ownedBefore,
-  );
-  assert.deepEqual(
-    (await pool.query("SELECT id FROM knowledge_items WHERE owner_id IS NULL ORDER BY id")).rows,
-    sharedBefore,
-  );
-  assert.ok(claimed.work_items >= 1);
-  assert.equal((await admin.call(`/api/work-items/${id}`)).status, 200);
-  assert.equal((await member.call(`/api/work-items/${id}`)).status, 404);
   const shared = await one<{ owner_id: number | null }>(
     pool,
     "SELECT owner_id FROM workflow_definitions WHERE key = 'bug-investigation' AND owner_id IS NULL",

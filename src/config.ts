@@ -137,8 +137,6 @@ export interface Config {
     userSkillsDir?: string;
     /** OCR_BIN */
     ocrBin?: string;
-    /** CURSOR_API_KEY */
-    cursorApiKey?: string;
     /** CODEX_MODEL */
     codexModel?: string;
     /** CODEX_REASONING_EFFORT */
@@ -233,10 +231,6 @@ export interface Config {
   test: {
     /** PLATFORM_TEST */
     platformTest?: string;
-    /** FAKE_AGY_MODE */
-    fakeAgyMode?: string;
-    /** FAKE_COPILOT_MODE */
-    fakeCopilotMode?: string;
   };
   binaries: {
     /** PLATFORM_CONFIG */
@@ -1664,7 +1658,6 @@ function load(): Config {
   cfg.agentEnv.claudeOauthToken = process.env.CLAUDE_CODE_OAUTH_TOKEN;
   cfg.agentEnv.userSkillsDir = process.env.CLAUDE_USER_SKILLS_DIR;
   cfg.agentEnv.ocrBin = process.env.OCR_BIN;
-  cfg.agentEnv.cursorApiKey = process.env.CURSOR_API_KEY;
   cfg.agentEnv.codexModel = process.env.CODEX_MODEL;
   cfg.agentEnv.codexReasoningEffort = process.env.CODEX_REASONING_EFFORT;
   cfg.agentEnv.agyModel = process.env.AGY_MODEL;
@@ -1706,8 +1699,6 @@ function load(): Config {
   cfg.system.containerHost = process.env.CONTAINER_HOST;
   cfg.system.otelEndpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
   cfg.test.platformTest = process.env.PLATFORM_TEST;
-  cfg.test.fakeAgyMode = process.env.FAKE_AGY_MODE;
-  cfg.test.fakeCopilotMode = process.env.FAKE_COPILOT_MODE;
   cfg.binaries.configFile = process.env.PLATFORM_CONFIG;
   cfg.binaries.goBin = process.env.PLATFORM_GO_BIN;
   cfg.binaries.superviseBin = process.env.PLATFORM_SUPERVISE_BIN;

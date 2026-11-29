@@ -1482,16 +1482,11 @@ test("context snapshot records the prompt plan; big upstream outputs are summari
   const { runMetrics, metricsSummary } = await import("../src/api/metrics.ts");
   const metrics = await runMetrics(run.id);
   assert.equal(metrics.totals.cost_usd, 0.42);
-  // Provider-neutral names are emitted next to the legacy claude_* ones, with the same value.
   assert.equal(metrics.totals.agent_ms, 1500);
-  assert.equal(metrics.totals.agent_ms, metrics.totals.claude_ms);
   assert.equal(metrics.totals.agent_sessions, 2);
-  assert.equal(metrics.totals.agent_sessions, metrics.totals.claude_sessions);
   assert.equal(metrics.per_step.fix.agent_ms, 1500);
-  assert.equal(metrics.per_step.fix.agent_ms, metrics.per_step.fix.claude_ms);
   const summary = await metricsSummary(1);
-  for (const row of summary.by_profile)
-    assert.equal(row.agent_attempts_per_run, row.claude_attempts_per_run);
+  for (const row of summary.by_profile) assert.ok("agent_attempts_per_run" in row);
   assert.ok(summary.by_profile.length > 0);
   assert.ok(summary.tools.some((t: { tool: string }) => t.tool === "Read"));
 });

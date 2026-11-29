@@ -139,7 +139,7 @@ export function Login({
             <div className="stack">
               <p className="muted">{t("auth.bootstrap")}</p>
               <pre className="auth-command">
-                npm run admin:bootstrap -- --username &lt;username&gt; --claim-legacy
+                npm run admin:bootstrap -- --username &lt;username&gt;
               </pre>
               <p className="small muted">{t("auth.bootstrapReload")}</p>
               <button type="button" className="ghost" onClick={load}>

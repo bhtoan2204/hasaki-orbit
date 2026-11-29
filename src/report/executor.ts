@@ -275,6 +275,3 @@ export const taskResultReportExecutor: StepExecutor = {
     };
   },
 };
-
-/** @deprecated Use workflowReportReasoner: the run's own provider answers, not necessarily Claude. */
-export const claudeReportReasoner = workflowReportReasoner;

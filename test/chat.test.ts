@@ -1,6 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { routeTurn, LIMITS, systemPolicy, untrusted } from "../src/chat/policy.ts";
+import { LIMITS, systemPolicy, untrusted } from "../src/chat/policy.ts";
+import { routeTurnIntelligent } from "../src/chat/routing.ts";
+
+/** The path a turn takes: answered directly or with tools. */
+const routeTurn = (...args: Parameters<typeof routeTurnIntelligent>) =>
+  routeTurnIntelligent(...args).path;
 import { parseMentions, compactMessages, buildPrompt } from "../src/chat/context.ts";
 import {
   parseToolCalls,

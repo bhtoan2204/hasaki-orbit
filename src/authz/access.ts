@@ -34,7 +34,7 @@ export function auditTrail(filter: { before: number; actionPrefix: string; limit
   );
 }
 
-/** Private rows with a null owner stay hidden, including from admins, until claim-legacy. */
+/** A private row with no owner is visible to nobody, administrators included. */
 export async function requireOwner(
   actor: Actor,
   ownerId: number | null,

@@ -697,6 +697,3 @@ export async function handleDecision(
       return p.question ? reask(p.question, true) : reask("Chưa rõ hướng xử lý. ");
   }
 }
-
-/** @deprecated Use providerTestFailureAdvisor. */
-export const claudeTestFailureAdvisor = providerTestFailureAdvisor;

@@ -43,7 +43,6 @@ import { Login, UsersPage, type SessionUser } from "./pages/Login.tsx";
 import { BRAND } from "./brand/brand.ts";
 import { BrandLogo } from "./brand/BrandLogo.tsx";
 import { GlobalChibiCompanion } from "./office/GlobalChibiCompanion.tsx";
-import { legacyProductionRoute } from "./pages/prodErrors/routes.ts";
 import { useI18n } from "./i18n/index.tsx";
 import { PageBoundary } from "./PageBoundary.tsx";
 import type { UiLocale } from "./i18n/messages.ts";
@@ -173,17 +172,9 @@ const LABEL = {
 export function App() {
   const { t, locale, setLocale } = useI18n();
   const hash = useHash();
-  const split = hash.indexOf("?");
-  const originalPath = split < 0 ? hash : hash.slice(0, split);
-  const originalQuery = split < 0 ? "" : hash.slice(split + 1);
-  const redirect = legacyProductionRoute(originalPath, originalQuery);
-  useEffect(() => {
-    if (redirect) location.replace(`#${redirect}`);
-  }, [redirect]);
-  const effective = redirect ?? hash;
-  const boundary = effective.indexOf("?");
-  const pathPart = boundary < 0 ? effective : effective.slice(0, boundary);
-  const queryPart = boundary < 0 ? "" : effective.slice(boundary + 1);
+  const boundary = hash.indexOf("?");
+  const pathPart = boundary < 0 ? hash : hash.slice(0, boundary);
+  const queryPart = boundary < 0 ? "" : hash.slice(boundary + 1);
   const parts = pathPart.split("/").filter(Boolean);
   const [theme, setTheme] = useTheme();
   const [navOpen, setNavOpen] = useState(false);

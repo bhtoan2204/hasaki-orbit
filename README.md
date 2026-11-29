@@ -42,7 +42,7 @@ cp .env.example .env                  # Set AUTH_SECRET (random string); configu
 # Git hosting (Bitbucket, GitHub, GitLab) credentials are personal: each user saves them in Integrations.
 # Keep the existing AUTH_SECRET in the git-ignored .env; never regenerate it on restart.
 # Localhost HTTP works automatically. Set COOKIE_SECURE=1 behind HTTPS.
-npm run admin:bootstrap -- --username alice --claim-legacy
+npm run admin:bootstrap -- --username alice
 # Migrations run before bootstrap, even on an empty database.
 # Enter the password twice at the hidden terminal prompt (10–200 characters).
 # ADMIN_PASSWORD is also supported; no default password.
@@ -50,11 +50,10 @@ npm start                             # runs ensure-bwrap.sh, builds UI (vite bu
 ```
 
 The login screen at `/` shows CLI setup instructions when no active admin exists.
-Bootstrap leaves an existing account’s password and role unchanged. Creation and legacy claiming commit together.
+Bootstrap leaves an existing account’s password and role unchanged.
 
-There is no public signup and no bootstrap HTTP route. `--claim-legacy` assigns existing ownerless private rows
-(work items, runs, inbox) to that admin in one transaction. Seeded skills, rules and workflow
-templates stay shared (`owner_id` NULL). Unassigned private rows stay invisible until they are claimed.
+There is no public signup and no bootstrap HTTP route. Seeded skills, rules and workflow templates are shared
+(`owner_id` NULL); a private row with no owner is visible to nobody.
 
 ### Everything in containers
 
@@ -477,29 +476,29 @@ Read the [repository architecture](docs/architecture/repositories.md), [migratio
 
 ## CLI Commands and Scripts
 
-| Command                                                       | Purpose                                                                                                                                                                |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm start`                                                   | Builds UI (`npm run build`), ensures `bwrap`, runs database migrations and seeds, and starts the server on port 4545                                                   |
-| `npm run dev`                                                 | Runs backend in watch mode (`--watch`) with `.env` loaded                                                                                                              |
-| `npm run dev:web`                                             | Runs Vite dev server with hot reload on `http://localhost:5173` proxying `/api` to `:4545`                                                                             |
-| `npm run build`                                               | Builds the frontend web UI using Vite (`vite build`)                                                                                                                   |
-| `npm run typecheck`                                           | Typechecks backend (`tsconfig.json`) and frontend (`web/tsconfig.json`)                                                                                                |
-| `npm test`                                                    | Runs fast in-memory unit tests (`test/*.test.ts`)                                                                                                                      |
-| `npm run test:integration`                                    | Runs integration tests with PostgreSQL against ephemeral test databases                                                                                                |
-| `npm run test:all`                                            | Runs unit tests followed by integration tests                                                                                                                          |
-| `npm run admin:bootstrap -- --username <user> --claim-legacy` | Bootstraps initial administrator and claims ownerless legacy records                                                                                                   |
-| `npm run settings -- history \| reset \| rollback <version>`  | Operator settings from the command line: list saved versions, return to the startup values, or make an earlier version current (when the Settings page cannot be used) |
-| `npm run smoke:codex`                                         | Opt-in live smoke test for OpenAI Codex CLI                                                                                                                            |
-| `npm run smoke:copilot`                                       | Opt-in live smoke test for GitHub Copilot CLI                                                                                                                          |
-| `npm run eval:autonomy`                                       | Evaluates autonomous recovery and execution policies                                                                                                                   |
-| `npm run bench:tokens`                                        | Benchmarks prompt and token optimization across providers                                                                                                              |
-| `npm run bench:code-intelligence`                             | Runs code intelligence benchmark on local test database                                                                                                                |
-| `npm run validate:code-intelligence`                          | Validates code intelligence indexing on a specified database                                                                                                           |
-| `npm run db:diagnostics` / `npm run db:storage`               | Collects read-only PostgreSQL storage diagnostics (sizes, estimated rows, dead tuples, largest tables; see [docs](docs/observability/postgres-storage-diagnostics.md)) |
-| `npm run repositories:migrate`                                | Generates report for migrating legacy path repositories to canonical URLs                                                                                              |
-| `npm run knowledge:import`                                    | Imports skills and conventions from repositories and `~/.claude/skills`                                                                                                |
-| `npm run knowledge:audit`                                     | Audits knowledge items against active rules and scope conflicts                                                                                                        |
-| `npm run lint` / `npm run lint:fix`                           | Runs ESLint / applies automatic fixes                                                                                                                                  |
-| `npm run format` / `npm run format:check`                     | Runs Prettier / checks formatting                                                                                                                                      |
+| Command                                                      | Purpose                                                                                                                                                                |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm start`                                                  | Builds UI (`npm run build`), ensures `bwrap`, runs database migrations and seeds, and starts the server on port 4545                                                   |
+| `npm run dev`                                                | Runs backend in watch mode (`--watch`) with `.env` loaded                                                                                                              |
+| `npm run dev:web`                                            | Runs Vite dev server with hot reload on `http://localhost:5173` proxying `/api` to `:4545`                                                                             |
+| `npm run build`                                              | Builds the frontend web UI using Vite (`vite build`)                                                                                                                   |
+| `npm run typecheck`                                          | Typechecks backend (`tsconfig.json`) and frontend (`web/tsconfig.json`)                                                                                                |
+| `npm test`                                                   | Runs fast in-memory unit tests (`test/*.test.ts`)                                                                                                                      |
+| `npm run test:integration`                                   | Runs integration tests with PostgreSQL against ephemeral test databases                                                                                                |
+| `npm run test:all`                                           | Runs unit tests followed by integration tests                                                                                                                          |
+| `npm run admin:bootstrap -- --username <user>`               | Bootstraps the initial administrator                                                                                                                                   |
+| `npm run settings -- history \| reset \| rollback <version>` | Operator settings from the command line: list saved versions, return to the startup values, or make an earlier version current (when the Settings page cannot be used) |
+| `npm run smoke:codex`                                        | Opt-in live smoke test for OpenAI Codex CLI                                                                                                                            |
+| `npm run smoke:copilot`                                      | Opt-in live smoke test for GitHub Copilot CLI                                                                                                                          |
+| `npm run eval:autonomy`                                      | Evaluates autonomous recovery and execution policies                                                                                                                   |
+| `npm run bench:tokens`                                       | Benchmarks prompt and token optimization across providers                                                                                                              |
+| `npm run bench:code-intelligence`                            | Runs code intelligence benchmark on local test database                                                                                                                |
+| `npm run validate:code-intelligence`                         | Validates code intelligence indexing on a specified database                                                                                                           |
+| `npm run db:diagnostics` / `npm run db:storage`              | Collects read-only PostgreSQL storage diagnostics (sizes, estimated rows, dead tuples, largest tables; see [docs](docs/observability/postgres-storage-diagnostics.md)) |
+| `npm run repositories:migrate`                               | Generates report for migrating legacy path repositories to canonical URLs                                                                                              |
+| `npm run knowledge:import`                                   | Imports skills and conventions from repositories and `~/.claude/skills`                                                                                                |
+| `npm run knowledge:audit`                                    | Audits knowledge items against active rules and scope conflicts                                                                                                        |
+| `npm run lint` / `npm run lint:fix`                          | Runs ESLint / applies automatic fixes                                                                                                                                  |
+| `npm run format` / `npm run format:check`                    | Runs Prettier / checks formatting                                                                                                                                      |
 
 Cleanup and compatibility decisions, baseline/final validation and query-count evidence are recorded in the [production cleanup report](docs/validation/production-cleanup.md). Typechecking now rejects unused local declarations and parameters in the backend, frontend and tests. All historical SQL migrations and validation reports remain unchanged.

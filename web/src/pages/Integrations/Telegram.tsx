@@ -295,7 +295,7 @@ export function Telegram(p: { open: boolean; onToggle: (id: string) => void }) {
           </button>
           {!st.binding && (
             <details>
-              <summary>{t("ig.tg.legacy")}</summary>
+              <summary>{t("ig.tg.manual")}</summary>
               <Field label={t("ig.tg.mine")}>
                 <input
                   value={mine ?? st.myChatId ?? ""}
@@ -320,7 +320,7 @@ export function Telegram(p: { open: boolean; onToggle: (id: string) => void }) {
               >
                 {t("ig.tg.mineSave")}
               </button>
-              <p className="muted small">{t("ig.tg.legacyHint")}</p>
+              <p className="muted small">{t("ig.tg.manualHint")}</p>
             </details>
           )}
           <button

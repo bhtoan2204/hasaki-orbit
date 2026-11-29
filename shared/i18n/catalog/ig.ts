@@ -313,8 +313,8 @@ export const igMessages: Record<"vi" | "en", Record<string, string>> = {
     "ig.tg.quiet_start": "Giờ yên lặng từ",
     "ig.tg.quiet_end": "Giờ yên lặng đến",
     "ig.tg.prefsSaved": "Đã lưu cấu hình Telegram",
-    "ig.tg.legacy": "Đích thông báo một chiều cũ",
-    "ig.tg.legacyHint":
+    "ig.tg.manual": "Đích thông báo một chiều (nhập tay)",
+    "ig.tg.manualHint":
       "Đích nhập tay chỉ nhận thông báo, không cấp quyền tương tác. Liên kết qua bot để thao tác an toàn.",
     "ig.tg.body":
       "Thông báo workflow chỉ gửi tới đích riêng của bạn. Liên kết Telegram để duyệt, từ chối và trả lời trực tiếp; đích nhập tay chỉ nhận thông báo một chiều.",
@@ -672,8 +672,8 @@ export const igMessages: Record<"vi" | "en", Record<string, string>> = {
     "ig.tg.quiet_start": "Quiet hours from",
     "ig.tg.quiet_end": "Quiet hours until",
     "ig.tg.prefsSaved": "Telegram preferences saved",
-    "ig.tg.legacy": "Legacy one-way destination",
-    "ig.tg.legacyHint":
+    "ig.tg.manual": "One-way destination (entered by hand)",
+    "ig.tg.manualHint":
       "Manually entered destinations receive notifications only and never grant interactive access. Bind through the bot for secure actions.",
     "ig.tg.body":
       "Workflow notifications go to your own destination. Bind Telegram to approve, reject and answer directly; manually entered destinations remain one-way.",

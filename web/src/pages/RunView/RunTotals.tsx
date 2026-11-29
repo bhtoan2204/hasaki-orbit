@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { agentMs, agentSessions } from "../../agentMetrics.ts";
 import { agentKey } from "../../agentProvider.tsx";
 import { Timer } from "lucide-react";
 import { useApi } from "../../api.ts";
@@ -56,13 +55,13 @@ export function RunTotals({ runId, tick }: { runId: number; tick: number }) {
         <span>
           {totals.cost_unknown || totals.cost_usd == null
             ? t("rv.agentLineNoCost", {
-                sessions: agentSessions(totals),
-                time: fmtS(agentMs(totals)),
+                sessions: totals.agent_sessions ?? 0,
+                time: fmtS(totals.agent_ms ?? 0),
                 turns: totals.turns,
               })
             : t("rv.claudeLine", {
-                sessions: agentSessions(totals),
-                time: fmtS(agentMs(totals)),
+                sessions: totals.agent_sessions ?? 0,
+                time: fmtS(totals.agent_ms ?? 0),
                 turns: totals.turns,
                 cost: totals.cost_usd.toFixed(3),
               })}
@@ -126,7 +125,7 @@ export function RunTotals({ runId, tick }: { runId: number; tick: number }) {
             <span
               className="progress"
               style={{ height: 8 }}
-              title={`${t("rv.barTip", { queue: fmtS(s.queue_ms), exec: fmtS(s.exec_ms), human: fmtS(s.human_ms) })}${agentMs(s) ? t("rv.barAgent", { name: agentName, time: fmtS(agentMs(s)), turns: s.turns }) : ""}`}
+              title={`${t("rv.barTip", { queue: fmtS(s.queue_ms), exec: fmtS(s.exec_ms), human: fmtS(s.human_ms) })}${(s.agent_ms ?? 0) ? t("rv.barAgent", { name: agentName, time: fmtS(s.agent_ms ?? 0), turns: s.turns }) : ""}`}
             >
               <span
                 style={{
@@ -137,7 +136,8 @@ export function RunTotals({ runId, tick }: { runId: number; tick: number }) {
               <span
                 style={{
                   width: `${(s.exec_ms / max) * 100}%`,
-                  background: s.type === "command" ? C.command : agentMs(s) ? C.agent : C.other,
+                  background:
+                    s.type === "command" ? C.command : (s.agent_ms ?? 0) ? C.agent : C.other,
                 }}
               />
               <span

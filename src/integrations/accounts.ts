@@ -166,8 +166,6 @@ export async function telegramStatus(userId?: number, canManage = false) {
     /** Where THIS user's step notifications (question / approval) go. Without it they are not sent at all. */
     myChatId: userId ? await getUserSecret(userId, "telegram_chat") : null,
     source: saved.telegram ? "platform" : "none",
-    /** A team-wide bot saved by an older version exists but is no longer used: each instance needs its own bot. */
-    legacySharedBot: !saved.telegram && !!(await getSharedSecret("telegram").catch(() => null)),
     chatId: config.telegram.chatId || null,
     botToken: mask(config.telegram.botToken),
     mode: config.telegram.mode,

@@ -1,5 +1,4 @@
-import type { ManualChatMode, Mention } from "./types.ts";
-import { routeTurnIntelligent } from "./routing.ts";
+import type { ManualChatMode } from "./types.ts";
 export { MODE_GROUPS, type ToolGroup } from "./toolGroups.ts";
 
 export const LIMITS = {
@@ -19,17 +18,6 @@ export const LIMITS = {
   messageChars: 20_000,
   summaryChars: 4_000,
 } as const;
-
-/**
- * @deprecated Prefer routeTurnIntelligent. Kept for existing unit tests that assert direct vs tools.
- */
-export function routeTurn(
-  mode: import("./types.ts").ChatMode,
-  message: string,
-  mentions: Mention[],
-): "direct" | "tools" {
-  return routeTurnIntelligent(mode, message, mentions).path;
-}
 
 export function systemPolicy(mode: ManualChatMode, locale: "vi" | "en") {
   const lines = [

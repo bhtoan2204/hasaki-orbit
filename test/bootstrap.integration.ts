@@ -13,14 +13,10 @@ import { config } from "../src/config.ts";
 const password = randomBytes(24).toString("hex");
 function bootstrap(username = "toan") {
   return new Promise<number | null>((resolve, reject) => {
-    const child = spawn(
-      "npm",
-      ["run", "admin:bootstrap", "--", "--username", username, "--claim-legacy"],
-      {
-        env: { ...process.env, ADMIN_PASSWORD: password },
-        stdio: "ignore",
-      },
-    );
+    const child = spawn("npm", ["run", "admin:bootstrap", "--", "--username", username], {
+      env: { ...process.env, ADMIN_PASSWORD: password },
+      stdio: "ignore",
+    });
     child.on("error", reject);
     child.on("exit", resolve);
   });

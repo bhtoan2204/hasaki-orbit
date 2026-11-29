@@ -1,27 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  agentAttemptsPerRun,
-  agentMs,
-  agentSessions,
-  defaultModelKey,
-  explainedByAi,
-} from "../web/src/agentMetrics.ts";
+import { defaultModelKey, explainedByAi } from "../web/src/agentMetrics.ts";
 import { messages } from "../shared/i18n/messages.ts";
-
-test("the new agent_* fields win and the old claude_* fields still work", () => {
-  assert.equal(agentMs({ agent_ms: 1500, claude_ms: 1500 }), 1500);
-  assert.equal(agentMs({ claude_ms: 900 }), 900);
-  assert.equal(agentMs({ agent_ms: 0, claude_ms: 900 }), 0);
-  assert.equal(agentMs({}), 0);
-  assert.equal(agentSessions({ agent_sessions: 2 }), 2);
-  assert.equal(agentSessions({ claude_sessions: 3 }), 3);
-  assert.equal(
-    agentAttemptsPerRun({ agent_attempts_per_run: "1.5", claude_attempts_per_run: "9" }),
-    "1.5",
-  );
-  assert.equal(agentAttemptsPerRun({ claude_attempts_per_run: "2.0" }), "2.0");
-});
 
 test("an explanation is AI-written for every provider, and rules-only otherwise", () => {
   for (const by of ["claude", "codex", "copilot", "antigravity", "cursor"])

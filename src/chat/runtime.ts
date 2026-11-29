@@ -1154,6 +1154,3 @@ export async function recoverStaleTurns(conversationId: number) {
     await finishFailed(t, chatFailure("INTERRUPTED", "interrupted: the worker instance stopped"));
   }
 }
-
-// Re-export routeTurn for tests that import from runtime historically — they use policy.
-export { routeTurn } from "./policy.ts";

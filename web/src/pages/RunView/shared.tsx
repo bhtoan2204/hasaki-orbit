@@ -156,9 +156,6 @@ export interface RunMetrics {
     cost_usd: number | null;
     agent_sessions?: number;
     agent_ms?: number;
-    /** Legacy names of agent_sessions / agent_ms. */
-    claude_sessions?: number;
-    claude_ms?: number;
     turns: number;
     input_tokens: number | null;
     output_tokens: number | null;
@@ -180,7 +177,6 @@ export interface RunMetrics {
       exec_ms: number;
       human_ms: number;
       agent_ms?: number;
-      claude_ms?: number;
       turns: number;
     }
   >;

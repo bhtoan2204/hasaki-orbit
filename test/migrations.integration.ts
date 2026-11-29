@@ -21,13 +21,72 @@ test("legacy data is backfilled into work items / pull requests, then 083 drops 
   await pool.query(`INSERT INTO prs (task_code, repo, branch, url, title, decisions) VALUES
       ('TASK-1', 'oms-api', 'TASK-1', 'https://bitbucket.org/example-tech/oms-api/pull-requests/7', 'fix(stock): retry', '[{"title":"a","detail":"b"}]')`);
 
-  const applied = await migrate(pool, all);
+  // Everything up to the retirement of the claim steps (118), then the state those steps used to wait for: a private
+  // row with no owner, plain-text integration logins, the old team-wide Telegram bot.
+  const before118 = all.filter((m) => m.version < 118);
+  const applied = await migrate(pool, before118);
+  await pool.query(
+    "INSERT INTO users (username, password_hash, role) VALUES ('first-admin', 'x', 'admin'), ('second-admin', 'x', 'admin'), ('someone', 'x', 'member')",
+  );
+  const firstAdmin = (await pool.query("SELECT id FROM users WHERE username = 'first-admin'"))
+    .rows[0].id;
+  const owned = (
+    await pool.query(
+      "INSERT INTO work_items (code, source, title, owner_id) VALUES ('OWNED-1', 'manual', 'kept', (SELECT id FROM users WHERE username = 'someone')) RETURNING id, owner_id",
+    )
+  ).rows[0];
+  await pool.query(
+    "INSERT INTO settings (key, value) VALUES ('splunk_cookie', 'plain-old-cookie'), ('vault_token', ''), ('operator', '{}')",
+  );
+  await pool.query(
+    "INSERT INTO shared_secrets (kind, ciphertext) VALUES ('telegram', 'c'), ('notify_webhook', 'c')",
+  );
+  applied.push(...(await migrate(pool, all)));
   assert.deepEqual(
     applied,
     all.slice(1).map((m) => m.name),
   );
+  const unowned = await pool.query(
+    "SELECT count(*)::int AS n FROM work_items WHERE owner_id IS NULL",
+  );
+  assert.equal(
+    unowned.rows[0].n,
+    0,
+    "118: ownerless private rows go to the first active administrator",
+  );
+  assert.deepEqual(
+    (await pool.query("SELECT DISTINCT owner_id FROM work_items WHERE code LIKE 'TASK-%'")).rows,
+    [{ owner_id: firstAdmin }],
+  );
+  assert.deepEqual(
+    (await pool.query("SELECT id, owner_id FROM work_items WHERE code = 'OWNED-1'")).rows[0],
+    owned,
+    "118: rows that have an owner are untouched",
+  );
+  assert.equal(
+    (
+      await pool.query(
+        "SELECT detail->>'work_items' AS n FROM audit_log WHERE action = 'legacy.claim'",
+      )
+    ).rows[0].n,
+    "2",
+  );
+  assert.deepEqual(
+    (
+      await pool.query(
+        "SELECT key FROM settings WHERE key IN ('operator', 'splunk_cookie', 'vault_token', 'argocd_token', 'kafka_ui_cookie') ORDER BY key",
+      )
+    ).rows.map((r) => r.key),
+    ["operator"],
+    "118: unread plain-text integration logins are removed, other settings kept",
+  );
+  assert.deepEqual(
+    (await pool.query("SELECT kind FROM shared_secrets ORDER BY kind")).rows.map((r) => r.kind),
+    ["notify_webhook"],
+  );
 
-  const wi = (await pool.query("SELECT * FROM work_items ORDER BY code")).rows;
+  const wi = (await pool.query("SELECT * FROM work_items WHERE code LIKE 'TASK-%' ORDER BY code"))
+    .rows;
   assert.equal(wi.length, 2);
   assert.equal(wi[0].source, "hasaki_work");
   assert.equal(wi[0].external_id, "42");

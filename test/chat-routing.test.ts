@@ -1,7 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { routeTurnIntelligent } from "../src/chat/routing.ts";
-import { routeTurn } from "../src/chat/policy.ts";
 import { mayFallback } from "../src/chat/admission.ts";
 import { chatFailure } from "../src/chat/failures.ts";
 
@@ -34,11 +33,6 @@ describe("chat intelligent routing", () => {
     const d = routeTurnIntelligent("ASK", "Còn PayPal thì sao?", [], "REPOSITORY_QUERY");
     assert.equal(d.route, "REPOSITORY_QUERY");
     assert.equal(d.source, "context");
-  });
-
-  it("legacy routeTurn still returns direct|tools", () => {
-    assert.equal(routeTurn("ASK", "Xin chào", []), "direct");
-    assert.equal(routeTurn("ASK", "Hiện tại đang có bao nhiêu payment provider?", []), "tools");
   });
 });
 

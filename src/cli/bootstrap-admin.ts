@@ -3,17 +3,11 @@
  *
  *   AUTH_SECRET=... DATABASE_URL=... npm run admin:bootstrap -- --username alice
  *   ADMIN_PASSWORD is read from the environment (not argv). The process prompts when stdin is a TTY.
- *
- *   --claim-legacy   assign existing ownerless private rows to this admin, in the same transaction
- *                    as creating the user when this is the first user. Shared templates and seeded
- *                    knowledge stay shared. Run again with --claim-legacy --username alice later
- *                    only to claim; it will not create a second admin.
  */
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { stdin, stdout } from "node:process";
 import { migrate } from "../db/migrate.ts";
-import { claimLegacy } from "../auth/legacy.ts";
 import { assertUsername, createUser, userByUsername } from "../auth/users.ts";
 import { one, pool, withTx } from "../db/pool.ts";
 
@@ -57,9 +51,8 @@ async function password(): Promise<string> {
 }
 
 const username = arg("--username");
-const claim = process.argv.includes("--claim-legacy");
 if (!username) {
-  console.error("Usage: npm run admin:bootstrap -- --username <name> [--claim-legacy]");
+  console.error("Usage: npm run admin:bootstrap -- --username <name>");
   process.exit(1);
 }
 
@@ -94,18 +87,14 @@ try {
       created = true;
     }
     if (user.role !== "admin" || !user.active)
-      throw new Error("Claim target must be an active admin.");
-    return { created, claimed: claim ? await claimLegacy(user.id, c) : null };
+      throw new Error("The existing user must be an active admin; no account changes were made.");
+    return { created };
   });
   console.log(
     result.created
       ? `Created admin ${name}.`
       : `Admin ${name} already exists; password and role unchanged.`,
   );
-  if (result.claimed)
-    console.log(
-      `Claimed legacy private rows: ${JSON.stringify(result.claimed)}. Shared templates and knowledge unchanged.`,
-    );
 } catch (e) {
   console.error((e as Error).message);
   process.exitCode = 1;
