@@ -48,7 +48,7 @@ jobs:
           repository: ${{ github.repository_owner }}/hasaki-orbit-worker
           path: .worker
       - run: ln -s "$PWD/.worker" ../hasaki-orbit-worker
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: .worker/go.mod
           cache-dependency-path: .worker/go.sum
