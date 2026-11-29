@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import { query, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { config } from "../../../config.ts";
 import { redactSecrets } from "../../../integrations/redact.ts";
-import { agentEnvironment } from "../../environment.ts";
+import { CLAUDE_NOT_CONNECTED, claudeAuth, claudeEnvironmentFor } from "../../claudeAuth.ts";
 
 const exec = promisify(execFile);
 
@@ -33,6 +33,8 @@ export async function claudeDiscovery(): Promise<ClaudeCapability> {
       },
     }),
   };
+  // The model list is read on the caller's own login when they have one (it differs by plan); never on another user's.
+  const env = claudeEnvironmentFor(await claudeAuth(), process.env);
   const session = query({
     prompt,
     options: {
@@ -41,7 +43,7 @@ export async function claudeDiscovery(): Promise<ClaudeCapability> {
             pathToClaudeCodeExecutable: config.agent.claudeBin,
           }
         : {}),
-      env: agentEnvironment(process.env, "claude"),
+      env,
       tools: [],
       settingSources: [],
       persistSession: false,
@@ -73,16 +75,21 @@ export async function claudeReadiness(): Promise<{
 }> {
   const configured = config.agent.claudeBin;
   const bin = configured || "claude";
+  const auth = await claudeAuth();
   const { stdout } = await exec(
     process.execPath === bin ? bin : bin.endsWith(".js") ? process.execPath : bin,
     bin.endsWith(".js") ? [bin, "auth", "status", "--json"] : ["auth", "status", "--json"],
     {
       timeout: 15000,
       maxBuffer: 64000,
-      env: agentEnvironment(process.env, "claude"),
+      env: claudeEnvironmentFor(auth, process.env),
     },
   );
   const status = JSON.parse(stdout);
+  // The CLI answering proves it can start. Whose login it would use is the platform's decision: a user who has not
+  // connected their own Claude Code token is not ready, whatever login the worker itself has.
+  if (auth.source === "none")
+    return { ok: false, error: CLAUDE_NOT_CONNECTED, quota: "unknown", cost: "unknown" };
   return {
     ok: status.loggedIn === true,
     error: status.loggedIn === true ? undefined : "Claude authentication readiness not confirmed",

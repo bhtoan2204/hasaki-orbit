@@ -31,6 +31,8 @@ import {
   testTelegram,
 } from "../../integrations/accounts.ts";
 import { addGitlabInstance, removeGitlabInstance } from "../../platform/operatorSettings.ts";
+import { claudeStatus, clearClaudeToken, setClaudeToken } from "../../agent/claudeAuth.ts";
+import { invalidateSharedAgentHealth } from "../../agent/health.ts";
 import { audit, requireAdmin } from "../../authz/access.ts";
 import {
   backgroundGitStatus,
@@ -42,6 +44,29 @@ import { BitbucketBody, GithubBody, GitlabBody, GitlabSshKeyBody } from "../../h
 import type { Route } from "./types.ts";
 
 export const integrationsRoutes: Route[] = [
+  // Each user's own Claude Code subscription token (claude setup-token). Stored encrypted; never returned, not even
+  // masked. Saving or removing it is audited without the value.
+  ["GET", /^\/api\/integrations\/claude$/, ({ actor }) => claudeStatus(actor.id)],
+  [
+    "POST",
+    /^\/api\/integrations\/claude$/,
+    async ({ actor, body }) => {
+      const status = await setClaudeToken(actor.id, body.token);
+      invalidateSharedAgentHealth();
+      await audit(actor.id, "integration.claude.connect", "user", String(actor.id));
+      return status;
+    },
+  ],
+  [
+    "POST",
+    /^\/api\/integrations\/claude\/clear$/,
+    async ({ actor }) => {
+      const status = await clearClaudeToken(actor.id);
+      invalidateSharedAgentHealth();
+      await audit(actor.id, "integration.claude.disconnect", "user", String(actor.id));
+      return status;
+    },
+  ],
   // Telegram + Bitbucket credentials (saved in the platform instead of .env; secrets never returned)
   ["GET", /^\/api\/integrations\/telegram$/, ({ actor }) => telegramStatus(actor.id, true)],
   ["POST", /^\/api\/integrations\/telegram$/, ({ body }) => setTelegram(body)],

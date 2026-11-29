@@ -9,9 +9,16 @@ import {
 } from "./provider.ts";
 import type { EffectiveAgent } from "./stepAgent.ts";
 import { config } from "../config.ts";
+import { currentUserId } from "../auth/execution.ts";
 
 const QUOTA_TTL_MS = 30 * 60_000;
 const quotaUntil = new Map<string, number>();
+/**
+ * Claude runs on each user's own login, so its readiness and quota are that user's: one user reaching their limit or
+ * not having connected Claude says nothing about the next user. The other providers use the worker's login.
+ */
+const ownerKey = () => currentUserId() ?? 0;
+const quotaKey = (provider: string) => (provider === "claude" ? `claude:${ownerKey()}` : provider);
 
 export interface AgentHealth {
   provider: AgentProvider;
@@ -22,11 +29,11 @@ export interface AgentHealth {
 }
 
 export function rememberProviderQuota(provider: string, ttlMs = QUOTA_TTL_MS) {
-  quotaUntil.set(provider, Date.now() + ttlMs);
+  quotaUntil.set(quotaKey(provider), Date.now() + ttlMs);
 }
 
 export function rememberedQuota(provider: string): "exhausted" | "unknown" {
-  const until = quotaUntil.get(provider);
+  const until = quotaUntil.get(quotaKey(provider));
   return until != null && until > Date.now() ? "exhausted" : "unknown";
 }
 
@@ -79,7 +86,7 @@ export async function probeAgentHealth(
 ): Promise<AgentHealth[]> {
   return Promise.all(
     providers.map(async (provider) => {
-      const until = quotaUntil.get(provider);
+      const until = quotaUntil.get(quotaKey(provider));
       const remembered = until != null && until > Date.now();
       const ready = await handoffReadiness(stubAgent(provider));
       const quota =
@@ -106,10 +113,14 @@ export async function probeAgentHealth(
  * unavailable or unauthenticated, and by an explicit health refresh.
  */
 export const HEALTH_REUSE_MS = 10_000;
-let shared: { at: number; seam: number; rows: Promise<AgentHealth[]> } | null = null;
+type SharedHealth = { at: number; seam: number; rows: Promise<AgentHealth[]> };
+/** One reading per execution owner (0 = work with no owner): see ownerKey. */
+const sharedByOwner = new Map<number, SharedHealth>();
 let prober: () => Promise<AgentHealth[]> = () => probeAgentHealth();
 
 export async function sharedAgentHealth(): Promise<AgentHealth[]> {
+  const owner = ownerKey();
+  let shared = sharedByOwner.get(owner);
   if (
     !shared ||
     Date.now() - shared.at > HEALTH_REUSE_MS ||
@@ -117,10 +128,13 @@ export async function sharedAgentHealth(): Promise<AgentHealth[]> {
   ) {
     count("health.shared_probes");
     const rows = prober();
-    const entry = { at: Date.now(), seam: readinessSeamVersion(), rows };
+    const entry: SharedHealth = { at: Date.now(), seam: readinessSeamVersion(), rows };
     shared = entry;
+    for (const [k, v] of sharedByOwner)
+      if (Date.now() - v.at > HEALTH_REUSE_MS) sharedByOwner.delete(k);
+    sharedByOwner.set(owner, entry);
     rows.catch(() => {
-      if (shared === entry) shared = null;
+      if (sharedByOwner.get(owner) === entry) sharedByOwner.delete(owner);
     });
   } else count("health.shared_reused");
   const rows = await shared.rows;
@@ -132,18 +146,22 @@ export async function sharedAgentHealth(): Promise<AgentHealth[]> {
 }
 
 export function invalidateSharedAgentHealth() {
-  if (shared) count("health.invalidated");
-  shared = null;
+  if (sharedByOwner.size) count("health.invalidated");
+  sharedByOwner.clear();
 }
 
 /** A fresh probe made elsewhere (the provider status page, "Refresh health") becomes the shared reading. */
 export function primeSharedAgentHealth(rows: AgentHealth[]) {
-  shared = { at: Date.now(), seam: readinessSeamVersion(), rows: Promise.resolve(rows) };
+  sharedByOwner.set(ownerKey(), {
+    at: Date.now(),
+    seam: readinessSeamVersion(),
+    rows: Promise.resolve(rows),
+  });
 }
 
 /** Benchmarks and tests: replace what a shared probe runs (the reuse above still applies). */
 export function setSharedHealthProber(fn: (() => Promise<AgentHealth[]>) | undefined) {
   if (config.test.platformTest !== "1") throw new Error("Health prober override disabled");
   prober = fn ?? (() => probeAgentHealth());
-  shared = null;
+  sharedByOwner.clear();
 }

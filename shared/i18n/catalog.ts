@@ -35,6 +35,7 @@ import { srMessages } from "./catalog/sr.ts";
 import { trMessages } from "./catalog/tr.ts";
 import { traceMessages } from "./catalog/trace.ts";
 import { tsMessages } from "./catalog/ts.ts";
+import { usageMessages } from "./catalog/usage.ts";
 import { wfeMessages } from "./catalog/wfe.ts";
 import { wfsMessages } from "./catalog/wfs.ts";
 import { wiMessages } from "./catalog/wi.ts";
@@ -76,6 +77,7 @@ const parts = [
   trMessages,
   traceMessages,
   tsMessages,
+  usageMessages,
   wfeMessages,
   wfsMessages,
   wiMessages,

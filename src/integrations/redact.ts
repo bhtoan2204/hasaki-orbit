@@ -12,6 +12,8 @@ const SECRETS: Array<[RegExp, string]> = [
     /\bgl(?:pat|dt|ptt|rt|rtr|cbt|imt|ft|soat|oas|agent|wt|ffct)-[A-Za-z0-9_-]{16,}/g,
     "<gitlab-token>",
   ],
+  // Anthropic credentials: Claude Code subscription tokens (sk-ant-oat…), refresh tokens and API keys.
+  [/\bsk-ant-[a-z]{2,6}\d{0,2}-[A-Za-z0-9_-]{16,}/g, "<anthropic-token>"],
   [/(PRIVATE-TOKEN\s*:\s*)\S+/gi, "$1***"],
   [/(\/\/[^/@\s:]+:)[^@\s/]{4,}@/g, "$1***@"],
   [

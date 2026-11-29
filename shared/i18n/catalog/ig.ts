@@ -198,6 +198,21 @@ export const igMessages: Record<"vi" | "en", Record<string, string>> = {
     "ig.bb.reviewers": "Người review (UUID, mỗi dòng một người)",
     "ig.bb.reviewersHint": "Tuỳ chọn. Dạng {xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}",
     "ig.bb.saved": "Đã lưu Bitbucket",
+    "ig.claude.summaryOn": "Đã kết nối {when} · dùng subscription của bạn",
+    "ig.claude.summaryShared": "Đang dùng đăng nhập chung của máy chủ",
+    "ig.claude.summaryOff": "Chưa kết nối · Claude chưa chạy được cho tài khoản này",
+    "ig.claude.body":
+      "Mỗi người kết nối Claude Code của chính mình. Run và chat của bạn chạy bằng token này và tính vào subscription của bạn, không dùng tài khoản của người khác.",
+    "ig.claude.step1": "Trên máy đã đăng nhập Claude Code, chạy",
+    "ig.claude.step2":
+      "Hoàn tất đăng nhập trên trình duyệt, rồi sao chép token được in ra (bắt đầu bằng sk-ant-oat).",
+    "ig.claude.step3":
+      "Dán token vào ô dưới đây và lưu. API key (sk-ant-api) bị từ chối vì tính tiền theo token.",
+    "ig.claude.token": "Token Claude Code (CLAUDE_CODE_OAUTH_TOKEN)",
+    "ig.claude.privacy":
+      "Token được mã hoá khi lưu và không bao giờ hiển thị lại, kể cả với admin. Chỉ tiến trình Claude chạy việc của bạn nhận được nó.",
+    "ig.claude.saved": "Đã kết nối Claude Code",
+    "ig.claude.usage": "Xem mức sử dụng",
     "ig.gh.summaryOff": "Push và mở pull request trên GitHub",
     "ig.gh.body":
       "Token cá nhân, quyền tối thiểu: fine-grained với Contents (đọc và ghi) và Pull requests trên đúng repository. Token này không cấp quyền trên nền tảng; admin vẫn phải cấp repository cho từng người.",
@@ -514,6 +529,21 @@ export const igMessages: Record<"vi" | "en", Record<string, string>> = {
     "ig.bb.reviewers": "Reviewers (UUID, one person per line)",
     "ig.bb.reviewersHint": "Optional. Form {xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}",
     "ig.bb.saved": "Bitbucket saved",
+    "ig.claude.summaryOn": "Connected {when} · runs on your subscription",
+    "ig.claude.summaryShared": "Using the server's shared login",
+    "ig.claude.summaryOff": "Not connected · Claude cannot run for this account yet",
+    "ig.claude.body":
+      "Everyone connects their own Claude Code. Your runs and chats use this token and count against your subscription, never someone else's account.",
+    "ig.claude.step1": "On a machine signed in to Claude Code, run",
+    "ig.claude.step2":
+      "Finish the sign-in in the browser, then copy the token it prints (it starts with sk-ant-oat).",
+    "ig.claude.step3":
+      "Paste the token below and save. API keys (sk-ant-api) are refused because they bill per token.",
+    "ig.claude.token": "Claude Code token (CLAUDE_CODE_OAUTH_TOKEN)",
+    "ig.claude.privacy":
+      "The token is encrypted at rest and never shown again, not even to administrators. Only the Claude process running your work receives it.",
+    "ig.claude.saved": "Claude Code connected",
+    "ig.claude.usage": "View usage",
     "ig.gh.summaryOff": "Push and open GitHub pull requests",
     "ig.gh.body":
       "Personal token, least privilege: a fine-grained token with Contents (read and write) and Pull requests on that repository only. The token is not a platform grant; an admin still grants each repository.",

@@ -52,7 +52,7 @@ descendant.
 
 | Provider                    | Enforced mode                                                                                                                                                                                                                                                                                              |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude                      | supported: the SDK spawns the CLI through `spawnClaudeCodeProcess` into the sandbox; hooks and the platform MCP server keep running in the worker over stdio. Auth: `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` (subscription). API keys are never passed, so there is no fallback to API billing. |
+| Claude                      | supported: the SDK spawns the CLI through `spawnClaudeCodeProcess` into the sandbox; hooks and the platform MCP server keep running in the worker over stdio. Auth: the run owner's own `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, saved in Integrations → Claude Code); the worker's token only with `CLAUDE_ALLOW_SHARED_LOGIN=1`. API keys are never passed, so there is no fallback to API billing. |
 | Codex, Copilot, Antigravity | refused (`os_isolation` unmet) until their adapters spawn through the sandbox and their subscription login can be scoped without copying the host auth directory. Options: use Claude for the step, or run `off` on a trusted single-operator host (unattended work then stays disabled).                  |
 | Cursor                      | refused for coding in every mode: its watcher acts after a tool starts, it is not a pre-tool hook.                                                                                                                                                                                                         |
 
@@ -61,15 +61,20 @@ descendant.
 1. `apt-get install bubblewrap util-linux`; unprivileged user namespaces enabled (`kernel.unprivileged_userns_clone=1`
    where the kernel has that switch).
 2. A systemd user session: on WSL2 add `[boot]\nsystemd=true` to `/etc/wsl.conf` and restart WSL.
-3. `claude setup-token`, then export `CLAUDE_CODE_OAUTH_TOKEN` for the worker.
+3. Every user runs `claude setup-token` and saves the token in Integrations → Claude Code. The worker needs no Claude
+   login of its own; export `CLAUDE_CODE_OAUTH_TOKEN` for it only together with `CLAUDE_ALLOW_SHARED_LOGIN=1`
+   (single-operator host).
 4. Toolchains outside `PATH` prefixes (e.g. `~/go/pkg/mod`) go in `isolation.readOnlyPaths`.
 5. Set `isolation.mode` to `"enforce"` and check Settings → Agent isolation (`GET /api/admin/isolation`).
 
 ## Residual exposure (not claimed as isolated)
 
 - A kernel, bubblewrap or systemd vulnerability, or a malicious host administrator.
-- The provider credential is visible inside that provider's sandbox (its shell can read `CLAUDE_CODE_OAUTH_TOKEN`); the
-  only network path is the provider allowlist, which limits but does not eliminate exfiltration through the provider API.
+- The provider credential is held by the Claude CLI process inside that provider's sandbox. Claude Code removes it from
+  the shells, hooks and MCP servers it starts (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`, on unless
+  `CLAUDE_SUBPROCESS_ENV_SCRUB=0`), and the platform strips the owner's token from everything a session reports before
+  storing it. This is defence in depth, not a proof: the only network path is the provider allowlist, which limits but
+  does not eliminate exfiltration through the provider API.
 - Read access to the rest of the root filesystem that is not on the mask list (system packages, `/etc` files readable by
   the worker user). Add sensitive locations to `isolation.extraMasks`.
 - The verification sandbox keeps host network access (Go/Node module downloads) and the host `/tmp`; it hides

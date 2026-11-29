@@ -8,7 +8,9 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import { config } from "../../../config.ts";
 import { nativeToolName, type CompletionRunner } from "../../completionTypes.ts";
-import { agentEnvironment, paidClaudeAuth, paidClaudeAuthMessage } from "../../environment.ts";
+import { paidClaudeAuth, paidClaudeAuthMessage } from "../../environment.ts";
+import { claudeEnvironment } from "../../claudeAuth.ts";
+import { noteClaudeRateLimit } from "../../claudeUsage.ts";
 import { accumulateMetrics, newMetrics, providerTelemetry } from "../../metrics.ts";
 import { assertModelAllowed } from "../../modelPolicy.ts";
 
@@ -55,6 +57,8 @@ export const claudeComplete: CompletionRunner = async (prompt, options) => {
       })()
     : prompt;
   try {
+    // The caller's own Claude login; a user who has not connected one gets a clear refusal, not another account.
+    const claude = await claudeEnvironment(process.env);
     for await (const msg of query({
       prompt: input,
       options: {
@@ -63,7 +67,7 @@ export const claudeComplete: CompletionRunner = async (prompt, options) => {
               pathToClaudeCodeExecutable: config.agent.claudeBin,
             }
           : {}),
-        env: agentEnvironment(process.env, "claude"),
+        env: claude.env,
         tools: [],
         maxTurns: native ? native.maxTurns : 1,
         ...(native
@@ -98,6 +102,7 @@ export const claudeComplete: CompletionRunner = async (prompt, options) => {
         ...(stream ? { includePartialMessages: true } : {}),
       },
     })) {
+      if (msg.type === "rate_limit_event") noteClaudeRateLimit(claude.auth, msg.rate_limit_info);
       const paid = paidClaudeAuth(msg);
       if (paid) throw new Error(paidClaudeAuthMessage(paid));
       accumulateMetrics(metrics, msg);

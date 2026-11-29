@@ -11,7 +11,9 @@ import { one, pool } from "../../../db/pool.ts";
 import { liveRuntime } from "../../../eval/liveRuntime.ts";
 import { liveClaudeSandbox } from "../../../eval/liveSandbox.ts";
 import type { ExecutionContext } from "../../../workflow/executors/registry.ts";
-import { agentEnvironment, paidClaudeAuth, paidClaudeAuthMessage } from "../../environment.ts";
+import { paidClaudeAuth, paidClaudeAuthMessage } from "../../environment.ts";
+import { claudeEnvironment, withoutSecret } from "../../claudeAuth.ts";
+import { noteClaudeRateLimit } from "../../claudeUsage.ts";
 import { stopFailure, superviseTurn, turnLimits } from "../../harness/cliTurn.ts";
 import { isolationEnforced, prepareAgentSandbox, SANDBOX_HOME } from "../../isolation.ts";
 import { accumulateMetrics, type AgentMetrics } from "../../metrics.ts";
@@ -170,6 +172,9 @@ export async function claudeAgentTurn(turn: ClaudeTurnInput): Promise<{
   const startedAt = Date.now();
   let initSeen = false;
   const stderrTail: string[] = [];
+  // The run owner's own Claude login (their token from Integrations); never the worker's unless the operator allows it.
+  const claude = await claudeEnvironment(process.env);
+  const ownToken = claude.auth.source === "user" ? claude.auth.token : null;
   // Enforced isolation: the whole Claude CLI process tree runs in the OS sandbox; hooks and the platform MCP server
   // keep running here (stdio control protocol), so platform tools still execute with the attempt's lease and fencing.
   const sandbox = (await isolationEnforced())
@@ -183,12 +188,12 @@ export async function claudeAgentTurn(turn: ClaudeTurnInput): Promise<{
     : null;
   const nativeCompaction = nativeCompactionThreshold("claude", routed.model);
   try {
-    for await (const msg of query({
+    for await (const sdkMessage of query({
       prompt: input(),
       options: {
         cwd,
         env: {
-          ...agentEnvironment(process.env, "claude"),
+          ...claude.env,
           // Native compaction mode: Claude Code's own auto-compaction triggers at the platform's pressure threshold.
           ...(nativeCompaction
             ? { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: String(nativeCompaction.percent) }
@@ -219,6 +224,7 @@ export async function claudeAgentTurn(turn: ClaudeTurnInput): Promise<{
                     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
                   },
                   o.signal,
+                  { CLAUDE_CODE_OAUTH_TOKEN: o.env.CLAUDE_CODE_OAUTH_TOKEN },
                 ),
             }
           : {}),
@@ -267,12 +273,18 @@ export async function claudeAgentTurn(turn: ClaudeTurnInput): Promise<{
             ...d
               .split("\n")
               .filter(Boolean)
-              .map((l) => `[+${((Date.now() - startedAt) / 1000).toFixed(1)}s] ${l.slice(0, 300)}`),
+              .map(
+                (l) =>
+                  `[+${((Date.now() - startedAt) / 1000).toFixed(1)}s] ${withoutSecret(l, ownToken).slice(0, 300)}`,
+              ),
           );
           if (stderrTail.length > 40) stderrTail.splice(0, stderrTail.length - 40);
         },
       },
     })) {
+      // Nothing a session reports is stored with the owner's token in it, whatever the agent managed to print.
+      const msg = withoutSecret(sdkMessage, ownToken);
+      if (msg.type === "rate_limit_event") noteClaudeRateLimit(claude.auth, msg.rate_limit_info);
       const paid = paidClaudeAuth(msg);
       if (paid) {
         paidSource = paid;

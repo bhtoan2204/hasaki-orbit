@@ -23,6 +23,7 @@ const baseMessages: Record<UiLocale, Record<string, string>> = {
     "nav.repositories": "Repositories",
     "nav.integrations": "Integrations",
     "nav.insights": "Insights",
+    "nav.usage": "Usage",
     "nav.settings": "Cấu hình",
     "set.title": "Cấu hình",
     "set.subtitle":
@@ -321,6 +322,7 @@ const baseMessages: Record<UiLocale, Record<string, string>> = {
     "nav.repositories": "Repositories",
     "nav.integrations": "Integrations",
     "nav.insights": "Insights",
+    "nav.usage": "Usage",
     "nav.settings": "Settings",
     "set.title": "Settings",
     "set.subtitle":

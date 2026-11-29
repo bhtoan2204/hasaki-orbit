@@ -25,8 +25,12 @@ export async function agentProviderStatus(refresh = false) {
       enabled: document.providers[id].enabled,
       ok: discovery.available && status?.connected === true && status.quota !== "exhausted",
       error: discovery.available
-        ? undefined
-        : "Provider unavailable on this worker; check Integrations",
+        ? status?.connected === false
+          ? status.reason
+          : undefined
+        : status?.connected === false && status.reason
+          ? status.reason
+          : "Provider unavailable on this worker; check Integrations",
       quota: status?.quota ?? "unknown",
       controls: providerControlState(id, discovery),
       ...discovery,

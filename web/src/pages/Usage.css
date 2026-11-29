@@ -1,0 +1,57 @@
+/* Usage page: subscription limit meters. Layout and tables come from the analytics styles. */
+.usage-limits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.usage-limit {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.usage-limit-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.usage-limit-name {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage-limit-value {
+  margin-left: auto;
+  font: 600 var(--fs-sm) var(--mono);
+  color: var(--ink-2);
+}
+
+.usage-limit-track {
+  height: 12px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.usage-limit-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--ok);
+}
+
+.usage-limit-fill.is-allowed_warning {
+  background: var(--warn);
+}
+
+.usage-limit-fill.is-rejected {
+  background: var(--err);
+}

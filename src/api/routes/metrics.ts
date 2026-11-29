@@ -8,6 +8,7 @@ import { metricsSummary, poolGauges, runMetrics } from "../metrics.ts";
 import { dependencyMetrics } from "../../git/nodeDependencies.ts";
 import type { Route } from "./types.ts";
 import { mine, support } from "./shared.ts";
+import { accountUsage } from "../../agent/claudeUsage.ts";
 
 const metricsSwr = new StaleWhileRevalidate<Awaited<ReturnType<typeof metricsSummary>>>(
   "metrics.summary",
@@ -37,6 +38,17 @@ export const metricsRoutes: Route[] = [
       return metricsSwr.get(`${days}|${scope.ownerId}|${scope.all}`, () =>
         metricsSummary(days, scope),
       );
+    },
+  ],
+  // The signed-in user's own agent usage and Claude subscription limits; ?scope=all is the administrator's view.
+  [
+    "GET",
+    /^\/api\/usage$/,
+    async (c) => {
+      const scope = mine(c);
+      const days = Number(c.url.searchParams.get("days") ?? 30);
+      if (scope.all) await audit(c.actor.id, "support.list", "usage", "*", { days });
+      return accountUsage(scope, { days, timezone: c.url.searchParams.get("timezone") });
     },
   ],
   // Cache + pool gauges (fixed cache names, no keys or user ids). Admin only: process-wide state.

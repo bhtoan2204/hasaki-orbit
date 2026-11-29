@@ -95,6 +95,8 @@ writeFileSync(
 process.env.DATABASE_URL = `postgres://platform_test@localhost/platform_test_unit?host=${encodeURIComponent(join(root, "no-postgres"))}`;
 process.env.PLATFORM_CONFIG = cfgPath;
 process.env.PLATFORM_TEST = "1";
+// Suites drive Claude through a fake CLI/SDK with no per-user token; the per-user rule has its own tests.
+process.env.CLAUDE_ALLOW_SHARED_LOGIN = "1";
 process.env.AUTH_SECRET = "test-auth-secret-not-for-production";
 process.env.COOKIE_SECURE = "0";
 // Company endpoints come from .env in a real installation; tests use fixed placeholder domains, never the developer's.

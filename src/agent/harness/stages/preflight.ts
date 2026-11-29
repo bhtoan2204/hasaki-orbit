@@ -3,6 +3,7 @@ import type { LifecycleState } from "../state.ts";
 import { guaranteeCheck, providerCapabilities } from "../../providerCapabilities.ts";
 import { probePreflightCapability } from "../../providerProbes.ts";
 import { probeIsolation } from "../../isolation.ts";
+import { CLAUDE_NOT_CONNECTED, claudeAuth } from "../../claudeAuth.ts";
 import { one, pool } from "../../../db/pool.ts";
 import { config } from "../../../config.ts";
 import {
@@ -149,7 +150,20 @@ export async function preflightStage(s: LifecycleState): Promise<ExecResult | vo
         : `Agent isolation is enforced and ${provider} cannot run inside the sandbox yet (missing ${guarantees.unmet.join(", ")}). Use Claude for this step, or switch isolation.mode to "off" only on a trusted single-operator host (unattended work then stays disabled).`,
       details: { failure_code: "GUARANTEE_UNMET", guarantees, isolation: runtime },
     };
-  if (enforce && provider === "claude" && !config.agentEnv.claudeOauthToken)
+  // Claude runs on the run owner's own Claude Code token. Without one the step stops here, before any process starts:
+  // the worker's login is used only where the operator allows it (agent.claudeAllowSharedLogin).
+  const claudeLogin = provider === "claude" ? await claudeAuth() : null;
+  if (claudeLogin?.source === "none")
+    return {
+      kind: "failed",
+      retryable: false,
+      error: CLAUDE_NOT_CONNECTED,
+      details: {
+        failure_code: "CLAUDE_NOT_CONNECTED",
+        provider_error: { code: "AUTHENTICATION", message: CLAUDE_NOT_CONNECTED },
+      },
+    };
+  if (enforce && claudeLogin?.source === "worker" && !config.agentEnv.claudeOauthToken)
     return {
       kind: "failed",
       retryable: false,

@@ -445,10 +445,15 @@ export function isolatedEnvironment(
   provider: string | null,
   extra: Record<string, string> = {},
   base: NodeJS.ProcessEnv = process.env,
+  /** The provider login for this process (a user's own token). When given, the worker's is never read from `base`. */
+  auth?: Record<string, string | undefined>,
 ): Record<string, string> {
   const env: Record<string, string> = {};
-  for (const k of [...BASE_ENV, ...(provider ? (PROVIDER_AUTH[provider] ?? []) : [])])
-    if (base[k]) env[k] = String(base[k]);
+  for (const k of BASE_ENV) if (base[k]) env[k] = String(base[k]);
+  for (const k of provider ? (PROVIDER_AUTH[provider] ?? []) : []) {
+    const value = auth ? auth[k] : base[k];
+    if (value) env[k] = String(value);
+  }
   if (base.NODE_EXTRA_CA_CERTS) env.NODE_EXTRA_CA_CERTS = String(base.NODE_EXTRA_CA_CERTS);
   Object.assign(env, {
     HOME: SANDBOX_HOME,
@@ -621,6 +626,8 @@ export interface AgentSandbox {
     args: string[],
     extraEnv: Record<string, string>,
     signal?: AbortSignal,
+    /** Provider login of the run's owner; replaces the worker's own (see isolatedEnvironment). */
+    auth?: Record<string, string | undefined>,
   ): import("node:child_process").ChildProcessWithoutNullStreams;
   close(): Promise<void>;
 }
@@ -660,7 +667,7 @@ export async function prepareAgentSandbox(i: {
   return {
     spec,
     egress,
-    spawn(command, args, extraEnv, signal) {
+    spawn(command, args, extraEnv, signal, auth) {
       // The provider's own entry point (e.g. the SDK's cli.js inside the hidden platform checkout) is read-only visible.
       const entry = args.filter((a) => a.startsWith("/") && existsSync(a)).map((a) => dirname(a));
       const inv = sandboxInvocation(
@@ -672,14 +679,19 @@ export async function prepareAgentSandbox(i: {
       const proxyUrl = `http://127.0.0.1:${EGRESS_PORT}`;
       const env = {
         ...inv.env,
-        ...isolatedEnvironment(i.provider, {
-          ...extraEnv,
-          HTTPS_PROXY: proxyUrl,
-          HTTP_PROXY: proxyUrl,
-          https_proxy: proxyUrl,
-          http_proxy: proxyUrl,
-          NO_PROXY: "",
-        }),
+        ...isolatedEnvironment(
+          i.provider,
+          {
+            ...extraEnv,
+            HTTPS_PROXY: proxyUrl,
+            HTTP_PROXY: proxyUrl,
+            https_proxy: proxyUrl,
+            http_proxy: proxyUrl,
+            NO_PROXY: "",
+          },
+          process.env,
+          auth,
+        ),
       };
       const child = spawn(inv.command, inv.args, { env, stdio: ["pipe", "pipe", "pipe"], signal });
       child.stderr.on("data", () => {});
