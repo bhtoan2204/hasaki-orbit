@@ -1,4 +1,4 @@
-import { config } from "../config.ts";
+import { config, type AccessVerification } from "../config.ts";
 import { resolveBitbucket } from "../bitbucket.ts";
 import { resolveGithub } from "../github.ts";
 import { resolveGitlab, resolveGitlabSsh } from "../gitlab.ts";
@@ -13,7 +13,7 @@ export interface GitHostAdapter {
   /** Human label used in messages ("GitHub authentication required"). */
   label: string;
   /** Per-host accessVerification policy (strict | personal | trusted). */
-  policy(): "strict" | "personal" | "trusted";
+  policy(): AccessVerification;
   /** User name / token for HTTPS Git transport. Throws an actionable message when no credentials are available. */
   gitCredentials(remote: CanonicalRemote): Promise<{ user: string; token: string }>;
   /** Extra `-c key=value` Git options for this remote (e.g. an internal CA bundle). Never secrets. */

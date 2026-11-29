@@ -647,7 +647,7 @@ export function translate(
   params?: Record<string, string | number>,
 ): string {
   let lookup = key;
-  if (params && params.n != null) {
+  if (params?.n != null) {
     const form = Number(params.n) === 1 ? `${key}.one` : `${key}.other`;
     if (messages.vi[form]) lookup = form;
   }

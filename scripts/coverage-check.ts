@@ -54,17 +54,17 @@ export function merge(reports: string[]): Map<string, FileCoverage> {
 export function summarize(lcov: string | string[], dirs: string[]): Record<string, Counts> {
   const out: Record<string, Counts> = {};
   for (const dir of dirs) out[dir] = { lines: [0, 0], branches: [0, 0] };
+  /** Adds one file's records to a [hit, found] pair. */
+  const add = (into: [number, number], executions: Iterable<number>) => {
+    for (const n of executions) {
+      into[1]++;
+      if (n > 0) into[0]++;
+    }
+  };
   for (const [name, file] of merge(Array.isArray(lcov) ? lcov : [lcov]))
-    for (const dir of dirs) {
-      if (!name.includes(`/${dir}/`) && !name.startsWith(`${dir}/`)) continue;
-      for (const hits of file.lines.values()) {
-        out[dir].lines[1]++;
-        if (hits > 0) out[dir].lines[0]++;
-      }
-      for (const taken of file.branches.values()) {
-        out[dir].branches[1]++;
-        if (taken > 0) out[dir].branches[0]++;
-      }
+    for (const dir of dirs.filter((d) => name.includes(`/${d}/`) || name.startsWith(`${d}/`))) {
+      add(out[dir].lines, file.lines.values());
+      add(out[dir].branches, file.branches.values());
     }
   return out;
 }

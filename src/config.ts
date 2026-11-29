@@ -1,9 +1,8 @@
-import { availableParallelism, totalmem } from "node:os";
+import { availableParallelism, totalmem, homedir } from "node:os";
 import { execution } from "./auth/execution.ts";
 import { isOwned } from "./platform/operatorState.ts";
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { persistentInstanceId } from "./instanceIdentity.ts";
 
@@ -92,6 +91,9 @@ export interface GitlabInstance {
 /** One OpenSSH public host key: "<type> <base64>" (comments dropped). */
 export const SSH_HOST_KEY =
   /^(ssh-ed25519|ecdsa-sha2-nistp(?:256|384|521)|ssh-rsa|sk-ssh-ed25519@openssh\.com) ([A-Za-z0-9+/]+={0,3})(?:\s.*)?$/;
+
+/** How a user's own permission on the git host limits their repository access (src/repos/access.ts). */
+export type AccessVerification = "strict" | "personal" | "trusted";
 
 export interface Config {
   /** Values mapped from .env, one typed field per variable (unset = undefined). Defaults and parsing are done here, once. */
@@ -381,7 +383,7 @@ export interface Config {
      *  - "trusted": an admin vouches that platform grants mirror Bitbucket for this team (e.g. everyone works through
      *    the shared service account). Bitbucket is not consulted; effective access = platform grant ∩ repository.
      */
-    accessVerification?: "strict" | "personal" | "trusted";
+    accessVerification?: AccessVerification;
     /** How long a Bitbucket permission check is reused before it is checked again (seconds, default 900). */
     permissionTtlSeconds?: number;
     workspace: string;
@@ -397,7 +399,7 @@ export interface Config {
   github: {
     allowSharedCredentials?: boolean;
     /** Same meanings as bitbucket.accessVerification, checked with the user's GitHub token. */
-    accessVerification?: "strict" | "personal" | "trusted";
+    accessVerification?: AccessVerification;
     token: string;
   };
   /**
@@ -409,7 +411,7 @@ export interface Config {
     instances: GitlabInstance[];
     allowSharedCredentials?: boolean;
     /** Same meanings as bitbucket.accessVerification, checked with the user's GitLab token. */
-    accessVerification?: "strict" | "personal" | "trusted";
+    accessVerification?: AccessVerification;
     token: string;
     requestTimeoutMs?: number;
     maxRetries?: number;
@@ -1054,7 +1056,9 @@ const defaults: Config = {
     autoPick: false,
     autoWorkflow: "",
   },
-  databaseUrl: "postgres://platform:platform@localhost:55432/platform",
+  // No default connection: it would be a credential in the code. DATABASE_URL is required (.env.example has the
+  // one for the local docker-compose database); db/pool.ts refuses to start without it.
+  databaseUrl: "",
   costBudget: {
     runUsd: null,
     workItemUsd: null,
@@ -1242,7 +1246,8 @@ const defaults: Config = {
   },
 };
 
-export let instanceIdentityExplicit = false;
+/** Whether the instance id was given (environment or config) instead of derived from the host name. */
+export const instanceIdentity = { explicit: false };
 
 const TRUE = new Set(["1", "true", "yes", "on"]);
 const FALSE = new Set(["0", "false", "no", "off"]);
@@ -1276,75 +1281,77 @@ function integer(name: string, fallback: number, min: number, max: number, lenie
   return fallback;
 }
 
-function load(): Config {
-  // Operators configure through .env and the Settings page; PLATFORM_CONFIG is only for test/benchmark fixtures.
-  const file = process.env.PLATFORM_CONFIG ? resolve(process.env.PLATFORM_CONFIG) : null;
-  const fromFile = file && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
-  const cfg: Config = {
+/** The defaults overlaid with a fixture configuration file, section by section (a section given in part keeps the rest). */
+function withFile(fromFile: ReturnType<typeof JSON.parse>): Config {
+  return {
     ...defaults,
     ...fromFile,
     knowledge: {
-      ponytail: { ...defaults.knowledge.ponytail, ...(fromFile.knowledge?.ponytail ?? {}) },
+      ponytail: { ...defaults.knowledge.ponytail, ...fromFile.knowledge?.ponytail },
     },
     retrieval: {
-      semantic: { ...defaults.retrieval.semantic, ...(fromFile.retrieval?.semantic ?? {}) },
+      semantic: { ...defaults.retrieval.semantic, ...fromFile.retrieval?.semantic },
     },
-    evaluation: { ...defaults.evaluation, ...(fromFile.evaluation ?? {}) },
-    analytics: { ...defaults.analytics, ...(fromFile.analytics ?? {}) },
+    evaluation: { ...defaults.evaluation, ...fromFile.evaluation },
+    analytics: { ...defaults.analytics, ...fromFile.analytics },
     supervision: {
       ...defaults.supervision,
-      ...(fromFile.supervision ?? {}),
-      limits: { ...defaults.supervision.limits, ...(fromFile.supervision?.limits ?? {}) },
-      slots: { ...defaults.supervision.slots, ...(fromFile.supervision?.slots ?? {}) },
+      ...fromFile.supervision,
+      limits: { ...defaults.supervision.limits, ...fromFile.supervision?.limits },
+      slots: { ...defaults.supervision.slots, ...fromFile.supervision?.slots },
     },
     codeIntelligence: {
       ...defaults.codeIntelligence,
-      ...(fromFile.codeIntelligence ?? {}),
+      ...fromFile.codeIntelligence,
       weights: {
         ...defaults.codeIntelligence.weights,
-        ...(fromFile.codeIntelligence?.weights ?? {}),
+        ...fromFile.codeIntelligence?.weights,
       },
     },
     slop: {
       ...defaults.slop,
-      ...(fromFile.slop ?? {}),
-      languages: { ...defaults.slop.languages, ...(fromFile.slop?.languages ?? {}) },
-      thresholds: { ...defaults.slop.thresholds, ...(fromFile.slop?.thresholds ?? {}) },
+      ...fromFile.slop,
+      languages: { ...defaults.slop.languages, ...fromFile.slop?.languages },
+      thresholds: { ...defaults.slop.thresholds, ...fromFile.slop?.thresholds },
     },
-    bitbucket: { ...defaults.bitbucket, ...(fromFile.bitbucket ?? {}) },
-    github: { ...defaults.github, ...(fromFile.github ?? {}) },
-    gitlab: gitlabConfig({ ...defaults.gitlab, ...(fromFile.gitlab ?? {}) }),
-    platform: { ...defaults.platform, ...(fromFile.platform ?? {}) },
-    hasakiWork: { ...defaults.hasakiWork, ...(fromFile.hasakiWork ?? {}) },
-    scheduler: { ...defaults.scheduler, ...(fromFile.scheduler ?? {}) },
-    instance: { ...defaults.instance, ...(fromFile.instance ?? {}) },
-    argocd: { ...defaults.argocd, ...(fromFile.argocd ?? {}) },
-    splunk: { ...defaults.splunk, ...(fromFile.splunk ?? {}) },
-    investigation: { ...defaults.investigation, ...(fromFile.investigation ?? {}) },
-    prLifecycle: { ...defaults.prLifecycle, ...(fromFile.prLifecycle ?? {}) },
-    codeAct: { ...defaults.codeAct, ...(fromFile.codeAct ?? {}) },
-    lsp: { ...defaults.lsp, ...(fromFile.lsp ?? {}) },
+    bitbucket: { ...defaults.bitbucket, ...fromFile.bitbucket },
+    github: { ...defaults.github, ...fromFile.github },
+    gitlab: gitlabConfig({ ...defaults.gitlab, ...fromFile.gitlab }),
+    platform: { ...defaults.platform, ...fromFile.platform },
+    hasakiWork: { ...defaults.hasakiWork, ...fromFile.hasakiWork },
+    scheduler: { ...defaults.scheduler, ...fromFile.scheduler },
+    instance: { ...defaults.instance, ...fromFile.instance },
+    argocd: { ...defaults.argocd, ...fromFile.argocd },
+    splunk: { ...defaults.splunk, ...fromFile.splunk },
+    investigation: { ...defaults.investigation, ...fromFile.investigation },
+    prLifecycle: { ...defaults.prLifecycle, ...fromFile.prLifecycle },
+    codeAct: { ...defaults.codeAct, ...fromFile.codeAct },
+    lsp: { ...defaults.lsp, ...fromFile.lsp },
     isolation: {
       ...defaults.isolation,
-      ...(fromFile.isolation ?? {}),
-      limits: { ...defaults.isolation.limits, ...(fromFile.isolation?.limits ?? {}) },
-      egress: { ...defaults.isolation.egress, ...(fromFile.isolation?.egress ?? {}) },
+      ...fromFile.isolation,
+      limits: { ...defaults.isolation.limits, ...fromFile.isolation?.limits },
+      egress: { ...defaults.isolation.egress, ...fromFile.isolation?.egress },
     },
-    signoz: { ...defaults.signoz, ...(fromFile.signoz ?? {}) },
-    kafka: { ...defaults.kafka, ...(fromFile.kafka ?? {}) },
-    qcHttp: { ...defaults.qcHttp, ...(fromFile.qcHttp ?? {}) },
-    vault: { ...defaults.vault, ...(fromFile.vault ?? {}) },
+    signoz: { ...defaults.signoz, ...fromFile.signoz },
+    kafka: { ...defaults.kafka, ...fromFile.kafka },
+    qcHttp: { ...defaults.qcHttp, ...fromFile.qcHttp },
+    vault: { ...defaults.vault, ...fromFile.vault },
     prodErrors: {
       ...defaults.prodErrors,
-      ...(fromFile.prodErrors ?? {}),
-      ignoreTtl: { ...defaults.prodErrors.ignoreTtl, ...(fromFile.prodErrors?.ignoreTtl ?? {}) },
-      severity: { ...defaults.prodErrors.severity, ...(fromFile.prodErrors?.severity ?? {}) },
-      signoz: { ...defaults.prodErrors.signoz, ...(fromFile.prodErrors?.signoz ?? {}) },
+      ...fromFile.prodErrors,
+      ignoreTtl: { ...defaults.prodErrors.ignoreTtl, ...fromFile.prodErrors?.ignoreTtl },
+      severity: { ...defaults.prodErrors.severity, ...fromFile.prodErrors?.severity },
+      signoz: { ...defaults.prodErrors.signoz, ...fromFile.prodErrors?.signoz },
     },
-    agent: { ...defaults.agent, ...(fromFile.agent ?? {}) },
-    learning: { ...defaults.learning, ...(fromFile.learning ?? {}) },
-    database: { ...defaults.database, ...(fromFile.database ?? {}) },
+    agent: { ...defaults.agent, ...fromFile.agent },
+    learning: { ...defaults.learning, ...fromFile.learning },
+    database: { ...defaults.database, ...fromFile.database },
   };
+}
+
+/** Bounds of the evaluation, supervision and analytics settings: a bad value stops the start instead of running with it. */
+function checkLimits(cfg: Config) {
   for (const k of [
     "maxCases",
     "maxRepetitions",
@@ -1403,6 +1410,10 @@ function load(): Config {
   // Not operator configuration (that is Settings → Features): a provider's MCP bridge process is told by the worker
   // that started it which optional capabilities are on (bridgeCapabilityEnv). It has no database to read them from.
   // A bridge that was told nothing offers neither: the installation default is the worker's to apply, not its own.
+}
+
+/** What a bridge process is told by its worker, production-error scanning and ignored repositories. */
+function readCapabilityEnv(cfg: Config) {
   const bridge = !!process.env.PLATFORM_BROKER_SOCKET;
   cfg.codeAct.enabled = flag("PLATFORM_BRIDGE_CODEACT", bridge ? false : cfg.codeAct.enabled);
   cfg.lsp.enabled = flag("PLATFORM_BRIDGE_LSP", bridge ? false : cfg.lsp.enabled);
@@ -1419,13 +1430,9 @@ function load(): Config {
   );
   cfg.prodErrors.severity.v2 = flag("PROD_ERRORS_SEVERITY_V2", cfg.prodErrors.severity.v2);
   const distinct = (process.env.PROD_ERRORS_SIGNOZ_DISTINCT ?? "").trim().toLowerCase();
-  if (distinct)
-    cfg.prodErrors.signoz.count =
-      distinct === "root"
-        ? "root"
-        : ["off", "0", "false", "no"].includes(distinct)
-          ? "off"
-          : "trace";
+  if (distinct === "root") cfg.prodErrors.signoz.count = "root";
+  else if (distinct)
+    cfg.prodErrors.signoz.count = ["off", "0", "false", "no"].includes(distinct) ? "off" : "trace";
   if (process.env.PROD_ERRORS_SIGNOZ_IGNORE_STATUS !== undefined)
     cfg.prodErrors.signoz.ignoreStatusCodes = process.env.PROD_ERRORS_SIGNOZ_IGNORE_STATUS.split(
       ",",
@@ -1438,6 +1445,10 @@ function load(): Config {
     cfg.ignoredRepositories = process.env.IGNORE_REPOSITORIES.split(",")
       .map((x) => x.trim())
       .filter(Boolean);
+}
+
+/** Shared results, Engineering Radar and semantic retrieval. */
+function readSharedResultsAndRetrievalEnv(cfg: Config) {
   const semantic = cfg.retrieval.semantic;
   const shared = cfg.sharedResults;
   shared.prodErrors = flag("SHARED_RESULTS_PROD_ERRORS", shared.prodErrors);
@@ -1495,6 +1506,10 @@ function load(): Config {
     semantic.minSimilarity > 1
   )
     throw new Error("retrieval.semantic.minSimilarity must be between -1 and 1");
+}
+
+/** Scheduler sizing, the instance identity and the database connection. */
+function readInstanceAndDatabaseEnv(cfg: Config) {
   if (!cfg.scheduler.workers) cfg.scheduler.workers = cfg.maxConcurrent;
   // Git hosting credentials (Bitbucket, GitHub, GitLab) are personal secrets saved in Integrations: no BITBUCKET_*,
   // GITHUB_TOKEN or GITLAB_TOKEN is read. Telegram is configured on the Integrations page only (src/integrations/accounts.ts applies the saved bot token,
@@ -1502,7 +1517,7 @@ function load(): Config {
   cfg.telegram = { ...defaults.telegram, mode: "off" };
   cfg.dataDir = resolve(cfg.dataDir);
   cfg.reposRoot = resolve(cfg.reposRoot);
-  instanceIdentityExplicit = !!(process.env.PLATFORM_INSTANCE?.trim() || cfg.instanceId);
+  instanceIdentity.explicit = !!(process.env.PLATFORM_INSTANCE?.trim() || cfg.instanceId);
   cfg.instanceId = persistentInstanceId(
     cfg.dataDir,
     process.env.PLATFORM_INSTANCE?.trim() || cfg.instanceId,
@@ -1520,10 +1535,11 @@ function load(): Config {
     throw new Error("scheduler heartbeat must be shorter than lease");
   if (!Number.isInteger(cfg.scheduler.lightWorkers) || cfg.scheduler.lightWorkers < 0)
     throw new Error("scheduler.lightWorkers must be nonnegative");
-  const dbUrl = new URL(process.env.DATABASE_URL ?? cfg.databaseUrl);
+  const connection = process.env.DATABASE_URL ?? cfg.databaseUrl;
+  const dbUrl = new URL(connection || "postgres://unset");
   if (!["postgres:", "postgresql:"].includes(dbUrl.protocol))
     throw new Error("databaseUrl must use PostgreSQL");
-  cfg.databaseUrl = process.env.DATABASE_URL ?? cfg.databaseUrl;
+  cfg.databaseUrl = connection;
   cfg.database = {
     poolMax: positiveInt("database.poolMax", process.env.DATABASE_POOL_MAX ?? cfg.database.poolMax),
     poolMin: Math.max(0, Number(process.env.DATABASE_POOL_MIN ?? cfg.database.poolMin) || 0),
@@ -1537,19 +1553,24 @@ function load(): Config {
     ),
   };
   cfg.database.poolMin = Math.min(cfg.database.poolMin, cfg.database.poolMax);
+}
+
+/** Sensitive-data routing and the cost budget. */
+function readRoutingAndBudgetEnv(cfg: Config) {
   const sensitive = (process.env.ROUTING_SENSITIVE_PROVIDERS ?? "")
     .split(",")
     .map((x) => x.trim())
     .filter(Boolean);
-  cfg.routing = {
-    sensitiveProviders: sensitive.length
-      ? sensitive
-      : cfg.routing?.sensitiveProviders?.length
-        ? cfg.routing.sensitiveProviders
-        : [cfg.agent?.defaultProvider ?? "claude"],
+  const configuredSensitive = cfg.routing?.sensitiveProviders?.length
+    ? cfg.routing.sensitiveProviders
+    : [cfg.agent?.defaultProvider ?? "claude"];
+  cfg.routing = { sensitiveProviders: sensitive.length ? sensitive : configuredSensitive };
+  const usd = (v: unknown) => {
+    if (v == null || v === "") return null;
+    const n = Number(v);
+    return n > 0 ? n : null;
   };
-  const usd = (v: unknown) => (v == null || v === "" ? null : Number(v) > 0 ? Number(v) : null);
-  const cb = { ...defaults.costBudget, ...(cfg.costBudget ?? {}) };
+  const cb = { ...defaults.costBudget, ...cfg.costBudget };
   cfg.costBudget = {
     runUsd: usd(process.env.COST_BUDGET_RUN_USD ?? cb.runUsd),
     workItemUsd: usd(process.env.COST_BUDGET_WORK_ITEM_USD ?? cb.workItemUsd),
@@ -1561,6 +1582,10 @@ function load(): Config {
     unknownEstimate:
       (process.env.COST_BUDGET_UNKNOWN ?? cb.unknownEstimate) === "pause" ? "pause" : "warn",
   };
+}
+
+/** The platform's own endpoints and the services it calls (secrets may come from the environment). */
+function readServiceEnv(cfg: Config) {
   // Secrets may come from env so config.json can be committed.
   if (process.env.PLATFORM_REPOSITORY_URL)
     cfg.platform.repositoryUrl = process.env.PLATFORM_REPOSITORY_URL;
@@ -1629,6 +1654,10 @@ function load(): Config {
       .split(",")
       .map((d) => d.trim().toLowerCase())
       .filter(Boolean);
+}
+
+/** Values modules read as given (authentication, cache, chat, providers, memory aging). */
+function readModuleEnv(cfg: Config) {
   cfg.auth.secret = process.env.AUTH_SECRET;
   cfg.auth.secretPrevious = process.env.AUTH_SECRET_PREVIOUS;
   cfg.auth.ciphertextFormat = process.env.AUTH_CIPHERTEXT_FORMAT;
@@ -1668,7 +1697,8 @@ function load(): Config {
   cfg.system.extraCaCerts = process.env.NODE_EXTRA_CA_CERTS;
   cfg.system.path = process.env.PATH;
   cfg.system.programFiles = process.env.PROGRAMFILES;
-  cfg.system.tmpdir = process.env.TMPDIR;
+  // Only the name of the operator's temp directory is read here; files in it are created by mkdtemp with 0700.
+  cfg.system.tmpdir = process.env.TMPDIR; // NOSONAR
   cfg.system.xdgRuntimeDir = process.env.XDG_RUNTIME_DIR;
   cfg.system.dockerHost = process.env.DOCKER_HOST;
   cfg.system.containerHost = process.env.CONTAINER_HOST;
@@ -1699,6 +1729,20 @@ function load(): Config {
   cfg.memoryAging.capPerRepo = process.env.MEMORY_AGING_CAP_PER_REPO;
   cfg.memoryAging.purgeDays = process.env.MEMORY_AGING_PURGE_DAYS;
   cfg.memoryAging.freshnessCacheMax = process.env.MEMORY_FRESHNESS_CACHE_MAX;
+}
+
+function load(): Config {
+  // Operators configure through .env and the Settings page; PLATFORM_CONFIG is only for test/benchmark fixtures.
+  const file = process.env.PLATFORM_CONFIG ? resolve(process.env.PLATFORM_CONFIG) : null;
+  const fromFile = file && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  const cfg = withFile(fromFile);
+  checkLimits(cfg);
+  readCapabilityEnv(cfg);
+  readSharedResultsAndRetrievalEnv(cfg);
+  readInstanceAndDatabaseEnv(cfg);
+  readRoutingAndBudgetEnv(cfg);
+  readServiceEnv(cfg);
+  readModuleEnv(cfg);
   return cfg;
 }
 
@@ -1819,6 +1863,9 @@ export function copilotConfig(): Required<
   const maxConcurrent = isOwned("copilot.maxConcurrent")
     ? Number(c.maxConcurrent)
     : Number(config.agentEnv.copilotMaxConcurrent || c.maxConcurrent || 1);
+  const sandboxFromEnvironment = config.agentEnv.copilotSandbox
+    ? config.agentEnv.copilotSandbox === "true"
+    : (c.sandbox ?? true);
   return {
     bin: process.env.COPILOT_BIN || c.bin || "copilot",
     timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 45 * 60 * 1000,
@@ -1832,11 +1879,7 @@ export function copilotConfig(): Required<
     allowSubagents: process.env.COPILOT_ALLOW_SUBAGENTS
       ? process.env.COPILOT_ALLOW_SUBAGENTS === "true"
       : (c.allowSubagents ?? false),
-    sandbox: isOwned("copilot.sandbox")
-      ? c.sandbox !== false
-      : config.agentEnv.copilotSandbox
-        ? config.agentEnv.copilotSandbox === "true"
-        : (c.sandbox ?? true),
+    sandbox: isOwned("copilot.sandbox") ? c.sandbox !== false : sandboxFromEnvironment,
     models: c.models ?? {},
   };
 }

@@ -7,6 +7,12 @@ import { log } from "../logging.ts";
 // BIGINT ids/counters fit in a JS number for this platform; returning numbers keeps API payloads simple.
 pg.types.setTypeParser(20, (v) => Number(v));
 
+if (!config.databaseUrl)
+  throw new Error(
+    "DATABASE_URL is not set: the platform has no database to connect to. Copy the line from .env.example " +
+      "(local docker-compose database) or point it at your PostgreSQL.",
+  );
+
 export const pool = new pg.Pool({
   connectionString: config.databaseUrl,
   max: config.database.poolMax,
