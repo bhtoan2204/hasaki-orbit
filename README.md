@@ -54,7 +54,8 @@ Several nodes can share one database. `PLATFORM_ROLE` (in `.env`, next to `PLATF
 the online worker with the fewest unfinished runs (creating a run fails with a clear error while no worker is online);
 `worker` executes runs and owns the scheduler's periodic work, the Telegram transport and the polling schedules. A run
 stays on the node it was assigned to: its worktrees are on that machine. Chat turns still run on the node that
-receives them.
+receives them. All nodes must share the same `AUTH_SECRET`: user secrets (provider tokens, git credentials) are
+encrypted with it, and a worker decrypts what an api node stored.
 
 The Go service (`platform-go`: semantic retrieval, analytics, code intelligence, knowledge and production error scans)
 is a separate repository, `hasaki-orbit-worker`, and a separate process. `npm start` neither builds nor starts it;
