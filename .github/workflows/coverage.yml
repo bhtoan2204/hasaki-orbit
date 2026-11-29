@@ -29,7 +29,7 @@ jobs:
     env:
       CGO_ENABLED: "1"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -43,7 +43,7 @@ jobs:
       # The suite builds and runs platform-go (engine parity) and reads its contract schemas.
       # The Go module is its own repository (hasaki-orbit-worker); the code expects it next to this checkout
       # (src/platform/workerRepo.ts). Checked out inside the workspace (actions can only write there) and linked.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/hasaki-orbit-worker
           path: .worker
