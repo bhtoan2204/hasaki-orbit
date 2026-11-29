@@ -10,6 +10,10 @@ import {
   Settings2,
   ShieldCheck,
   ToggleRight,
+  Share2,
+  Hourglass,
+  Archive,
+  Globe,
   Link2,
   Plus,
   Trash2,
@@ -20,7 +24,8 @@ import {
 import { api, useApi } from "../api.ts";
 import { dialog } from "../dialog/index.ts";
 import { AgentSettings } from "./AgentSettings.tsx";
-import { AuditTrail, SettingsHistory } from "./SettingsHistory.tsx";
+import { AuditTrail, NotifyWebhook, SettingsHistory } from "./SettingsHistory.tsx";
+import { withPasswordConfirmation } from "../reauth.ts";
 import { EmptyState, ErrorBox, Field, Loading, PageHeader } from "../ui.tsx";
 import { useI18n } from "../i18n/index.tsx";
 import "./Settings.css";
@@ -52,7 +57,46 @@ type Form = {
   routing: { sensitiveProviders: string[] };
   hasakiWork: { pollMinutes: number; autoPick: boolean; autoWorkflow: string };
   features: Record<FeatureId, boolean>;
+  sharedResults: Record<string, number | boolean>;
+  memoryAging: Record<string, number | boolean>;
+  retention: Record<string, number | string>;
+  endpoints: Record<string, string | string[]>;
 };
+/** Numeric fields of the policy groups: [key, min, max]. Labels are set.<group>.<key>. */
+const NUMBERS = {
+  sharedResults: [
+    ["runtimeRcaHours", 1, 8760],
+    ["bugHuntDays", 1, 3650],
+    ["codeAssessmentDays", 1, 3650],
+    ["runningTimeoutMinutes", 1, 10080],
+    ["waitTimeoutMs", 100, 600000],
+    ["maxAttempts", 1, 20],
+    ["retryCapMinutes", 1, 1440],
+  ],
+  memoryAging: [
+    ["intervalMinutes", 1, 10080],
+    ["batchSize", 1, 5000],
+    ["concurrency", 1, 32],
+    ["budgetSeconds", 1, 3600],
+    ["unknownDays", 1, 3650],
+    ["unapprovedDays", 1, 3650],
+    ["dormantDays", 1, 3650],
+    ["disuseDays", 1, 3650],
+    ["approvedDormantDays", 1, 3650],
+    ["approvedDisuseDays", 1, 3650],
+    ["lessonDormantDays", 1, 3650],
+    ["lessonDisuseDays", 1, 3650],
+    ["disputedDays", 1, 3650],
+    ["capPerRepo", 1, 10000],
+    ["purgeDays", 0, 3650],
+  ],
+  retention: [
+    ["traceDebugDays", 1, 365],
+    ["verificationEvidenceDays", 1, 3650],
+    ["prodSlowThresholdMs", 0, 600000],
+  ],
+} as const;
+const ENDPOINTS = ["argocd", "vault", "kafka", "splunk", "hasakiWorkApi", "hasakiWorkWeb"] as const;
 const FEATURES = ["codeAct", "lsp", "radar", "semanticRetrieval"] as const;
 type FeatureId = (typeof FEATURES)[number];
 type View = { effective: Form; saved: Partial<Record<keyof Form, unknown>> };
@@ -66,6 +110,10 @@ type SectionId =
   | "scheduler"
   | "routing"
   | "features"
+  | "sharedResults"
+  | "memoryAging"
+  | "retention"
+  | "endpoints"
   | "work";
 const SECTIONS: Array<{ id: SectionId; icon: LucideIcon; keys: Array<keyof Form> }> = [
   { id: "agents", icon: Bot, keys: [] },
@@ -78,6 +126,10 @@ const SECTIONS: Array<{ id: SectionId; icon: LucideIcon; keys: Array<keyof Form>
     keys: ["fileBaseUrl", "relatedProjects", "bitbucketAccess", "signozAllowedHosts"],
   },
   { id: "features", icon: ToggleRight, keys: ["features"] },
+  { id: "sharedResults", icon: Share2, keys: ["sharedResults"] },
+  { id: "memoryAging", icon: Hourglass, keys: ["memoryAging"] },
+  { id: "retention", icon: Archive, keys: ["retention"] },
+  { id: "endpoints", icon: Globe, keys: ["endpoints"] },
   { id: "work", icon: Inbox, keys: ["hasakiWork"] },
 ];
 
@@ -100,6 +152,13 @@ function fromEffective(e: Form): Form {
     routing: { sensitiveProviders: [...e.routing.sensitiveProviders] },
     hasakiWork: { ...e.hasakiWork },
     features: { ...e.features },
+    sharedResults: { ...e.sharedResults },
+    memoryAging: { ...e.memoryAging },
+    retention: { ...e.retention },
+    endpoints: {
+      ...e.endpoints,
+      productionDomains: [...((e.endpoints.productionDomains as string[]) ?? [])],
+    },
   };
 }
 
@@ -129,11 +188,14 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
   const [active, setActive] = useState<SectionId>("agents");
+  /** Production domains as typed (comma separated); the form holds the parsed list. */
+  const [domains, setDomains] = useState("");
 
   /** Related-project rows keep what is being typed; the form holds the parsed mapping. */
   const [related, setRelated] = useState<Array<{ project: string; links: string }>>([]);
   const reset = (f: Form) => {
     setForm(f);
+    setDomains(((f.endpoints.productionDomains as string[]) ?? []).join(", "));
     setRelated(
       Object.entries(f.relatedProjects).map(([project, links]) => ({
         project,
@@ -198,7 +260,10 @@ export function SettingsPage() {
             ].includes(key),
         ),
       );
-      const view = await api<View>("/api/settings/operator", operator);
+      const view = await withPasswordConfirmation(
+        () => api<View>("/api/settings/operator", operator),
+        t,
+      );
       setData(view);
       setNote({ text: t("set.saved"), ok: true });
     } catch (e) {
@@ -221,7 +286,10 @@ export function SettingsPage() {
     setBusy(true);
     setNote(null);
     try {
-      const view = await api<View>("/api/settings/operator/clear", {});
+      const view = await withPasswordConfirmation(
+        () => api<View>("/api/settings/operator/clear", {}),
+        t,
+      );
       setData(view);
       setNote({ text: t("set.restored"), ok: true });
     } catch (e) {
@@ -314,6 +382,21 @@ export function SettingsPage() {
     );
   };
 
+  /** The numeric fields of one policy group, labelled set.<group>.<key>. */
+  const numbers = (group: keyof typeof NUMBERS) =>
+    NUMBERS[group].map(([k, min, max]) => (
+      <Field label={t(`set.${group}.${k}`)} key={k}>
+        <input
+          type="number"
+          min={min}
+          max={max}
+          value={Number(form[group][k] ?? 0)}
+          onChange={(e) =>
+            set({ [group]: { ...form[group], [k]: Number(e.target.value) } } as Partial<Form>)
+          }
+        />
+      </Field>
+    ));
   const toggle = (checked: boolean, onChange: (v: boolean) => void, label: string) => (
     <span className="set-toggle">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
@@ -641,6 +724,123 @@ export function SettingsPage() {
                   ))}
                 </div>
               </>,
+            )}
+
+            {section(
+              "sharedResults",
+              <div className="grid3 set-grid">
+                {(["prodErrors", "codeAssessment"] as const).map((k) => (
+                  <label className="field" key={k}>
+                    <span>{t(`set.sharedResults.${k}`)}</span>
+                    {toggle(
+                      !!form.sharedResults[k],
+                      (on) => set({ sharedResults: { ...form.sharedResults, [k]: on } }),
+                      form.sharedResults[k] ? t("set.on") : t("set.off"),
+                    )}
+                  </label>
+                ))}
+                {numbers("sharedResults")}
+              </div>,
+            )}
+
+            {section(
+              "memoryAging",
+              <>
+                <p className="muted small">{t("set.memoryAging.hint")}</p>
+                <div className="grid3 set-grid">
+                  <label className="field">
+                    <span>{t("set.memoryAging.enabled")}</span>
+                    {toggle(
+                      !!form.memoryAging.enabled,
+                      (on) => set({ memoryAging: { ...form.memoryAging, enabled: on } }),
+                      form.memoryAging.enabled ? t("set.on") : t("set.off"),
+                    )}
+                  </label>
+                  {numbers("memoryAging")}
+                </div>
+              </>,
+            )}
+
+            {section(
+              "retention",
+              <div className="grid3 set-grid">
+                <Field label={t("set.retention.traceMinLevel")}>
+                  <select
+                    value={String(form.retention.traceMinLevel)}
+                    onChange={(e) =>
+                      set({ retention: { ...form.retention, traceMinLevel: e.target.value } })
+                    }
+                  >
+                    {["DEBUG", "INFO", "WARN", "ERROR"].map((l) => (
+                      <option key={l} value={l}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                {numbers("retention")}
+              </div>,
+            )}
+
+            {section(
+              "endpoints",
+              <>
+                <p className="muted small">{t("set.endpoints.hint")}</p>
+                <div className="grid2 set-grid">
+                  {ENDPOINTS.map((k) => (
+                    <Field label={t(`set.endpoints.${k}`)} key={k}>
+                      <input
+                        type="url"
+                        value={String(form.endpoints[k] ?? "")}
+                        placeholder="https://"
+                        autoComplete="off"
+                        spellCheck={false}
+                        onChange={(e) =>
+                          set({ endpoints: { ...form.endpoints, [k]: e.target.value.trim() } })
+                        }
+                      />
+                    </Field>
+                  ))}
+                  <Field label={t("set.endpoints.bitbucketWorkspace")}>
+                    <input
+                      value={String(form.endpoints.bitbucketWorkspace ?? "")}
+                      autoComplete="off"
+                      onChange={(e) =>
+                        set({
+                          endpoints: {
+                            ...form.endpoints,
+                            bitbucketWorkspace: e.target.value.trim(),
+                          },
+                        })
+                      }
+                    />
+                  </Field>
+                  <Field label={t("set.endpoints.productionDomains")}>
+                    <input
+                      value={domains}
+                      placeholder="example.com, shop.example.com"
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setDomains(e.target.value);
+                        set({
+                          endpoints: {
+                            ...form.endpoints,
+                            productionDomains: e.target.value
+                              .split(",")
+                              .map((d) => d.trim().toLowerCase())
+                              .filter(Boolean),
+                          },
+                        });
+                      }}
+                    />
+                  </Field>
+                </div>
+                <NotifyWebhook />
+              </>,
+              <span className="set-flag is-warn" title={t("set.endpoints.confirmHint")}>
+                {t("set.endpoints.confirm")}
+              </span>,
             )}
 
             {section(

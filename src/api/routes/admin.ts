@@ -16,6 +16,9 @@ import {
   saveOperatorSettings,
 } from "../../platform/operatorSettings.ts";
 import { audit, auditTrail, requireAdmin } from "../../authz/access.ts";
+import { confirmPassword, requireRecentAuth } from "../../auth/reauth.ts";
+import { SENSITIVE_KEYS } from "../../platform/operatorPolicy.ts";
+import { notifyWebhookStatus, setNotifyWebhook } from "../../platform/notifyWebhook.ts";
 import { listUsers, createUser, setActive, setPassword } from "../../auth/users.ts";
 import { parseBody } from "../../http/validate.ts";
 import {
@@ -103,7 +106,11 @@ export const adminRoutes: Route[] = [
     /^\/api\/settings\/operator$/,
     async ({ body, actor }) => {
       requireAdmin(actor);
-      const view = await saveOperatorSettings(body ?? {}, actor.id);
+      // Redirecting integrations, providers, budgets and routing needs the password again (auth/reauth.ts).
+      const view = await saveOperatorSettings(body ?? {}, actor.id, async (keys) => {
+        if (keys.some((k) => (SENSITIVE_KEYS as readonly string[]).includes(k)))
+          await requireRecentAuth(actor);
+      });
       // What changed, before and after (policy values only), instead of the whole request body.
       await audit(actor.id, "settings.operator.update", "settings", "operator", view.change);
       return view;
@@ -114,6 +121,7 @@ export const adminRoutes: Route[] = [
     /^\/api\/settings\/operator\/clear$/,
     async ({ actor }) => {
       requireAdmin(actor);
+      await requireRecentAuth(actor);
       const view = await clearOperatorSettings(actor.id);
       await audit(actor.id, "settings.operator.clear", "settings", "operator", view.change);
       return view;
@@ -135,12 +143,38 @@ export const adminRoutes: Route[] = [
       const version = Number(body.version);
       if (!Number.isSafeInteger(version) || version < 1)
         throw new HttpError(400, "version is required");
+      await requireRecentAuth(actor);
       const view = await rollbackOperatorSettings(version, actor.id);
       await audit(actor.id, "settings.operator.rollback", "settings", "operator", {
         from_version: version,
         ...view.change,
       });
       return view;
+    },
+  ],
+  // Any signed-in user proves their password again; sensitive changes accept the session for the next 10 minutes.
+  [
+    "POST",
+    /^\/api\/account\/confirm-password$/,
+    ({ actor, body }) => confirmPassword(actor, body.password),
+  ],
+  // Chat notification webhook: a credential. Only "configured or not" is ever returned.
+  [
+    "GET",
+    /^\/api\/settings\/notify-webhook$/,
+    ({ actor }) => (requireAdmin(actor), notifyWebhookStatus()),
+  ],
+  [
+    "POST",
+    /^\/api\/settings\/notify-webhook$/,
+    async ({ actor, body }) => {
+      requireAdmin(actor);
+      await requireRecentAuth(actor);
+      const status = await setNotifyWebhook(body.url);
+      await audit(actor.id, "settings.notify_webhook.update", "settings", "notify_webhook", {
+        configured: status.configured,
+      });
+      return status;
     },
   ],
   // Who changed what: the audit trail, newest first. Administrators only; values recorded are policy, never secrets.

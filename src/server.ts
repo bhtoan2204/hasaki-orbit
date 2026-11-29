@@ -43,6 +43,7 @@ import { seedKnowledge } from "./knowledge/service.ts";
 import { startEventStream, stopEventStream } from "./api/stream.ts";
 import { startGoService } from "./retrieval/goService.ts";
 import { stopChatStream } from "./chat/events.ts";
+import { loadNotifyWebhook } from "./platform/notifyWebhook.ts";
 import { closeRedis, redisEnabled } from "./redis.ts";
 import { recoverInstanceTurns } from "./chat/runtime.ts";
 import { childGroups } from "./workflow/local.ts";
@@ -84,6 +85,7 @@ for (const warning of await validateLocalConfiguration()) log.warn(`Startup warn
 await seedKnowledge();
 await loadAccountSettings();
 await loadOperatorSettings();
+await loadNotifyWebhook();
 await loadToken();
 await loadArgoToken();
 await loadSplunkCookie();

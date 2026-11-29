@@ -7,6 +7,14 @@ import { importLegacyAgentPatch } from "../agent/configurationStore.ts";
 import { HttpError } from "../http/error.ts";
 import { clearOwned, own } from "./operatorState.ts";
 import { log } from "../logging.ts";
+import { loadNotifyWebhook, NOTIFY_WEBHOOK_REV } from "./notifyWebhook.ts";
+import {
+  applyPolicy,
+  capturePolicyStartup,
+  PolicyShape,
+  policyView,
+  resetPolicyStartupForTests,
+} from "./operatorPolicy.ts";
 
 /**
  * Operator policy edited on the Settings page and stored in `settings` (key `operator`).
@@ -130,6 +138,7 @@ const Patch = z
       })
       .strict()
       .optional(),
+    ...PolicyShape,
     /** Feature switches read at use: a change applies to the next run, turn or scan on every instance. */
     features: z
       .object({
@@ -171,6 +180,7 @@ function envFlag(raw: string | undefined): boolean | undefined {
 /** What config.json and the environment resolved to, captured once before any Settings overlay. */
 export function captureOperatorFallback(): OperatorPatch {
   if (fallback) return fallback;
+  capturePolicyStartup();
   const codex = config.agent.codex ?? {};
   const agy = config.agent.antigravity ?? {};
   const copilot = config.agent.copilot ?? {};
@@ -380,6 +390,7 @@ function write(next: OperatorPatch) {
     workFb.autoWorkflow ?? config.hasakiWork.autoWorkflow,
   );
   writeFeatures(next, fb);
+  applyPolicy(next);
 }
 
 const featureFlags = () => ({
@@ -407,6 +418,7 @@ export function applyOperator(next: OperatorPatch) {
 
 export function resetOperatorForTests() {
   fallback = null;
+  resetPolicyStartupForTests();
   saved = {};
   clearOwned();
 }
@@ -461,6 +473,7 @@ export function operatorView() {
         autoWorkflow: config.hasakiWork.autoWorkflow,
       },
       features: featureFlags(),
+      ...policyView(),
     },
     /** Worker loops are created at process start. */
     restart: ["scheduler.workers", "scheduler.lightWorkers"],
@@ -496,6 +509,7 @@ export async function loadOperatorSettings() {
 }
 
 type VersionAction = "update" | "clear" | "rollback";
+export type SaveGuard = (changedKeys: string[]) => Promise<void> | void;
 export interface SettingsChange {
   version: number;
   /** Top-level keys whose saved value changed, with the value before and after (policy only: no credentials). */
@@ -519,6 +533,8 @@ async function persist(
   action: VersionAction,
   actorId: number | null,
   note = "",
+  /** Runs inside the transaction with the keys about to change; throwing leaves everything as it was. */
+  guard?: SaveGuard,
 ): Promise<SettingsChange> {
   const change = await withTx(async (db) => {
     const previous = await one<{ value: string }>(
@@ -540,6 +556,8 @@ async function persist(
     ] as const)
       if (Object.hasOwn(next, key) && JSON.stringify(next[key]) !== JSON.stringify(old[key]))
         patch[key] = next[key];
+    const changed = changedKeys(old, next as Record<string, unknown>);
+    await guard?.(Object.keys(changed));
     if (Object.keys(patch).length) await importLegacyAgentPatch(db, patch);
     const value = Object.keys(next).length ? JSON.stringify(next) : "";
     await q(
@@ -554,16 +572,17 @@ async function persist(
        RETURNING version`,
       [KEY, value || "{}", action, note, actorId],
     );
-    return {
-      version: Number(row!.version),
-      changed: changedKeys(old, next as Record<string, unknown>),
-    };
+    return { version: Number(row!.version), changed };
   });
   write(next);
   return change;
 }
 
-export async function saveOperatorSettings(raw: unknown, actorId: number | null = null) {
+export async function saveOperatorSettings(
+  raw: unknown,
+  actorId: number | null = null,
+  guard?: SaveGuard,
+) {
   const next = parse(raw ?? {});
   // GitLab instances are managed on Integrations; a Settings page save that omits them must not drop them.
   if (!Object.prototype.hasOwnProperty.call(next, "gitlabInstances") && saved.gitlabInstances)
@@ -571,7 +590,7 @@ export async function saveOperatorSettings(raw: unknown, actorId: number | null 
   const flags = next.enabledProviders;
   if (flags && PROVIDERS.every((p) => flags[p] === false))
     throw new HttpError(400, "At least one agent provider must stay on");
-  const change = await persist(next, "update", actorId);
+  const change = await persist(next, "update", actorId, "", guard);
   return { ...operatorView(), change };
 }
 
@@ -650,7 +669,15 @@ export function startOperatorSettingsReload() {
     void loadOperatorSettings().catch((e) =>
       log.warn(`operator settings reload failed: ${(e as Error).message}`),
     );
-  stopReload = subscribe("settings_changed", (key) => key === KEY && reload(), reload);
+  const webhook = () =>
+    void loadNotifyWebhook().catch((e) =>
+      log.warn(`notify webhook reload failed: ${(e as Error).message}`),
+    );
+  stopReload = subscribe(
+    "settings_changed",
+    (key) => (key === KEY ? reload() : key === NOTIFY_WEBHOOK_REV ? webhook() : undefined),
+    () => (reload(), webhook()),
+  );
 }
 export async function stopOperatorSettingsReload() {
   const stop = stopReload;

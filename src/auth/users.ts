@@ -75,6 +75,13 @@ export async function setActive(userId: number, active: boolean) {
       [userId, active],
     );
     if (!row) throw new Error("user not found");
+    // Whoever asks (UI, CLI, another admin): the installation always keeps one administrator who can sign in.
+    const admins = await one<{ n: number }>(
+      c,
+      "SELECT count(*)::int AS n FROM users WHERE role = 'admin' AND active",
+    );
+    if (!active && (admins?.n ?? 0) < 1)
+      throw new Error("The last active administrator cannot be deactivated");
     if (!active)
       await q(
         c,

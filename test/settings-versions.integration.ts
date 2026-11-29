@@ -1,5 +1,6 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { config } from "../src/config.ts";
 import { pool, q } from "../src/db/pool.ts";
 import { migrate } from "../src/db/migrate.ts";
@@ -115,4 +116,26 @@ test("settings saved by another instance are applied here without a restart", as
   );
   await q(pool, "UPDATE settings SET value = '' WHERE key = 'operator'");
   await until("and its restore-defaults too", () => config.lsp.enabled === startup.lsp);
+});
+
+test("the command line can list history and reset when the Settings page cannot be used", async () => {
+  await stopOperatorSettingsReload();
+  await saveOperatorSettings({ features: { lsp: !startup.lsp } }, admin);
+  const cli = (...args: string[]) =>
+    spawnSync(
+      process.execPath,
+      ["--disable-warning=ExperimentalWarning", "src/cli/settings.ts", ...args],
+      { encoding: "utf8", env: process.env },
+    );
+  const history = cli("history");
+  assert.equal(history.status, 0, history.stderr);
+  assert.match(history.stdout, /^v\d+ \(current\)\t.*\tsettings-admin\tupdate\tfeatures$/m);
+  const reset = cli("reset");
+  assert.equal(reset.status, 0, reset.stderr);
+  assert.match(reset.stdout, /reset to the startup values/);
+  const [latest] = await operatorHistory(1);
+  assert.deepEqual([latest.action, latest.actor], ["clear", null]);
+  assert.equal(cli("nonsense").status, 2);
+  await loadOperatorSettings();
+  assert.equal(config.lsp.enabled, startup.lsp);
 });

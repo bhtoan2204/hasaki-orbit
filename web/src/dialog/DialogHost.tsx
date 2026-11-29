@@ -142,6 +142,8 @@ export function DialogHost() {
             <input
               ref={inputRef}
               className="app-dialog-input"
+              type={active.options.inputType ?? "text"}
+              autoComplete={active.options.inputType === "password" ? "current-password" : "off"}
               value={input}
               placeholder={active.options.placeholder}
               onChange={(e) => {
@@ -151,7 +153,6 @@ export function DialogHost() {
               aria-invalid={!!error}
               aria-describedby={error ? `${titleId}-err` : undefined}
               disabled={busy}
-              autoComplete="off"
             />
             {error ? (
               <span id={`${titleId}-err`} className="app-dialog-error" role="alert">

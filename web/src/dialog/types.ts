@@ -23,6 +23,8 @@ export interface PromptOptions {
   label?: string;
   defaultValue?: string;
   placeholder?: string;
+  /** "password" masks what is typed (password confirmation). */
+  inputType?: "text" | "password";
   required?: boolean;
   confirmLabel?: string;
   cancelLabel?: string;

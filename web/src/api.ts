@@ -83,8 +83,10 @@ export async function api<T = unknown>(path: string, body?: unknown): Promise<T>
     window.dispatchEvent(new Event("auth:lost"));
   }
   if (!r.ok)
-    throw new Error(
-      (j.error || `HTTP ${r.status}`) + (j.details ? "\n" + j.details.join("\n") : ""),
+    // `status` lets a caller tell "confirm your password first" (428) from a refusal.
+    throw Object.assign(
+      new Error((j.error || `HTTP ${r.status}`) + (j.details ? "\n" + j.details.join("\n") : "")),
+      { status: r.status },
     );
   return j as T;
 }

@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { History, RotateCcw, ScrollText } from "lucide-react";
+import { History, KeyRound, RotateCcw, ScrollText } from "lucide-react";
 import { api, useApi } from "../api.ts";
 import { dialog } from "../dialog/index.ts";
-import { EmptyState, ErrorBox, time, toast } from "../ui.tsx";
+import { EmptyState, ErrorBox, Field, time, toast } from "../ui.tsx";
 import { useI18n } from "../i18n/index.tsx";
+import { withPasswordConfirmation } from "../reauth.ts";
 
 type Version = {
   version: number;
@@ -46,7 +47,12 @@ export function SettingsHistory({
     if (!ok) return;
     setBusy(true);
     try {
-      onRolledBack(await api("/api/settings/operator/rollback", { version: v.version }));
+      onRolledBack(
+        await withPasswordConfirmation(
+          () => api("/api/settings/operator/rollback", { version: v.version }),
+          t,
+        ),
+      );
       reload();
     } catch (e) {
       toast(`${t("set.history.rollbackFailed")}: ${(e as Error).message}`);
@@ -174,5 +180,56 @@ export function AuditTrail({ revision }: { revision: unknown }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** The chat notification webhook: a credential, so it is write-only here (set, replace or remove). */
+export function NotifyWebhook() {
+  const { t } = useI18n();
+  const { data, reload } = useApi<{ configured: boolean }>("/api/settings/notify-webhook");
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const send = async (value: string) => {
+    setBusy(true);
+    try {
+      await withPasswordConfirmation(() => api("/api/settings/notify-webhook", { url: value }), t);
+      setUrl("");
+      reload();
+      toast(t(value ? "set.webhook.saved" : "set.webhook.removed"), "ok");
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="set-webhook">
+      <Field label={t("set.webhook.label")}>
+        <input
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          value={url}
+          placeholder={data?.configured ? t("set.webhook.keep") : "https://hooks…"}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+      </Field>
+      <p className="muted small">{t("set.webhook.hint")}</p>
+      <div className="row tight">
+        <button
+          type="button"
+          className="sm"
+          disabled={busy || !url.trim()}
+          onClick={() => send(url.trim())}
+        >
+          <KeyRound size={14} aria-hidden /> {t("common.save")}
+        </button>
+        {data?.configured && (
+          <button type="button" className="ghost sm" disabled={busy} onClick={() => send("")}>
+            {t("set.webhook.remove")}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
