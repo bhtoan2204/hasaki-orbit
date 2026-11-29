@@ -33,7 +33,7 @@ export interface CheckResult {
 
 export type Graph = Map<string, string[]>;
 
-export const PROVIDERS = ["claude", "codex", "cursor", "antigravity", "copilot"] as const;
+export const PROVIDERS = ["claude", "codex", "cursor", "copilot"] as const;
 /** Files a provider exposes to the rest of the code base; everything else under src/agent/providers/<provider>/ is internal. */
 export const PROVIDER_ENTRY_FILES = ["run.ts", "complete.ts", "capabilities.ts", "index.ts"];
 const CORE_PREFIXES = ["src/workflow/", "src/eval/"];

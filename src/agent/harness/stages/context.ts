@@ -85,7 +85,7 @@ export async function contextStage(s: LifecycleState): Promise<ExecResult | void
           ]),
       )
     : undefined;
-  // Each provider resolves its own model: a Claude model id is never sent to Cursor, Codex or Antigravity.
+  // Each provider resolves its own model: a Claude model id is never sent to Cursor, Codex or Copilot.
   const routed: { model: string; source: string; effort?: string } = {
     model: effective.model ?? "",
     source: effective.source,

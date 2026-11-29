@@ -53,7 +53,7 @@ const SCENARIOS: Scenario[] = [
   "misleading-warnings",
   "partial-outage",
 ];
-const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "antigravity", "copilot"];
+const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "copilot"];
 const bin = join(import.meta.dirname, "fixtures", "fake-codex.mjs");
 const root = process.env.TEST_ROOT!;
 let owner: PublicUser;

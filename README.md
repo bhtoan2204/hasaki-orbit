@@ -3,7 +3,7 @@
 Workflow-driven AI engineering platform. Engineering requests (**work items**: manual, Hasaki Work) are executed
 by reusable, versioned **workflows** made of typed steps (AI agent, coding agent, human input, approval, command,
 condition, integration, pull request, task result report). Every step has durable state, attempt history, questions, checkpoints and
-context snapshots in PostgreSQL. Five AI agent providers (Claude Code, Cursor CLI, OpenAI Codex CLI, Google Antigravity CLI, and GitHub Copilot CLI)
+context snapshots in PostgreSQL. Four AI agent providers (Claude Code, Cursor CLI, OpenAI Codex CLI and GitHub Copilot CLI)
 are orchestrated via a unified execution lifecycle. Bitbucket, GitHub, and GitLab (cloud and self-hosted) are the Git providers.
 
 Importing a task **never** executes anything. You pick a workflow and start a run (or set an explicit automation policy).
@@ -93,8 +93,8 @@ token. Telegram's bot is admin-managed; private step notifications go only to th
 monitors stay shared, and a member who investigates gets their own work item. The shared error list does not
 link to another member's task.
 
-Claude, Cursor, Codex, Antigravity and Copilot credentials are the worker machine's admin-managed logins in this version. Personal agent
-accounts per user are not included. Agents share one OS user. When Bubblewrap is installed and `isolation.mode: enforce` is set,
+Claude, Cursor, Codex and Copilot run on each user's own login, saved in Integrations → AI providers; the worker's own
+logins are never used for anyone's work. Agents share one OS user. When Bubblewrap is installed and `isolation.mode: enforce` is set,
 all agent steps execute inside a secure sandbox (private HOME/tmp, hidden credentials and other runs, network restricted to provider egress allowlist).
 When `isolation.mode: off`, agents run with application tool policy only on a trusted workstation.
 
@@ -125,11 +125,11 @@ values default to `vi`; any other value is rejected. Retries, resume, repair and
 Runs created before the column existed have `output_locale` NULL: the UI shows “not recorded” and does not
 rewrite saved text; new generation for those runs falls back to Vietnamese. Historical translation of stored agent output is not in this version.
 
-## Agents (Claude Code, Cursor, OpenAI Codex, Google Antigravity, and GitHub Copilot)
+## Agents (Claude Code, Cursor, OpenAI Codex and GitHub Copilot)
 
-A run stores default `agent_provider`: `claude` (default), `cursor`, `codex`, `antigravity` or `copilot`. It is chosen on the start form in the React app and on `POST /api/runs` as `agent_provider`. Omitted means the platform default (`agent.defaultProvider`, or `claude`). Retries,
+A run stores default `agent_provider`: `claude` (default), `cursor`, `codex` or `copilot`. It is chosen on the start form in the React app and on `POST /api/runs` as `agent_provider`. Omitted means the platform default (`agent.defaultProvider`, or `claude`). Retries,
 resume, repair, and auxiliary AI calls (repository ranking, test-failure explanation, report reasoning) default to that provider.
-Claude model ids are never sent to Cursor, Codex, Antigravity or Copilot.
+Claude model ids are never sent to Cursor, Codex or Copilot.
 
 ### Step-Level Orchestration and Fallback
 
@@ -227,34 +227,6 @@ new thread.
 
 **Live smoke test (opt-in, uses quota):** `docker compose up -d postgres`, then
 `CODEX_LIVE=1 CODEX_BIN=$(which codex) CODEX_REASONING_EFFORT=low npm run smoke:codex`. `npm test` never calls a model.
-
-### Google Antigravity
-
-Antigravity runs through the installed CLI (`agy`, or `agent.antigravity.bin` / `AGY_BIN` / `ANTIGRAVITY_BIN`) with
-`--input-format stream-json --output-format stream-json`. Log in on the worker with `agy`. The probe
-(`GET /api/agent-providers`, also shown when Antigravity is selected) checks the version, required flags, login and the
-model catalog. It does not call a model.
-
-Invocation analytics capture the reported model from Antigravity's `modelName` hook field, including a
-`PreInvocation` hook for turns without tool calls. Explicit models in stream `init` events are also recorded.
-Unknown historical models remain unknown unless a matching session log supplies evidence.
-
-Every Antigravity step runs as the Google account logged in on the worker. Run ownership does not create an account per
-user. Configuration lives in `config.json` → `agent.antigravity` (env overrides in brackets):
-
-| key                                                                      | default               |                                                            |
-| ------------------------------------------------------------------------ | --------------------- | ---------------------------------------------------------- |
-| `bin` (`AGY_BIN` / `ANTIGRAVITY_BIN`)                                    | `agy`                 | executable                                                 |
-| `timeoutMs` (`AGY_TIMEOUT_MS` / `ANTIGRAVITY_TIMEOUT_MS`)                | 45 min                | hard limit per Antigravity turn                            |
-| `model` (`AGY_MODEL` / `ANTIGRAVITY_MODEL`)                              | empty = `agy` default | Antigravity model slug                                     |
-| `effort` (`AGY_EFFORT` / `ANTIGRAVITY_EFFORT`)                           | empty = model default | reasoning effort (`low`, `medium`, `high`, `xhigh`, `max`) |
-| `maxConcurrent` (`AGY_MAX_CONCURRENT` / `ANTIGRAVITY_MAX_CONCURRENT`)    | 1                     | max concurrent turns on worker                             |
-| `allowSubagents` (`AGY_ALLOW_SUBAGENTS` / `ANTIGRAVITY_ALLOW_SUBAGENTS`) | false                 | allow subagents                                            |
-| `sandbox` (`AGY_SANDBOX` / `ANTIGRAVITY_SANDBOX`)                        | true                  | terminal restrictions / sandbox                            |
-| `models`                                                                 | `{}`                  | routing like `agent.models`, Antigravity slugs only        |
-
-Streaming and the review repair loop are in
-[`docs/reliability/antigravity-streaming-and-review-repair.md`](docs/reliability/antigravity-streaming-and-review-repair.md).
 
 ### GitHub Copilot
 
@@ -446,7 +418,7 @@ Knowledge ranking is lexical by default. To re-rank it semantically with the Go 
 
 The same service is the only engine for the engineering analytics dashboards ([ADR 0003](docs/architecture/adr/0003-go-analytics.md)), code intelligence indexing and code search ([ADR 0002](docs/architecture/adr/0002-go-code-intelligence-indexing.md), [ADR 0006](docs/architecture/adr/0006-go-code-search.md)), the repository knowledge scan ([ADR 0007](docs/architecture/adr/0007-go-knowledge-scan.md)) and production error scans ([ADR 0004](docs/architecture/adr/0004-go-background-workers.md)); `npm start` always starts it. TypeScript keeps authorization, scope, governance, publication and every provider credential (Splunk and SigNoz are read through this server's internal gateway, as the requesting user). When platform-go is unavailable these features answer "unavailable, retry shortly"; there is no TypeScript fallback. `npm run build:go` + `PLATFORM_GO_BIN=go/bin/platform-go` runs a prebuilt binary instead of compiling at startup.
 
-Provider CLIs (Codex, Cursor, Copilot, Antigravity) and verification commands start and stop through one adapter (`src/agent/process/supervisor.ts`). With `PROCESS_SUPERVISION_ENGINE=go` each runs under `platform-supervise` in its own delegated cgroup (`systemd-run --user --scope -p Delegate=yes`; on WSL enable systemd in `/etc/wsl.conf`): memory/process limits, `cgroup.kill` cleanup of every descendant, host-wide admission (`config.supervision`). `GET /api/admin/isolation` shows the runtime and counters ([ADR 0005](docs/architecture/adr/0005-go-process-supervision.md)).
+Provider CLIs (Codex, Cursor, Copilot) and verification commands start and stop through one adapter (`src/agent/process/supervisor.ts`). With `PROCESS_SUPERVISION_ENGINE=go` each runs under `platform-supervise` in its own delegated cgroup (`systemd-run --user --scope -p Delegate=yes`; on WSL enable systemd in `/etc/wsl.conf`): memory/process limits, `cgroup.kill` cleanup of every descendant, host-wide admission (`config.supervision`). `GET /api/admin/isolation` shows the runtime and counters ([ADR 0005](docs/architecture/adr/0005-go-process-supervision.md)).
 
 Semantic search only re-orders items the existing resolution and authorization already selected (Reciprocal Rank Fusion with the lexical order, k = 60); mandatory, enforced and assigned items are unaffected. A disabled, unreachable, slow or failing service falls back to lexical ranking and never fails a step. Admins see fallback counters and the service status at `GET /api/admin/retrieval/status` and can queue re-indexing with `POST /api/admin/retrieval/reindex` (`{ "all": true }` or `{ "source_ids": [...] }`). `npm run eval:retrieval` reports Recall@5/10, MRR and inline tokens for lexical and hybrid ranking over the seeded knowledge.
 

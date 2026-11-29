@@ -141,18 +141,6 @@ export interface Config {
     codexModel?: string;
     /** CODEX_REASONING_EFFORT */
     codexReasoningEffort?: string;
-    /** AGY_MODEL */
-    agyModel?: string;
-    /** ANTIGRAVITY_MODEL */
-    antigravityModel?: string;
-    /** AGY_EFFORT */
-    agyEffort?: string;
-    /** ANTIGRAVITY_EFFORT */
-    antigravityEffort?: string;
-    /** AGY_MAX_CONCURRENT */
-    agyMaxConcurrent?: string;
-    /** ANTIGRAVITY_MAX_CONCURRENT */
-    antigravityMaxConcurrent?: string;
     /** COPILOT_MODEL */
     copilotModel?: string;
     /** COPILOT_EFFORT */
@@ -165,16 +153,8 @@ export interface Config {
     cursorTimeoutMs?: string;
     /** CODEX_TIMEOUT_MS */
     codexTimeoutMs?: string;
-    /** AGY_TIMEOUT_MS */
-    agyTimeoutMs?: string;
-    /** ANTIGRAVITY_TIMEOUT_MS */
-    antigravityTimeoutMs?: string;
     /** COPILOT_TIMEOUT_MS */
     copilotTimeoutMs?: string;
-    /** AGY_SANDBOX */
-    agySandbox?: string;
-    /** ANTIGRAVITY_SANDBOX */
-    antigravitySandbox?: string;
   };
   hasakiWorkBrowser: {
     /** HASAKI_WORK_BROWSER_MODE */
@@ -569,11 +549,9 @@ export interface Config {
     /** Token budget for upstream step outputs in the user prompt; larger outputs are summarized. */
     upstreamTokens: number;
     /** Default agent provider. */
-    defaultProvider?: "claude" | "codex" | "cursor" | "antigravity" | "copilot";
+    defaultProvider?: "claude" | "codex" | "cursor" | "copilot";
     /** Settings page. A false entry is off; omitted entries stay on. */
-    enabledProviders?: Partial<
-      Record<"claude" | "cursor" | "codex" | "antigravity" | "copilot", boolean>
-    >;
+    enabledProviders?: Partial<Record<"claude" | "cursor" | "codex" | "copilot", boolean>>;
     cursorBin?: string;
     /** Cursor Agent turn limit (CURSOR_AGENT_TIMEOUT_MS), default 45 minutes. */
     cursorTimeoutMs?: number;
@@ -591,13 +569,6 @@ export interface Config {
      * CODEX_TIMEOUT_MS stay process-local.
      */
     codex?: CodexConfig;
-    /**
-     * Google Antigravity CLI (provider "antigravity"). Runs as the authenticated account of the WORKER machine.
-     * The Settings page wins for model, effort, sandbox and concurrency once saved; otherwise the
-     * AGY_* / ANTIGRAVITY_* environment, then config.json. The binary path and turn timeout stay
-     * process-local.
-     */
-    antigravity?: AntigravityConfig;
     /**
      * GitHub Copilot CLI (provider "copilot"). Runs as the authenticated account of the WORKER machine.
      * The Settings page wins for model, effort, sandbox and concurrency once saved; otherwise
@@ -1010,7 +981,7 @@ const defaults: Config = {
     maxCostUsd: 10,
     maxSuiteCostUsd: 300,
     liveEnabled: false,
-    liveUsageProviders: ["claude", "antigravity", "copilot"],
+    liveUsageProviders: ["claude", "copilot"],
     estimatedUsdPerMillion: 30,
     sandboxImage: "docker.io/library/postgres:17-alpine",
     maxLiveAgents: 1,
@@ -1660,23 +1631,13 @@ function load(): Config {
   cfg.agentEnv.ocrBin = process.env.OCR_BIN;
   cfg.agentEnv.codexModel = process.env.CODEX_MODEL;
   cfg.agentEnv.codexReasoningEffort = process.env.CODEX_REASONING_EFFORT;
-  cfg.agentEnv.agyModel = process.env.AGY_MODEL;
-  cfg.agentEnv.antigravityModel = process.env.ANTIGRAVITY_MODEL;
-  cfg.agentEnv.agyEffort = process.env.AGY_EFFORT;
-  cfg.agentEnv.antigravityEffort = process.env.ANTIGRAVITY_EFFORT;
-  cfg.agentEnv.agyMaxConcurrent = process.env.AGY_MAX_CONCURRENT;
-  cfg.agentEnv.antigravityMaxConcurrent = process.env.ANTIGRAVITY_MAX_CONCURRENT;
   cfg.agentEnv.copilotModel = process.env.COPILOT_MODEL;
   cfg.agentEnv.copilotEffort = process.env.COPILOT_EFFORT;
   cfg.agentEnv.copilotMaxConcurrent = process.env.COPILOT_MAX_CONCURRENT;
   cfg.agentEnv.copilotSandbox = process.env.COPILOT_SANDBOX;
   cfg.agentEnv.cursorTimeoutMs = process.env.CURSOR_AGENT_TIMEOUT_MS;
   cfg.agentEnv.codexTimeoutMs = process.env.CODEX_TIMEOUT_MS;
-  cfg.agentEnv.agyTimeoutMs = process.env.AGY_TIMEOUT_MS;
-  cfg.agentEnv.antigravityTimeoutMs = process.env.ANTIGRAVITY_TIMEOUT_MS;
   cfg.agentEnv.copilotTimeoutMs = process.env.COPILOT_TIMEOUT_MS;
-  cfg.agentEnv.agySandbox = process.env.AGY_SANDBOX;
-  cfg.agentEnv.antigravitySandbox = process.env.ANTIGRAVITY_SANDBOX;
   cfg.hasakiWorkBrowser.mode = process.env.HASAKI_WORK_BROWSER_MODE;
   cfg.hasakiWorkBrowser.chromePath = process.env.HASAKI_WORK_CHROME_PATH;
   cfg.hasakiWorkBrowser.chromeProfile = process.env.HASAKI_WORK_CHROME_PROFILE;
@@ -1798,82 +1759,6 @@ export function codexConfig(): Required<
     reasoningEffort: isOwned("codex.reasoningEffort")
       ? (c.reasoningEffort ?? "")
       : (config.agentEnv.codexReasoningEffort ?? c.reasoningEffort ?? ""),
-    models: c.models ?? {},
-  };
-}
-
-export interface AntigravityConfig {
-  /** Executable. Empty uses `agy` on PATH. */
-  bin?: string;
-  /** Hard limit for one Antigravity turn (process). Default 45 minutes. */
-  timeoutMs?: number;
-  /** Antigravity model slug (e.g. gemini-3.8-flash-high). Empty = the agy default. */
-  model?: string;
-  /** Reasoning effort, e.g. low | medium | high | xhigh | max. Empty = model default. */
-  effort?: string;
-  /** Max concurrent Antigravity turns on this worker (default 1). */
-  maxConcurrent?: number;
-  /** Allow subagents (default false). */
-  allowSubagents?: boolean;
-  /** Run in a sandbox with terminal restrictions enabled (default true). */
-  sandbox?: boolean;
-  /** Same shape as agent.models (profile or "*" → step type or "verifier"), with Antigravity model slugs only. */
-  models?: Record<string, Record<string, string>>;
-}
-
-/** Antigravity settings with env overrides applied. */
-export function antigravityConfig(): Required<
-  Pick<
-    AntigravityConfig,
-    "bin" | "timeoutMs" | "model" | "effort" | "maxConcurrent" | "allowSubagents" | "sandbox"
-  >
-> & { models: Record<string, Record<string, string>> } {
-  if (execution.getStore()?.evaluation?.fixtureAgent)
-    return {
-      bin: join(import.meta.dirname, "..", "test", "fixtures", "fake-agy.mjs"),
-      timeoutMs: 15000,
-      model: "gemini-test",
-      effort: "medium",
-      maxConcurrent: 1,
-      allowSubagents: false,
-      sandbox: true,
-      models: {},
-    };
-  const c = config.agent.antigravity ?? {};
-  const timeout = Number(
-    process.env.AGY_TIMEOUT_MS ||
-      process.env.ANTIGRAVITY_TIMEOUT_MS ||
-      c.timeoutMs ||
-      45 * 60 * 1000,
-  );
-  const maxConcurrent = isOwned("antigravity.maxConcurrent")
-    ? Number(c.maxConcurrent)
-    : Number(
-        config.agentEnv.agyMaxConcurrent ||
-          config.agentEnv.antigravityMaxConcurrent ||
-          c.maxConcurrent ||
-          1,
-      );
-  return {
-    bin: process.env.AGY_BIN || process.env.ANTIGRAVITY_BIN || c.bin || "agy",
-    timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 45 * 60 * 1000,
-    model: isOwned("antigravity.model")
-      ? (c.model ?? "")
-      : (config.agentEnv.agyModel ?? config.agentEnv.antigravityModel ?? c.model ?? ""),
-    effort: isOwned("antigravity.effort")
-      ? (c.effort ?? "")
-      : (config.agentEnv.agyEffort ?? config.agentEnv.antigravityEffort ?? c.effort ?? ""),
-    maxConcurrent: Number.isFinite(maxConcurrent) && maxConcurrent > 0 ? maxConcurrent : 1,
-    allowSubagents:
-      (process.env.AGY_ALLOW_SUBAGENTS ?? process.env.ANTIGRAVITY_ALLOW_SUBAGENTS)
-        ? process.env.AGY_ALLOW_SUBAGENTS === "true" ||
-          process.env.ANTIGRAVITY_ALLOW_SUBAGENTS === "true"
-        : (c.allowSubagents ?? false),
-    sandbox: isOwned("antigravity.sandbox")
-      ? c.sandbox !== false
-      : (process.env.AGY_SANDBOX ?? process.env.ANTIGRAVITY_SANDBOX)
-        ? process.env.AGY_SANDBOX === "true" || process.env.ANTIGRAVITY_SANDBOX === "true"
-        : (c.sandbox ?? true),
     models: c.models ?? {},
   };
 }

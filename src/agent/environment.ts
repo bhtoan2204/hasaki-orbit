@@ -20,7 +20,7 @@ export const paidClaudeAuthMessage = (source: string) =>
 /** Child processes receive their configured provider authentication, never platform/application credentials. */
 export function agentEnvironment(
   base: NodeJS.ProcessEnv,
-  provider: "claude" | "codex" | "cursor" | "antigravity" | "copilot",
+  provider: "claude" | "codex" | "cursor" | "copilot",
 ): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
   const platform =

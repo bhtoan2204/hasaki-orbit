@@ -25,7 +25,7 @@ import { handle } from "../src/http/app.ts";
 import type { ExecResult } from "../src/workflow/types.ts";
 import { config } from "../src/config.ts";
 
-const PROVIDERS = ["claude", "cursor", "codex", "antigravity", "copilot"] as const;
+const PROVIDERS = ["claude", "cursor", "codex", "copilot"] as const;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let probes = 0;
 let reading: (p: string) => Pick<AgentHealth, "connected" | "reason"> = () => ({ connected: true });

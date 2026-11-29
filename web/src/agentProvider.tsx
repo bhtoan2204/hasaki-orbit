@@ -4,14 +4,14 @@ import { useI18n } from "./i18n/index.tsx";
 import { Field } from "./ui.tsx";
 
 /** Default agent providers a run can be created with. Agent steps can override this default. */
-export const AGENT_PROVIDERS = ["claude", "cursor", "codex", "antigravity", "copilot"] as const;
+export const AGENT_PROVIDERS = ["claude", "cursor", "codex", "copilot"] as const;
 export type AgentProvider = (typeof AGENT_PROVIDERS)[number];
 
 export function asProvider(v: unknown): AgentProvider {
   return (AGENT_PROVIDERS as readonly unknown[]).includes(v) ? (v as AgentProvider) : "claude";
 }
 
-/** i18n key of a provider's name: full ("Claude Code", "OpenAI Codex", "Google Antigravity") or short ("Claude", "Codex", "Antigravity"). */
+/** i18n key of a provider's name: full ("Claude Code", "OpenAI Codex") or short ("Claude", "Codex"). */
 export const agentKey = (p: unknown, short = false) =>
   `run.${short ? "agentShort" : "agent"}.${asProvider(p)}`;
 
@@ -100,7 +100,7 @@ function AgentHealthList() {
   );
 }
 
-/** Provider select for run forms. For Codex and Antigravity it states readiness and account context. */
+/** Provider select for run forms. For Codex it states readiness and account context. */
 export function AgentProviderField({
   value,
   onChange,
@@ -137,7 +137,6 @@ export function AgentProviderField({
       </Field>
       <AgentHealthList />
       {value === "codex" && <CodexNotice />}
-      {value === "antigravity" && <AntigravityNotice />}
       {value === "copilot" && <CopilotNotice />}
     </>
   );
@@ -172,41 +171,6 @@ function CodexNotice() {
       {codex && !codex.ok && (
         <p className="agent-notice-err">
           {t("run.codex.notReady")}: {codex.error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function AntigravityNotice() {
-  const { t } = useI18n();
-  const { data, error } = useApi<ProviderStatus[]>("/api/agent-providers");
-  const agy = data?.find((p) => p.id === "antigravity");
-  return (
-    <div className="agent-notice" role="note">
-      <p>{t("run.antigravity.account")}</p>
-      {error && (
-        <p className="agent-notice-err">
-          {t("run.antigravity.statusUnknown")}: {error}
-        </p>
-      )}
-      {!data && !error && <p className="muted">{t("run.antigravity.checking")}</p>}
-      {agy && agy.ok && (
-        <p className="muted">
-          {t("run.antigravity.ready", {
-            version: agy.version ?? "agy",
-            auth: agy.auth ?? "?",
-          })}
-          {" · "}
-          {t("run.antigravity.model", {
-            model: agy.model || t("run.antigravity.defaultModel"),
-            effort: agy.reasoning_effort || t("run.antigravity.defaultEffort"),
-          })}
-        </p>
-      )}
-      {agy && !agy.ok && (
-        <p className="agent-notice-err">
-          {t("run.antigravity.notReady")}: {agy.error}
         </p>
       )}
     </div>

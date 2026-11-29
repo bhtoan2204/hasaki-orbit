@@ -17,7 +17,7 @@ import { setChatTitleComplete } from "../src/chat/title.ts";
 import { settleBackground } from "../src/workflow/background.ts";
 import type { Actor } from "../src/authz/access.ts";
 
-const PROVIDERS = ["claude", "cursor", "codex", "antigravity", "copilot"] as const;
+const PROVIDERS = ["claude", "cursor", "codex", "copilot"] as const;
 let owner: Actor;
 let other: Actor;
 

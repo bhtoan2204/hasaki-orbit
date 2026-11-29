@@ -43,7 +43,7 @@ function sanitizedAnswer(answer: Record<string, unknown> | null) {
 
 export type Variant = "direct" | "codeact";
 export const VARIANTS: Variant[] = ["direct", "codeact"];
-const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "antigravity", "copilot"];
+const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "copilot"];
 
 export interface Sample {
   task_id: string;

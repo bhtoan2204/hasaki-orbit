@@ -336,7 +336,7 @@ test("provider matrix: effective guarantees follow the runtime and the adapter, 
     guaranteeCheck("claude", "coding", null, down).unmet.includes("os_isolation"),
     "missing runtime fails closed",
   );
-  for (const p of ["codex", "copilot", "antigravity"] as const) {
+  for (const p of ["codex", "copilot"] as const) {
     const c = guaranteeCheck(p, "coding", null, on);
     assert.ok(c.unmet.includes("os_isolation"), `${p} has no sandboxed adapter yet`);
     assert.ok(

@@ -15,7 +15,7 @@ import type { AgentProvider } from "../src/agent/provider.ts";
 import type { CompletionRunner } from "../src/agent/complete.ts";
 import { settleBackground } from "../src/workflow/background.ts";
 
-const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "antigravity", "copilot"];
+const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "copilot"];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const realFetch = globalThis.fetch;
 const savedKafka = { ...config.kafka };

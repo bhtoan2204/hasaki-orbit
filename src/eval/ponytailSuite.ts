@@ -11,7 +11,7 @@ import { repositories, type RepositoryRow } from "../repos/service.ts";
 import { SuiteSchema, sha256 } from "./dataset.ts";
 import { harnessHash } from "./fixtures.ts";
 const exec = promisify(execFile);
-export const ponytailProviders = ["claude", "codex", "cursor", "antigravity"] as const;
+export const ponytailProviders = ["claude", "codex", "cursor"] as const;
 export function ponytailConfigurations() {
   return ponytailProviders.flatMap((provider) =>
     [false, true].map((ponytail) => ({

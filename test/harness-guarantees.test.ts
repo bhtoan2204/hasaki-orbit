@@ -13,19 +13,18 @@ import {
   VISION_PROVIDERS,
 } from "../src/agent/providerCapabilities.ts";
 import { validateConfigurationValues, type AgentValues } from "../src/agent/configuration.ts";
-import { checkModel as agyCheckModel } from "../src/agent/providers/antigravity/capabilities.ts";
 import { checkModel as copilotCheckModel } from "../src/agent/providers/copilot/capabilities.ts";
 import { discoverProviderAdapter } from "../src/agent/providerProbes.ts";
 import { decide, type PolicyContext } from "../src/agent/toolPolicy.ts";
 
-const PROVIDERS = ["claude", "codex", "cursor", "copilot", "antigravity"] as const;
+const PROVIDERS = ["claude", "codex", "cursor", "copilot"] as const;
 
 test("every provider declares its guarantees", () => {
   assert.deepEqual(Object.keys(GUARANTEES).sort(), [...PROVIDERS].sort());
 });
 
 test("write steps fail closed on a provider that cannot enforce pre-execution policy", () => {
-  for (const provider of ["claude", "codex", "copilot", "antigravity"] as const)
+  for (const provider of ["claude", "codex", "copilot"] as const)
     assert.deepEqual(guaranteeCheck(provider, "coding").unmet, [], provider);
   assert.deepEqual(guaranteeCheck("cursor", "coding").unmet, [
     "pre_tool_policy",
@@ -41,10 +40,8 @@ test("read-only steps run degraded instead of failing, and say what is missing",
 });
 
 test("a sandbox the step turned off is a missing write guarantee", () => {
-  assert.deepEqual(guaranteeCheck("antigravity", "coding", { sandbox: false }).unmet, [
-    "write_sandbox",
-  ]);
-  assert.deepEqual(guaranteeCheck("antigravity", "analysis", { sandbox: false }).unmet, []);
+  assert.deepEqual(guaranteeCheck("codex", "coding", { sandbox: false }).unmet, ["write_sandbox"]);
+  assert.deepEqual(guaranteeCheck("codex", "analysis", { sandbox: false }).unmet, []);
   assert.deepEqual(guaranteeCheck("claude", "coding", { sandbox: false }).unmet, []);
 });
 
@@ -72,22 +69,10 @@ test("effort validation of the adapters and of the saved configuration come from
       effort,
     );
   }
-  for (const effort of providerCapabilities("antigravity").controls.efforts) {
-    assert.doesNotThrow(
-      () =>
-        validateConfigurationValues("antigravity", {
-          reasoning_effort: effort as AgentValues["reasoning_effort"],
-        }),
-      effort,
-    );
-    assert.equal(agyCheckModel([{ slug: "m", name: "m", efforts: [] }], "m", effort), null, effort);
-  }
-  assert.throws(() => validateConfigurationValues("antigravity", { reasoning_effort: "none" }));
-  assert.match(agyCheckModel([{ slug: "m", name: "m", efforts: [] }], "m", "none") ?? "", /none/);
 });
 
 test("every provider bridge waits as long as its declared RPC timeout", () => {
-  for (const p of ["codex", "cursor", "copilot", "antigravity"] as const) {
+  for (const p of ["codex", "cursor", "copilot"] as const) {
     const declared = providerCapabilities(p).runtime.bridgeRpcTimeoutMs;
     assert.equal(declared, 30 * 60_000, p);
     const source = readFileSync(
@@ -99,7 +84,7 @@ test("every provider bridge waits as long as its declared RPC timeout", () => {
 });
 
 test("providerTelemetry is declared exactly for the providers whose completion reports it", () => {
-  for (const p of ["claude", "codex", "copilot", "antigravity"] as const)
+  for (const p of ["claude", "codex", "copilot"] as const)
     assert.equal(providerCapabilities(p).completion.providerTelemetry, true, p);
   assert.equal(providerCapabilities("cursor").completion.providerTelemetry, false);
 });
@@ -136,7 +121,7 @@ test("PROVIDER_CAPABILITIES is complete and consistent with derived capability t
     assert.equal(typeof discoverProviderAdapter(p).bin, "string");
   }
   assert.equal(providerCapabilities("claude").guarantees.delegation, true);
-  for (const p of ["codex", "copilot", "antigravity", "cursor"] as const) {
+  for (const p of ["codex", "copilot", "cursor"] as const) {
     assert.equal(providerCapabilities(p).guarantees.delegation, false);
   }
   assert.equal(providerCapabilities("cursor").guarantees.microProfile, false);

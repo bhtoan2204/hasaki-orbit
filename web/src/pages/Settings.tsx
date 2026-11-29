@@ -30,7 +30,7 @@ import { EmptyState, ErrorBox, Field, Loading, PageHeader } from "../ui.tsx";
 import { useI18n } from "../i18n/index.tsx";
 import "./Settings.css";
 
-const PROVIDERS = ["claude", "codex", "cursor", "antigravity", "copilot"] as const;
+const PROVIDERS = ["claude", "codex", "cursor", "copilot"] as const;
 type ProviderId = (typeof PROVIDERS)[number];
 
 type Form = {
@@ -44,7 +44,6 @@ type Form = {
   defaultProvider: string;
   enabledProviders: Record<ProviderId, boolean>;
   codex: { model: string; reasoningEffort: string };
-  antigravity: { model: string; effort: string; sandbox: boolean; maxConcurrent: number };
   copilot: { model: string; effort: string; sandbox: boolean; maxConcurrent: number };
   costBudget: {
     runUsd: number | null;
@@ -144,7 +143,6 @@ function fromEffective(e: Form): Form {
     bitbucketAccess: e.bitbucketAccess ?? "strict",
     signozAllowedHosts: [...(e.signozAllowedHosts ?? [])],
     codex: { ...e.codex },
-    antigravity: { ...e.antigravity },
     copilot: { ...e.copilot },
     costBudget: { ...e.costBudget },
     scheduler: { ...e.scheduler },
@@ -255,7 +253,6 @@ export function SettingsPage() {
               "defaultProvider",
               "enabledProviders",
               "codex",
-              "antigravity",
               "copilot",
             ].includes(key),
         ),

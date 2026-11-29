@@ -12,10 +12,6 @@ test("the PR footer names the provider that ran the work", () => {
     prDescription({ ...base, provider: "copilot" }),
     /Generated with \[GitHub Copilot\]/,
   );
-  assert.match(
-    prDescription({ ...base, provider: "antigravity" }),
-    /Generated with \[Google Antigravity\]/,
-  );
   assert.match(prDescription({ ...base, provider: "cursor" }), /Generated with \[Cursor\]/);
   assert.doesNotMatch(prDescription({ ...base, provider: "codex" }), /Claude/);
 });
@@ -28,7 +24,7 @@ test("without a provider the footer is the one PRs always had", () => {
 });
 
 test("every provider has attribution with a name and an https link", () => {
-  for (const p of ["claude", "codex", "cursor", "antigravity", "copilot"] as const) {
+  for (const p of ["claude", "codex", "cursor", "copilot"] as const) {
     const a = providerAttribution(p);
     assert.ok(a.name.length > 0);
     assert.match(a.url, /^https:\/\//);

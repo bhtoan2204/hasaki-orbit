@@ -24,7 +24,6 @@ import { loadAgentConfiguration } from "./configurationStore.ts";
 import type { AgentProvider } from "./provider.ts";
 import { providerCapabilities, VISION_PROVIDERS } from "./providerCapabilities.ts";
 export { NATIVE_TOOL_PROVIDERS, VISION_PROVIDERS } from "./providerCapabilities.ts";
-import { antigravityComplete } from "./providers/antigravity/complete.ts";
 import { claudeComplete } from "./providers/claude/complete.ts";
 import { codexComplete } from "./providers/codex/complete.ts";
 import { copilotComplete } from "./providers/copilot/complete.ts";
@@ -57,7 +56,6 @@ const runners: Record<AgentProvider, CompletionRunner> = {
   claude: claudeComplete,
   codex: codexComplete,
   cursor: cursorCompleteRunner,
-  antigravity: antigravityComplete,
   copilot: copilotComplete,
 };
 

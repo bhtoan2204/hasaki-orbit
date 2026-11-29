@@ -1,6 +1,5 @@
 /**
- * The one place that starts and stops supervised processes (ADR 0005): provider CLIs (Codex, Cursor, Copilot,
- * Antigravity) and verification commands. Before this module every provider had its own spawn/kill code (a
+ * The one place that starts and stops supervised processes (ADR 0005): provider CLIs (Codex, Cursor, Copilot) and verification commands. Before this module every provider had its own spawn/kill code (a
  * synchronous /proc scan with an immediate SIGKILL, a group SIGKILL, a SIGTERM-then-SIGKILL of the group) and
  * descendants that called setsid survived all of them.
  *

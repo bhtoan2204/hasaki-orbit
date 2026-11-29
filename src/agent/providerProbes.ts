@@ -1,9 +1,8 @@
-import { antigravityConfig, codexConfig, config, copilotConfig } from "../config.ts";
+import { codexConfig, config, copilotConfig } from "../config.ts";
 import type { AgentProvider } from "./provider.ts";
 import { ProviderNotConnectedError, withProviderLogin } from "./providerAuth.ts";
 import type { DiscoveryProbe } from "./providerDiscovery.ts";
 import type { ModelEffortsConstraint } from "./effortDerivation.ts";
-import { antigravityCapabilities } from "./providers/antigravity/capabilities.ts";
 import { claudeCapabilities, claudeDiscovery } from "./providers/claude/capabilities.ts";
 import {
   codexCapabilities,
@@ -102,20 +101,6 @@ const ADAPTERS: Record<AgentProvider, ProviderProbeAdapter> = {
         quota: "unknown",
         cost: "unknown",
       };
-    },
-  },
-  antigravity: {
-    discovery: (refresh) => ({
-      bin: antigravityConfig().bin,
-      probe: async () => antigravityCapabilities(refresh, { model: "", effort: "" }),
-    }),
-    preflight: (opts) => antigravityCapabilities(false, opts),
-    readiness: async (agent) => {
-      const c = await antigravityCapabilities(false, {
-        model: agent.model ?? "",
-        effort: agent.reasoning_effort ?? "",
-      });
-      return { ok: c.ok, error: c.error, quota: "unknown", cost: "unknown" };
     },
   },
   copilot: {

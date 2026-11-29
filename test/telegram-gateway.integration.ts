@@ -32,7 +32,7 @@ import type { CompletionRunner } from "../src/agent/complete.ts";
  * (no agent or network call leaves the process), real workflow runs and operations.
  */
 
-const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "antigravity", "copilot"];
+const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "copilot"];
 const TOKEN = "54321:GATEWAY_TEST_TOKEN_never_log_this";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 interface BotCall {

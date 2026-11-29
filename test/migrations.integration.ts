@@ -41,6 +41,30 @@ test("legacy data is backfilled into work items / pull requests, then 083 drops 
   await pool.query(
     "INSERT INTO shared_secrets (kind, ciphertext) VALUES ('telegram', 'c'), ('notify_webhook', 'c')",
   );
+  // 119: settings that still select the removed Antigravity provider.
+  await pool.query(
+    "INSERT INTO settings (key, value) VALUES ('agent_configuration', $1) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+    [
+      JSON.stringify({
+        version: 1,
+        default_provider: "antigravity",
+        providers: { claude: { enabled: true }, antigravity: { enabled: true } },
+      }),
+    ],
+  );
+  await pool.query("UPDATE settings SET value = $1 WHERE key = 'operator'", [
+    JSON.stringify({
+      defaultProvider: "antigravity",
+      antigravity: { model: "gemini" },
+      enabledProviders: { claude: true, antigravity: true },
+      routing: { sensitiveProviders: ["claude", "antigravity"] },
+      maxTurns: 40,
+    }),
+  ]);
+  await pool.query(
+    "INSERT INTO chat_conversations (owner_id, title, mode, provider, model) VALUES ($1, 'agy', 'ASK', 'antigravity', 'gemini'), ($1, 'cx', 'ASK', 'codex', 'gpt')",
+    [firstAdmin],
+  );
   applied.push(...(await migrate(pool, all)));
   assert.deepEqual(
     applied,
@@ -83,6 +107,33 @@ test("legacy data is backfilled into work items / pull requests, then 083 drops 
   assert.deepEqual(
     (await pool.query("SELECT kind FROM shared_secrets ORDER BY kind")).rows.map((r) => r.kind),
     ["notify_webhook"],
+  );
+
+  const setting = async (key: string) =>
+    JSON.parse(
+      (await pool.query("SELECT value FROM settings WHERE key = $1", [key])).rows[0].value,
+    );
+  assert.deepEqual(await setting("agent_configuration"), {
+    version: 1,
+    default_provider: "claude",
+    providers: { claude: { enabled: true } },
+  });
+  assert.deepEqual(await setting("operator"), {
+    enabledProviders: { claude: true },
+    routing: { sensitiveProviders: ["claude"] },
+    maxTurns: 40,
+  });
+  assert.deepEqual(
+    (
+      await pool.query(
+        "SELECT title, provider, model, provider_strategy FROM chat_conversations ORDER BY title",
+      )
+    ).rows,
+    [
+      { title: "agy", provider: null, model: null, provider_strategy: "auto" },
+      { title: "cx", provider: "codex", model: "gpt", provider_strategy: "manual" },
+    ],
+    "119: only the chat that had the removed provider selected goes back to automatic",
   );
 
   const wi = (await pool.query("SELECT * FROM work_items WHERE code LIKE 'TASK-%' ORDER BY code"))

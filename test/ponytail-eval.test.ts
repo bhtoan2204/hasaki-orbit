@@ -45,7 +45,7 @@ test("Live budget aborts on cumulative case tokens and costs across sessions, no
   assert.ok(aborted);
   assert.match(b.reason!, /budget/);
 });
-test("Live usage stream aborts the supplied signal and estimates unreported Antigravity cost", () => {
+test("Live usage stream aborts the supplied signal and estimates unreported provider cost", () => {
   const controller = new AbortController();
   const budget = new LiveBudget(100, 1, () => controller.abort(), 30);
   liveRuntime.run(
@@ -81,10 +81,10 @@ test("Live prerequisites fail closed for disabled connector, missing sequence an
     setBwrapForTests(undefined);
   }
 });
-test("Ponytail A/B suite fixes four providers and two repetitions without enabling production", async () => {
+test("Ponytail A/B suite fixes three providers and two repetitions without enabling production", async () => {
   const configurations = ponytailConfigurations();
-  assert.equal(configurations.length, 8);
-  for (const provider of ["claude", "codex", "cursor", "antigravity"]) {
+  assert.equal(configurations.length, 6);
+  for (const provider of ["claude", "codex", "cursor"]) {
     const pair = configurations.filter((c) => c.provider === provider);
     assert.deepEqual(
       pair.map((c) => c.ponytail),

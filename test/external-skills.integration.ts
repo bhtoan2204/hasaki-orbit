@@ -44,7 +44,6 @@ const ext = (over: Record<string, unknown> = {}) => ({
     claude: "supported",
     codex: "supported",
     cursor: "supported",
-    antigravity: "supported",
     copilot: "supported",
   },
   ...over,
@@ -55,7 +54,6 @@ const ext = (over: Record<string, unknown> = {}) => ({
 test("availability: non-external always; blocked, scripts, network, missing binary and unsupported provider are explicit", () => {
   assert.deepEqual(skillAvailability({ load: "on_demand" }, "codex"), { available: true });
   assert.deepEqual(skillAvailability(ext(), "cursor"), { available: true });
-  assert.deepEqual(skillAvailability(ext(), "antigravity"), { available: true });
   assert.deepEqual(skillAvailability(ext(), "copilot"), { available: true });
   const no = (m: unknown, p: string | null, has = (_: string) => true) => {
     const a = skillAvailability(m, p, has);
@@ -107,7 +105,6 @@ test("plan: every active skill passes hash and scan checks; adapted text has no 
   for (const c of plan.candidates) {
     const m = c.metadata as ExternalSkillMeta;
     assert.equal(m.origin?.type, "external");
-    assert.equal(m.providers?.antigravity, "supported", c.key);
     assert.equal(m.providers?.copilot, "supported", c.key);
     assert.ok(m.origin?.repo && m.origin.commit && m.origin.license, c.key);
     assert.equal(c.scope_type, "GLOBAL");
@@ -239,10 +236,7 @@ after(async () => {
   await pool.end();
 });
 
-async function begin(
-  definitionKey: string,
-  provider: "claude" | "codex" | "cursor" | "antigravity" = "claude",
-) {
+async function begin(definitionKey: string, provider: "claude" | "codex" | "cursor" = "claude") {
   const item = await workItems.createManual({
     title: "Add a refund endpoint",
     description: "Implement the refund endpoint",

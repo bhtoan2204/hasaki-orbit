@@ -34,7 +34,7 @@ let base = "";
 let ownerId = 0;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const measurements: Record<string, unknown> = {};
-const PROVIDERS = ["claude", "cursor", "codex", "antigravity", "copilot"] as const;
+const PROVIDERS = ["claude", "cursor", "codex", "copilot"] as const;
 
 before(async () => {
   await migrate();

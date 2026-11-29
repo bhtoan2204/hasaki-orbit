@@ -23,9 +23,9 @@ export const FallbackPolicy = z
     providers: z
       .array(z.enum(AGENT_PROVIDERS))
       .min(1)
-      .max(5)
+      .max(AGENT_PROVIDERS.length)
       .refine((v) => new Set(v).size === v.length, "Duplicate fallback provider")
-      .default(["claude", "codex", "cursor", "antigravity"]),
+      .default(["claude", "codex", "cursor"]),
     max_switches: z.number().int().min(0).max(10).default(2),
     allow_unknown_cost: z.boolean().default(false),
     allow_budget_failure: z.boolean().default(false),

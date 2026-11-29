@@ -15,7 +15,7 @@ import type { CompletionRunner } from "../src/agent/complete.ts";
 import type { ContextPack } from "../src/context/pack.ts";
 import { settleBackground } from "../src/workflow/background.ts";
 
-const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "antigravity", "copilot"];
+const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "copilot"];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const tag = Date.now().toString(36);
 let owner: Actor;

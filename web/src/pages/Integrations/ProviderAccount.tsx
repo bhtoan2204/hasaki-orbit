@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bot, Info, KeyRound, LogOut, type LucideIcon } from "lucide-react";
+import { Bot, KeyRound, LogOut, type LucideIcon } from "lucide-react";
 import { api, useApi } from "../../api.ts";
 import { act, ago, Field } from "../../ui.tsx";
 import { useI18n } from "../../i18n/index.tsx";
@@ -117,23 +117,6 @@ export function ProviderAccount({
           </button>
         )}
       </div>
-    </Row>
-  );
-}
-
-/** Antigravity has no per-user login, so it does not run: said here instead of failing a run without explanation. */
-export function AntigravityNotice(row: { open: boolean; onToggle: (id: string) => void }) {
-  const { t } = useI18n();
-  return (
-    <Row
-      id="antigravity"
-      icon={Info}
-      title="Antigravity"
-      health="off"
-      {...row}
-      summary={t("ig.ai.antigravity.summary")}
-    >
-      <p className="muted small">{t("ig.ai.antigravity.body")}</p>
     </Row>
   );
 }

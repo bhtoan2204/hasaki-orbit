@@ -37,7 +37,7 @@ let user: PublicUser;
 let fx: Awaited<ReturnType<typeof setupBugHuntFixture>>;
 const hunts: Record<string, number> = {};
 const out = resolve(process.env.BUG_HUNT_SCREENSHOTS || "docs/validation/production-bug-hunter-ui");
-const PROVIDERS = ["claude", "cursor", "codex", "antigravity", "copilot"] as const;
+const PROVIDERS = ["claude", "cursor", "codex", "copilot"] as const;
 const FP = {
   fresh: caseFingerprint("real-bug"),
   done: caseFingerprint("misleading-stacktrace"),

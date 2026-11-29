@@ -154,7 +154,7 @@ export function AnalyticsFilters({
           {dates}
           {select(
             "provider",
-            ["claude", "codex", "cursor", "antigravity", "copilot"].map((v) => [v, v]),
+            ["claude", "codex", "cursor", "copilot"].map((v) => [v, v]),
           )}
           {select(
             "workflow",
@@ -276,7 +276,7 @@ export function AnalyticsFilters({
             </FilterField>
             {select(
               "provider",
-              ["claude", "codex", "cursor", "antigravity", "copilot"].map((v) => [v, v]),
+              ["claude", "codex", "cursor", "copilot"].map((v) => [v, v]),
             )}
             <FilterField label={t("an.model")}>
               <input

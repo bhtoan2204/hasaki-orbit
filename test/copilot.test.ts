@@ -134,12 +134,12 @@ test("resolveStepAgent resolves model, effort, and sources for copilot", () => {
   assert.equal(effective.reasoning_effort, "low");
 });
 
-test("FallbackPolicy supports up to 5 providers including copilot without duplicates", () => {
+test("FallbackPolicy accepts every provider including copilot, without duplicates", () => {
   const valid = FallbackPolicy.parse({
-    providers: ["copilot", "claude", "codex", "cursor", "antigravity"],
+    providers: ["copilot", "claude", "codex", "cursor"],
     mode: "automatic",
   });
-  assert.equal(valid.providers.length, 5);
+  assert.equal(valid.providers.length, 4);
   assert.equal(valid.providers[0], "copilot");
 
   assert.throws(

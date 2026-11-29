@@ -5,7 +5,6 @@ const ATTRIBUTION: Record<AgentProvider, { name: string; url: string }> = {
   claude: { name: "Claude Code", url: "https://claude.com/claude-code" },
   codex: { name: "OpenAI Codex", url: "https://openai.com/codex" },
   copilot: { name: "GitHub Copilot", url: "https://github.com/features/copilot" },
-  antigravity: { name: "Google Antigravity", url: "https://antigravity.google" },
   cursor: { name: "Cursor", url: "https://cursor.com" },
 };
 

@@ -25,10 +25,9 @@ import {
  * Machine paths (dataDir, reposRoot, ports, CLI binaries) stay local because each workstation differs.
  */
 
-const PROVIDERS = ["claude", "codex", "cursor", "antigravity", "copilot"] as const;
+const PROVIDERS = ["claude", "codex", "cursor", "copilot"] as const;
 const Provider = z.enum(PROVIDERS);
 const Effort = z.enum(["", "low", "medium", "high", "xhigh"]);
-const AgyEffort = z.enum(["", "low", "medium", "high", "xhigh", "max"]);
 /** Claude model per execution profile ("*" = any) and step role, same shape as config.agent.models. */
 const Models = z.partialRecord(
   z.enum(["*", "MICRO", "FAST", "STANDARD", "DEEP"]),
@@ -85,7 +84,6 @@ const Patch = z
         claude: z.boolean().optional(),
         cursor: z.boolean().optional(),
         codex: z.boolean().optional(),
-        antigravity: z.boolean().optional(),
         copilot: z.boolean().optional(),
       })
       .strict()
@@ -94,15 +92,6 @@ const Patch = z
       .object({
         model: z.string().max(200).optional(),
         reasoningEffort: Effort.optional(),
-      })
-      .strict()
-      .optional(),
-    antigravity: z
-      .object({
-        model: z.string().max(200).optional(),
-        effort: AgyEffort.optional(),
-        sandbox: z.boolean().optional(),
-        maxConcurrent: z.number().int().min(1).max(8).optional(),
       })
       .strict()
       .optional(),
@@ -172,24 +161,12 @@ const KEY = "operator";
 let fallback: OperatorPatch | null = null;
 let saved: OperatorPatch = {};
 
-function envFlag(raw: string | undefined): boolean | undefined {
-  if (raw == null || raw === "") return undefined;
-  return raw === "true";
-}
-
 /** What config.json and the environment resolved to, captured once before any Settings overlay. */
 export function captureOperatorFallback(): OperatorPatch {
   if (fallback) return fallback;
   capturePolicyStartup();
   const codex = config.agent.codex ?? {};
-  const agy = config.agent.antigravity ?? {};
   const copilot = config.agent.copilot ?? {};
-  const maxConcurrent = Number(
-    config.agentEnv.agyMaxConcurrent ||
-      config.agentEnv.antigravityMaxConcurrent ||
-      agy.maxConcurrent ||
-      1,
-  );
   const copilotConcurrent = Number(
     config.agentEnv.copilotMaxConcurrent || copilot.maxConcurrent || 1,
   );
@@ -209,19 +186,6 @@ export function captureOperatorFallback(): OperatorPatch {
       model: config.agentEnv.codexModel ?? codex.model ?? "",
       reasoningEffort: (config.agentEnv.codexReasoningEffort ?? codex.reasoningEffort ?? "") as
         "" | "low" | "medium" | "high" | "xhigh",
-    },
-    antigravity: {
-      model: config.agentEnv.agyModel ?? config.agentEnv.antigravityModel ?? agy.model ?? "",
-      effort: (config.agentEnv.agyEffort ??
-        config.agentEnv.antigravityEffort ??
-        agy.effort ??
-        "") as "" | "low" | "medium" | "high" | "xhigh" | "max",
-      sandbox:
-        envFlag(config.agentEnv.agySandbox ?? config.agentEnv.antigravitySandbox) ??
-        agy.sandbox ??
-        true,
-      maxConcurrent:
-        Number.isFinite(maxConcurrent) && maxConcurrent > 0 ? Math.floor(maxConcurrent) : 1,
     },
     copilot: {
       model: config.agentEnv.copilotModel ?? copilot.model ?? "",
@@ -318,20 +282,6 @@ function write(next: OperatorPatch) {
     "codex.reasoningEffort",
     !!next.codex && Object.prototype.hasOwnProperty.call(next.codex, "reasoningEffort"),
   );
-
-  const agyFb = fb.antigravity ?? {};
-  config.agent.antigravity = {
-    ...(config.agent.antigravity ?? {}),
-    model: pick(next.antigravity, "model", agyFb.model ?? ""),
-    effort: pick(next.antigravity, "effort", agyFb.effort ?? ""),
-    sandbox: pick(next.antigravity, "sandbox", agyFb.sandbox ?? true),
-    maxConcurrent: pick(next.antigravity, "maxConcurrent", agyFb.maxConcurrent ?? 1),
-  };
-  for (const key of ["model", "effort", "sandbox", "maxConcurrent"] as const)
-    own(
-      `antigravity.${key}`,
-      !!next.antigravity && Object.prototype.hasOwnProperty.call(next.antigravity, key),
-    );
 
   const copilotFb = fb.copilot ?? {};
   config.agent.copilot = {
@@ -442,18 +392,11 @@ export function operatorView() {
         claude: config.agent.enabledProviders?.claude !== false,
         cursor: config.agent.enabledProviders?.cursor !== false,
         codex: config.agent.enabledProviders?.codex !== false,
-        antigravity: config.agent.enabledProviders?.antigravity !== false,
         copilot: config.agent.enabledProviders?.copilot !== false,
       },
       codex: {
         model: config.agent.codex?.model ?? "",
         reasoningEffort: config.agent.codex?.reasoningEffort ?? "",
-      },
-      antigravity: {
-        model: config.agent.antigravity?.model ?? "",
-        effort: config.agent.antigravity?.effort ?? "",
-        sandbox: config.agent.antigravity?.sandbox ?? true,
-        maxConcurrent: config.agent.antigravity?.maxConcurrent ?? 1,
       },
       copilot: {
         model: config.agent.copilot?.model ?? "",
@@ -551,7 +494,6 @@ async function persist(
       "defaultProvider",
       "enabledProviders",
       "codex",
-      "antigravity",
       "copilot",
     ] as const)
       if (Object.hasOwn(next, key) && JSON.stringify(next[key]) !== JSON.stringify(old[key]))

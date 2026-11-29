@@ -1,14 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdirSync, mkdtempSync, rmSync, statSync, existsSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { PROTECTED_IN_WORKTREE } from "../src/agent/isolation.ts";
-import {
-  antigravityHookDecision,
-  removeAntigravityWorkspaceConfig,
-  writeAntigravityWorkspaceConfig,
-} from "../src/agent/providers/antigravity/policy.ts";
 import { copilotHookDecision } from "../src/agent/providers/copilot/policy.ts";
 import type { PolicyContext } from "../src/agent/toolPolicy.ts";
 
@@ -19,10 +11,7 @@ function policy(mode: "analysis" | "coding", extra: Partial<PolicyContext> = {})
   return { mode, workspaces: [WS], baseBranch: "main", protectedRoots: [PROTECTED], ...extra };
 }
 
-const decisions = [
-  ["antigravity", antigravityHookDecision],
-  ["copilot", copilotHookDecision],
-] as const;
+const decisions = [["copilot", copilotHookDecision]] as const;
 
 for (const [name, hook] of decisions) {
   test(`${name}: native write_file/edit_file follow the Write/Edit rule of the policy`, () => {
@@ -122,31 +111,4 @@ test("copilot: its per-attempt scratch directory is not readable", () => {
 test("the agent configuration directories a worktree could rewrite are read-only in the sandbox", () => {
   for (const dir of [".agents", ".github/hooks"])
     assert.ok(PROTECTED_IN_WORKTREE.includes(dir), dir);
-});
-
-test("antigravity: the workspace config is private to the owner and removed with the directory it created", () => {
-  const dir = mkdtempSync(join(tmpdir(), "agy-cleanup-"));
-  try {
-    const { hookConfigPath, mcpConfigPath } = writeAntigravityWorkspaceConfig(dir, {
-      brokerSocket: "/tmp/x.sock",
-      brokerToken: "t",
-      mode: "analysis",
-    });
-    for (const file of [hookConfigPath, mcpConfigPath])
-      assert.equal(statSync(file).mode & 0o777, 0o600, file);
-    removeAntigravityWorkspaceConfig(dir);
-    assert.ok(!existsSync(join(dir, ".agents")));
-
-    mkdirSync(join(dir, ".agents"));
-    writeFileSync(join(dir, ".agents", "keep.md"), "repository file");
-    writeAntigravityWorkspaceConfig(dir, {
-      brokerSocket: "/x",
-      brokerToken: "t",
-      mode: "analysis",
-    });
-    removeAntigravityWorkspaceConfig(dir);
-    assert.ok(existsSync(join(dir, ".agents", "keep.md")), "a repository's own .agents stays");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
 });

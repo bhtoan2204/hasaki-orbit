@@ -105,7 +105,7 @@ test("Ponytail prompt snapshots expose equivalent skills and one precedence stat
     };
     for (const packed of [false, true]) {
       let snapshot: string | undefined;
-      for (const provider of ["claude", "codex", "cursor", "antigravity"] as const) {
+      for (const provider of ["claude", "codex", "cursor"] as const) {
         const run = {
           id: 1,
           definition_key: "ponytail-nonproduction-pilot",

@@ -33,7 +33,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const measurements: Record<string, unknown> = {};
 
 // ---------------------------------------------------------------- stub provider (controllable)
-const PROVIDERS = ["claude", "cursor", "codex", "antigravity", "copilot"] as const;
+const PROVIDERS = ["claude", "cursor", "codex", "copilot"] as const;
 const provider = {
   tokens: 40,
   intervalMs: 10,

@@ -11,7 +11,6 @@ import {
 import { classifyFailure } from "../src/workflow/failures.ts";
 import { normalizeProviderFailure } from "../src/agent/telemetry.ts";
 import { classifyCopilotError } from "../src/agent/providers/copilot/stream.ts";
-import { classifyAntigravityError } from "../src/agent/providers/antigravity/stream.ts";
 
 test("failure table covers every harness failure code", () => {
   assert.deepEqual(Object.keys(FAILURE_POLICY).sort(), [...HARNESS_FAILURE_CODES].sort());
@@ -57,7 +56,6 @@ test("engine recovery uses the structured failure class over error text", () => 
   );
 });
 
-test("copilot and antigravity share one CLI error classifier", () => {
-  assert.equal(classifyCopilotError, classifyAntigravityError);
+test("copilot classifies CLI error text", () => {
   assert.equal(classifyCopilotError("Monthly quota exhausted"), "QUOTA_EXHAUSTED");
 });

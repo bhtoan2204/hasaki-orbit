@@ -7,11 +7,9 @@ const plans = [
   "claude",
   "codex",
   "cursor",
-  "antigravity",
   "copilot",
   "claude,codex",
   "codex,claude",
-  "claude,antigravity",
   "claude,copilot",
   "claude,codex,cursor",
 ];

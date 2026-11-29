@@ -1,6 +1,6 @@
 import { access, constants } from "node:fs/promises";
 import { delimiter, join, isAbsolute } from "node:path";
-import { config, codexConfig, antigravityConfig, copilotConfig } from "../config.ts";
+import { config, codexConfig, copilotConfig } from "../config.ts";
 import { bwrapAvailable } from "../platform/selfDevelopment.ts";
 async function executable(bin: string) {
   const candidates = isAbsolute(bin)
@@ -33,7 +33,6 @@ export async function livePrerequisites(configuration: {
     claude: config.agent.claudeBin || "claude",
     codex: codexConfig().bin,
     cursor: config.agent.cursorBin || "agent",
-    antigravity: antigravityConfig().bin,
     copilot: copilotConfig().bin,
   };
   for (const agent of configuration.provider_sequence) {

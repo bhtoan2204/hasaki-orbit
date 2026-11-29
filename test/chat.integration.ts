@@ -29,7 +29,7 @@ function actorOf(u: { id: number; username: string; role: string; active: boolea
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // Real provider probes spawn the CLIs (seconds on a cold machine): every test starts from all-healthy.
 const healthy = async () =>
-  (["claude", "cursor", "codex", "antigravity", "copilot"] as AgentProvider[]).map((provider) => ({
+  (["claude", "cursor", "codex", "copilot"] as AgentProvider[]).map((provider) => ({
     provider,
     connected: true,
     quota: "unknown" as const,
@@ -59,10 +59,7 @@ before(() => {
     cost_usd: 0.001,
   });
   const providers = Object.fromEntries(
-    (["claude", "cursor", "codex", "antigravity", "copilot"] as AgentProvider[]).map((p) => [
-      p,
-      runner,
-    ]),
+    (["claude", "cursor", "codex", "copilot"] as AgentProvider[]).map((p) => [p, runner]),
   ) as Record<AgentProvider, CompletionRunner>;
   setChatProviders(providers);
 });
@@ -130,7 +127,6 @@ test("chat: one active turn; cancel stops; regenerate supersedes", async () => {
     },
     cursor: async () => ({ text: "x", tokens: null }),
     codex: async () => ({ text: "x", tokens: null }),
-    antigravity: async () => ({ text: "x", tokens: null }),
     copilot: async () => ({ text: "x", tokens: null }),
   });
 
@@ -163,7 +159,6 @@ test("chat: one active turn; cancel stops; regenerate supersedes", async () => {
     claude: runner,
     cursor: runner,
     codex: runner,
-    antigravity: runner,
     copilot: runner,
   });
 
@@ -203,7 +198,6 @@ test("chat: unknown usage stays unknown across turns", async () => {
     claude: unknown,
     cursor: unknown,
     codex: unknown,
-    antigravity: unknown,
     copilot: unknown,
   });
   const m = await chat.postMessage(a, c.id, {
@@ -221,7 +215,6 @@ test("chat: AUTO skips unhealthy Claude and uses Codex; failed turns stay visibl
     { provider: "claude", connected: false, quota: "unknown", reason: "not connected" },
     { provider: "codex", connected: true, quota: "unknown" },
     { provider: "cursor", connected: false, quota: "unknown" },
-    { provider: "antigravity", connected: false, quota: "unknown" },
     { provider: "copilot", connected: false, quota: "unknown" },
   ]);
   const runner: CompletionRunner = async () => ({
@@ -236,7 +229,6 @@ test("chat: AUTO skips unhealthy Claude and uses Codex; failed turns stay visibl
     },
     codex: runner,
     cursor: runner,
-    antigravity: runner,
     copilot: runner,
   });
   const owner = await createUser({
@@ -266,14 +258,12 @@ test("chat: manual unhealthy provider fails visibly without inference wait", asy
     { provider: "claude", connected: false, quota: "unknown", reason: "auth required" },
     { provider: "codex", connected: true, quota: "ok" },
     { provider: "cursor", connected: true, quota: "ok" },
-    { provider: "antigravity", connected: true, quota: "ok" },
     { provider: "copilot", connected: true, quota: "ok" },
   ]);
   setChatProviders({
     claude: async () => ({ text: "should not run", tokens: null }),
     codex: async () => ({ text: "x", tokens: null }),
     cursor: async () => ({ text: "x", tokens: null }),
-    antigravity: async () => ({ text: "x", tokens: null }),
     copilot: async () => ({ text: "x", tokens: null }),
   });
   const owner = await createUser({
@@ -345,7 +335,6 @@ test("chat model & effort resolution across auto, manual, and provider_default",
     claude: recordRunner("claude"),
     codex: recordRunner("codex"),
     cursor: recordRunner("cursor"),
-    antigravity: recordRunner("antigravity"),
     copilot: recordRunner("copilot"),
   });
 
@@ -386,7 +375,6 @@ test("chat model & effort resolution across auto, manual, and provider_default",
       { provider: "claude", connected: true, quota: "unknown" },
       { provider: "cursor", connected: false, quota: "unknown", reason: "disabled for test" },
       { provider: "codex", connected: true, quota: "unknown" },
-      { provider: "antigravity", connected: false, quota: "unknown" },
       { provider: "copilot", connected: false, quota: "unknown" },
     ]);
     const mFallback = await chat.postMessage(a, cAuto.id, {
@@ -494,7 +482,6 @@ test("chat model & effort resolution across auto, manual, and provider_default",
       claude: restore,
       codex: restore,
       cursor: restore,
-      antigravity: restore,
       copilot: restore,
     });
     if (previousRow)

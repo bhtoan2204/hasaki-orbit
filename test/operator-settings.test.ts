@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { config, antigravityConfig, codexConfig, copilotConfig } from "../src/config.ts";
+import { config, codexConfig, copilotConfig } from "../src/config.ts";
 import { nextHealthyProvider } from "../src/agent/health.ts";
 import { substituteEnabledProvider } from "../src/agent/provider.ts";
 import { applyOperator, resetOperatorForTests } from "../src/platform/operatorSettings.ts";
@@ -12,10 +12,7 @@ const prev = {
   maxTurns: config.maxTurns,
   provider: config.agent.defaultProvider,
   codex: { ...config.agent.codex },
-  agy: { ...config.agent.antigravity },
   copilot: { ...config.agent.copilot },
-  sandbox: process.env.AGY_SANDBOX,
-  agyModel: config.agentEnv.agyModel,
   codexModel: config.agentEnv.codexModel,
   copilotModel: config.agentEnv.copilotModel,
   copilotSandbox: config.agentEnv.copilotSandbox,
@@ -29,12 +26,7 @@ after(() => {
   config.agent.defaultProvider = prev.provider;
   config.agent.enabledProviders = undefined;
   config.agent.codex = prev.codex;
-  config.agent.antigravity = prev.agy;
   config.agent.copilot = prev.copilot;
-  if (prev.sandbox == null) delete process.env.AGY_SANDBOX;
-  else process.env.AGY_SANDBOX = prev.sandbox;
-  if (prev.agyModel == null) config.agentEnv.agyModel = undefined;
-  else config.agentEnv.agyModel = prev.agyModel;
   if (prev.codexModel == null) config.agentEnv.codexModel = undefined;
   else config.agentEnv.codexModel = prev.codexModel;
   if (prev.copilotModel == null) config.agentEnv.copilotModel = undefined;
@@ -45,28 +37,18 @@ after(() => {
 
 test("saved settings win over env and config.json; clearing restores the startup values", () => {
   resetOperatorForTests();
-  process.env.AGY_SANDBOX = "true";
-  config.agentEnv.agyModel = "from-env";
   config.agentEnv.codexModel = "codex-env";
   config.agentEnv.copilotModel = "copilot-env";
   config.agentEnv.copilotSandbox = "true";
   applyOperator({});
-  assert.equal(antigravityConfig().sandbox, true);
-  assert.equal(antigravityConfig().model, "from-env");
   assert.equal(codexConfig().model, "codex-env");
   assert.equal(copilotConfig().model, "copilot-env");
   assert.equal(copilotConfig().sandbox, true);
 
   applyOperator({
-    antigravity: { model: "gemini-flash", effort: "low", sandbox: false, maxConcurrent: 2 },
     codex: { model: "gpt-ui", reasoningEffort: "low" },
     copilot: { model: "gpt-4.1", effort: "high", sandbox: false, maxConcurrent: 3 },
   });
-  const agy = antigravityConfig();
-  assert.equal(agy.sandbox, false);
-  assert.equal(agy.model, "gemini-flash");
-  assert.equal(agy.effort, "low");
-  assert.equal(agy.maxConcurrent, 2);
   assert.equal(codexConfig().model, "gpt-ui");
   assert.equal(codexConfig().reasoningEffort, "low");
   const copilot = copilotConfig();
@@ -76,8 +58,6 @@ test("saved settings win over env and config.json; clearing restores the startup
   assert.equal(copilot.maxConcurrent, 3);
 
   applyOperator({});
-  assert.equal(antigravityConfig().sandbox, true);
-  assert.equal(antigravityConfig().model, "from-env");
   assert.equal(codexConfig().model, "codex-env");
   assert.equal(copilotConfig().model, "copilot-env");
   assert.equal(copilotConfig().sandbox, true);
@@ -87,14 +67,14 @@ test("an off provider is replaced by one that is on, and health fallback skips i
   resetOperatorForTests();
   applyOperator({
     defaultProvider: "claude",
-    enabledProviders: { claude: true, cursor: false, codex: true, antigravity: false },
+    enabledProviders: { claude: true, cursor: false, codex: true, copilot: false },
   });
-  assert.equal(substituteEnabledProvider("antigravity"), "claude");
+  assert.equal(substituteEnabledProvider("copilot"), "claude");
   assert.equal(substituteEnabledProvider("cursor"), "claude");
   assert.equal(substituteEnabledProvider("codex"), "codex");
   applyOperator({
     defaultProvider: "codex",
-    enabledProviders: { claude: false, cursor: false, codex: true, antigravity: false },
+    enabledProviders: { claude: false, cursor: false, codex: true, copilot: false },
   });
   assert.equal(substituteEnabledProvider("claude"), "codex");
   assert.equal(
@@ -110,7 +90,6 @@ test("an off provider is replaced by one that is on, and health fallback skips i
         claude: false,
         cursor: false,
         codex: false,
-        antigravity: false,
         copilot: false,
       },
     });

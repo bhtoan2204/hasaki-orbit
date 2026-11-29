@@ -22,7 +22,7 @@ import {
   type EffectReport,
 } from "../src/eval/codeactEffect.ts";
 
-const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "antigravity", "copilot"];
+const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "copilot"];
 let user: PublicUser;
 let report: EffectReport;
 

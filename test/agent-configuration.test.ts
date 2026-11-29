@@ -190,7 +190,6 @@ test("run snapshot keeps later steps independent of mutable global routing", () 
         },
         codex: { revision: 0, enabled: true, defaults: {}, profiles: {} },
         cursor: { revision: 0, enabled: true, defaults: {}, profiles: {} },
-        antigravity: { revision: 0, enabled: true, defaults: {}, profiles: {} },
         copilot: { revision: 0, enabled: true, defaults: {}, profiles: {} },
       },
     };
@@ -370,7 +369,7 @@ test("actual auxiliary completions forward frozen routing to each provider runne
       { agent_provider: provider, agent_configuration: snapshot },
       "fixture",
       undefined,
-      { claude: runner, codex: runner, cursor: runner, antigravity: runner, copilot: runner },
+      { claude: runner, codex: runner, cursor: runner, copilot: runner },
     );
     assert.equal(result.text, `frozen-model/${provider === "cursor" ? "" : "high"}/12345`);
     assert.equal(result.provider, provider);
@@ -519,7 +518,7 @@ test("canceled auxiliary calls never invoke a provider", async () => {
         { agent_provider: "claude", agent_configuration: environmentAgentConfiguration() },
         "fixture",
         AbortSignal.abort(),
-        { claude: runner, codex: runner, cursor: runner, antigravity: runner, copilot: runner },
+        { claude: runner, codex: runner, cursor: runner, copilot: runner },
       ),
     { name: "AbortError" },
   );

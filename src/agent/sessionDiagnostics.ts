@@ -76,7 +76,6 @@ const SESSION_LAYOUTS: Record<AgentProvider, Layout> = {
   codex: [".codex", "sessions", /^\d{4}$/, /^\d{2}$/, /^\d{2}$/, /^rollout-.*\.jsonl$/],
   copilot: [".copilot", "session-state", /./],
   cursor: [".cursor", "chats", /./, /./],
-  antigravity: [".gemini", "antigravity-cli", "brain", /^[0-9a-f-]{36}$/],
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;

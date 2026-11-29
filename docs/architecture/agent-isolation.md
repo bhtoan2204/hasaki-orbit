@@ -50,11 +50,11 @@ descendant.
 
 ## Providers
 
-| Provider                    | Enforced mode                                                                                                                                                                                                                                                                                                                                                                    |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude                      | supported: the SDK spawns the CLI through `spawnClaudeCodeProcess` into the sandbox; hooks and the platform MCP server keep running in the worker over stdio. Auth: the run owner's own `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, saved in Integrations → Claude Code); there is no shared login. API keys are never passed, so there is no fallback to API billing. |
-| Codex, Copilot, Antigravity | refused (`os_isolation` unmet) until their adapters spawn through the sandbox and their subscription login can be scoped without copying the host auth directory. Options: use Claude for the step, or run `off` on a trusted single-operator host (unattended work then stays disabled).                                                                                        |
-| Cursor                      | refused for coding in every mode: its watcher acts after a tool starts, it is not a pre-tool hook.                                                                                                                                                                                                                                                                               |
+| Provider       | Enforced mode                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude         | supported: the SDK spawns the CLI through `spawnClaudeCodeProcess` into the sandbox; hooks and the platform MCP server keep running in the worker over stdio. Auth: the run owner's own `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, saved in Integrations → Claude Code); there is no shared login. API keys are never passed, so there is no fallback to API billing. |
+| Codex, Copilot | refused (`os_isolation` unmet) until their adapters spawn through the sandbox and their subscription login can be scoped without copying the host auth directory. Options: use Claude for the step, or run `off` on a trusted single-operator host (unattended work then stays disabled).                                                                                        |
+| Cursor         | refused for coding in every mode: its watcher acts after a tool starts, it is not a pre-tool hook.                                                                                                                                                                                                                                                                               |
 
 ## Setup (Linux, WSL2)
 
@@ -69,7 +69,7 @@ descendant.
 ## Residual exposure (not claimed as isolated)
 
 - With `isolation.mode: "off"`, agents run as the worker's OS user. Users' provider logins are then files that user can
-  read (`dataDir/provider-homes/user-<id>/…`: Codex `auth.json`, Copilot state). The Codex, Copilot and Antigravity
+  read (`dataDir/provider-homes/user-<id>/…`: Codex `auth.json`, Copilot state). The Codex and Copilot
   command policies refuse commands that name that directory; that is a policy, not a boundary. Run multi-user
   installations with isolation enforced or one OS account per trust group.
 

@@ -1,6 +1,6 @@
 import { providerCapabilities } from "./providerCapabilities.ts";
 import { z } from "zod";
-import { config, codexConfig, antigravityConfig, copilotConfig } from "../config.ts";
+import { config, codexConfig, copilotConfig } from "../config.ts";
 import { isOwned } from "../platform/operatorState.ts";
 import { AGENT_PROVIDERS, type AgentProvider } from "./provider.ts";
 import { assertModelAllowed } from "./modelPolicy.ts";
@@ -124,10 +124,6 @@ export function validateConfigurationValues(provider: AgentProvider, values: Age
     throw new Error("Claude cannot use a Codex/OpenAI model identifier");
   if (model && provider === "cursor" && /^claude-/.test(model))
     throw new Error("Cursor requires its own model alias, not a Claude SDK model identifier");
-  if (model && provider === "antigravity" && /^(o[134](?:-|$))/.test(model))
-    throw new Error(
-      "Antigravity requires supported Gemini, Claude, or OSS models, not OpenAI model identifiers",
-    );
 }
 
 export function parseAgentConfiguration(raw: unknown): AgentConfiguration {
@@ -152,14 +148,6 @@ function suppliedByEnvironment(name: string): boolean {
     CODEX_REASONING_EFFORT: e.codexReasoningEffort,
     CODEX_TIMEOUT_MS: e.codexTimeoutMs,
     CURSOR_AGENT_TIMEOUT_MS: e.cursorTimeoutMs,
-    AGY_MODEL: e.agyModel,
-    ANTIGRAVITY_MODEL: e.antigravityModel,
-    AGY_EFFORT: e.agyEffort,
-    ANTIGRAVITY_EFFORT: e.antigravityEffort,
-    AGY_TIMEOUT_MS: e.agyTimeoutMs,
-    ANTIGRAVITY_TIMEOUT_MS: e.antigravityTimeoutMs,
-    AGY_SANDBOX: e.agySandbox,
-    AGY_MAX_CONCURRENT: e.agyMaxConcurrent,
     COPILOT_MODEL: e.copilotModel,
     COPILOT_EFFORT: e.copilotEffort,
     COPILOT_TIMEOUT_MS: e.copilotTimeoutMs,
@@ -172,7 +160,6 @@ function suppliedByEnvironment(name: string): boolean {
 /** Default agent configuration document built from env/config (not a dead legacy shim). */
 export function environmentAgentConfiguration(): AgentConfiguration {
   const codex = codexConfig(),
-    antigravity = antigravityConfig(),
     copilot = copilotConfig();
   const legacy = {
     claude: {
@@ -188,7 +175,6 @@ export function environmentAgentConfiguration(): AgentConfiguration {
       timeoutMs: config.agent.cursorTimeoutMs ?? 45 * 60_000,
       models: {},
     },
-    antigravity,
     copilot,
   };
   const environment: Record<
@@ -202,11 +188,6 @@ export function environmentAgentConfiguration(): AgentConfiguration {
       timeout_ms: ["CODEX_TIMEOUT_MS"],
     },
     cursor: { timeout_ms: ["CURSOR_AGENT_TIMEOUT_MS"] },
-    antigravity: {
-      model: ["AGY_MODEL", "ANTIGRAVITY_MODEL"],
-      reasoning_effort: ["AGY_EFFORT", "ANTIGRAVITY_EFFORT"],
-      timeout_ms: ["AGY_TIMEOUT_MS", "ANTIGRAVITY_TIMEOUT_MS"],
-    },
     copilot: {
       model: ["COPILOT_MODEL"],
       reasoning_effort: ["COPILOT_EFFORT"],
@@ -238,13 +219,9 @@ export function environmentAgentConfiguration(): AgentConfiguration {
                 ]?.find((name) => suppliedByEnvironment(name));
                 const optionEnv =
                   key === "options.sandbox"
-                    ? provider === "copilot"
-                      ? "COPILOT_SANDBOX"
-                      : "AGY_SANDBOX"
+                    ? "COPILOT_SANDBOX"
                     : key === "options.max_concurrent"
-                      ? provider === "copilot"
-                        ? "COPILOT_MAX_CONCURRENT"
-                        : "AGY_MAX_CONCURRENT"
+                      ? "COPILOT_MAX_CONCURRENT"
                       : undefined;
                 const ownedKey =
                   key === "reasoning_effort"
@@ -273,7 +250,7 @@ export function environmentAgentConfiguration(): AgentConfiguration {
                   }
                 : {}),
               timeout_ms: old.timeoutMs,
-              ...(provider === "antigravity" || provider === "copilot"
+              ...(provider === "copilot"
                 ? {
                     options: {
                       sandbox: legacy[provider].sandbox,
@@ -387,7 +364,7 @@ export function convertLegacyConfiguration(
         effort === "" ? null : AgentValues.shape.reasoning_effort.parse(effort);
     if (provider === "claude" && old.maxTurns !== undefined)
       entry.defaults.max_turns = AgentValues.shape.max_turns.parse(old.maxTurns);
-    if (provider === "antigravity" || provider === "copilot") {
+    if (provider === "copilot") {
       if (old.sandbox !== undefined)
         entry.defaults.options = {
           ...entry.defaults.options,
@@ -535,7 +512,7 @@ export function refreshEnvironmentDefaults(document: AgentConfiguration): AgentC
         };
       }
     }
-    if (provider === "copilot" || provider === "antigravity")
+    if (provider === "copilot")
       for (const key of ["sandbox", "max_concurrent"] as const) {
         const source = entry.default_sources?.[`options.${key}`];
         if (

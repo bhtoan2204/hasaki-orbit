@@ -117,7 +117,7 @@ export function failedTurn(result: { text: string; failure?: string }, error: st
   };
 }
 
-/** Shared error-text classifier for the hook-based CLIs (Copilot, Antigravity). */
+/** Shared error-text classifier for the hook-based CLIs (Copilot). */
 export function classifyCliError(err: unknown): FailureCategory {
   const obj = typeof err === "object" && err !== null ? (err as Record<string, unknown>) : null;
   const errObj =

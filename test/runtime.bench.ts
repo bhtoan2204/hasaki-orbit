@@ -58,7 +58,7 @@ await migrate();
 await shareAllRepositoriesForTests();
 
 // ---------------------------------------------------------------- stubs
-const PROVIDERS = ["claude", "cursor", "codex", "antigravity", "copilot"] as const;
+const PROVIDERS = ["claude", "cursor", "codex", "copilot"] as const;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const allHealthy = () =>
   PROVIDERS.map((provider) => ({ provider, connected: true, quota: "unknown" as const }));

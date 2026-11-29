@@ -62,7 +62,7 @@ test(
     assert.equal(report.file_count, 0);
     assert.equal(report.disk_usage_bytes, 0);
     assert.equal(report.database_sessions, null);
-    for (const p of ["claude", "cursor", "codex", "antigravity", "copilot"] as const) {
+    for (const p of ["claude", "cursor", "codex", "copilot"] as const) {
       assert.equal(report.by_provider[p].available, false);
       assert.equal(report.by_provider[p].session_count, 0);
     }
@@ -84,8 +84,6 @@ test(
     write(join(run, "codex", ".codex", "log", "codex-tui.log"));
     write(join(run, "cursor", ".cursor", "chats", "ws1", "chat1", "store.db"));
     write(join(run, "copilot", ".copilot", "session-state", "s1", "events.jsonl"));
-    write(join(run, "antigravity", ".gemini", "antigravity-cli", "brain", "0".repeat(36), "a"));
-    write(join(run, "antigravity", ".gemini", "antigravity-cli", "antigravity-oauth-token"));
     write(join(run, "not-a-provider", ".claude", "projects", "p", "x.jsonl"));
     write(
       join(root, "data", "sandbox", "scratch", "claude", ".claude", "projects", "p", "y.jsonl"),
@@ -98,10 +96,9 @@ test(
     assert.equal(report.by_provider.codex.session_count, 1);
     assert.equal(report.by_provider.cursor.session_count, 1);
     assert.equal(report.by_provider.copilot.session_count, 1);
-    assert.equal(report.by_provider.antigravity.session_count, 1);
-    assert.equal(report.session_count, 7);
+    assert.equal(report.session_count, 6);
     // Disk usage covers each provider home in full (plus the completion project), never unrelated directories.
-    assert.equal(report.file_count, 12);
+    assert.equal(report.file_count, 10);
     assert.equal(report.by_provider.codex.file_count, 3);
   }),
 );

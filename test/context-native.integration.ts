@@ -153,7 +153,7 @@ after(async () => {
   await pool.end();
 });
 async function live(
-  provider: "claude" | "codex" | "cursor" | "antigravity" = "claude",
+  provider: "claude" | "codex" | "cursor" = "claude",
   pending?: unknown,
   description = "Keep refunds idempotent. api_key=supersecretvalue",
 ) {
@@ -663,7 +663,7 @@ test("provider environments keep only their own configured authentication and no
     OPENAI_API_KEY: "do-not-switch-codex-billing",
     PLATFORM_CONFIG: "private-config.json",
   };
-  for (const provider of ["claude", "codex", "cursor", "antigravity"] as const) {
+  for (const provider of ["claude", "codex", "cursor"] as const) {
     const env = agentEnvironment(input, provider);
     assert.equal(env.DATABASE_URL, undefined);
     assert.equal(env.AUTH_SECRET, undefined);
@@ -915,7 +915,7 @@ test("context pack follows the disclosure plan instead of repeating full knowled
 test("all provider bridges preserve skill read and structured activation evidence", async () => {
   const { selectedSkills, injectSkills, deriveSkillActivation } =
     await import("../src/agent/skillTracing.ts");
-  for (const provider of ["claude", "codex", "cursor", "antigravity"] as const) {
+  for (const provider of ["claude", "codex", "cursor"] as const) {
     const { ctx, env } = await live(provider);
     const traces = selectedSkills(ctx.context);
     injectSkills(traces, ctx.context);

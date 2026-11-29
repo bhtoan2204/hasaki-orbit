@@ -35,7 +35,7 @@ export const igMessages: Record<"vi" | "en", Record<string, string>> = {
     "ig.db.title": "Database QC theo dự án",
     "ig.db.summaryOff": "chưa cấu hình",
     "ig.db.body":
-      "Agent truy vấn database QC (MySQL) của dự án qua công cụ platform: database.list, database.schema, database.query, cho Claude, Codex, Cursor và Antigravity. Chỉ đọc: một câu SELECT / SHOW / DESCRIBE / EXPLAIN / WITH, chạy trong transaction READ ONLY, có giới hạn số dòng và thời gian; cột giống mật khẩu/token bị che. Chỉ run có repository thuộc dự án đó (theo quyền repository của chủ run) mới dùng được.",
+      "Agent truy vấn database QC (MySQL) của dự án qua công cụ platform: database.list, database.schema, database.query, cho Claude, Codex, Cursor và Copilot. Chỉ đọc: một câu SELECT / SHOW / DESCRIBE / EXPLAIN / WITH, chạy trong transaction READ ONLY, có giới hạn số dòng và thời gian; cột giống mật khẩu/token bị che. Chỉ run có repository thuộc dự án đó (theo quyền repository của chủ run) mới dùng được.",
     "ig.db.emptyAdmin":
       "Chưa có database nào. Thêm database QC của OMS, Payment, Warranty bên dưới.",
     "ig.db.emptyMember":
@@ -237,9 +237,6 @@ export const igMessages: Record<"vi" | "en", Record<string, string>> = {
       "Dán token (github_pat_…) vào ô dưới đây. Token classic (ghp_) không dùng được.",
     "ig.ai.copilot.label": "Token GitHub cho Copilot",
     "ig.ai.copilot.placeholder": "github_pat_…",
-    "ig.ai.antigravity.summary": "Không kết nối được theo từng người dùng",
-    "ig.ai.antigravity.body":
-      "CLI của Antigravity chỉ đọc đăng nhập Google từ thư mục home và không có cách nào khác để cấp đăng nhập. Vì platform không chạy agent bằng tài khoản của server, provider này hiện không chạy. Hãy dùng provider khác.",
     "ig.gh.summaryOff": "Push và mở pull request trên GitHub",
     "ig.gh.body":
       "Token cá nhân, quyền tối thiểu: fine-grained với Contents (đọc và ghi) và Pull requests trên đúng repository. Token này không cấp quyền trên nền tảng; admin vẫn phải cấp repository cho từng người.",
@@ -389,7 +386,7 @@ export const igMessages: Record<"vi" | "en", Record<string, string>> = {
     "ig.db.title": "Project QC databases",
     "ig.db.summaryOff": "not configured",
     "ig.db.body":
-      "Agents query a project's QC database (MySQL) through the platform tools database.list, database.schema and database.query, with Claude, Codex, Cursor and Antigravity alike. Read only: one SELECT / SHOW / DESCRIBE / EXPLAIN / WITH statement in a READ ONLY transaction, with row and time limits; password/token-like columns are masked. Only runs whose repositories belong to that project (per the run owner's repository access) can use it.",
+      "Agents query a project's QC database (MySQL) through the platform tools database.list, database.schema and database.query, with Claude, Codex, Cursor and Copilot alike. Read only: one SELECT / SHOW / DESCRIBE / EXPLAIN / WITH statement in a READ ONLY transaction, with row and time limits; password/token-like columns are masked. Only runs whose repositories belong to that project (per the run owner's repository access) can use it.",
     "ig.db.emptyAdmin": "No database yet. Add the OMS, Payment and Warranty QC databases below.",
     "ig.db.emptyMember":
       "No database is available to you: it needs access to the matching project's repositories.",
@@ -596,9 +593,6 @@ export const igMessages: Record<"vi" | "en", Record<string, string>> = {
       "Paste the token (github_pat_…) below. Classic tokens (ghp_) do not work.",
     "ig.ai.copilot.label": "GitHub token for Copilot",
     "ig.ai.copilot.placeholder": "github_pat_…",
-    "ig.ai.antigravity.summary": "Cannot be connected per user",
-    "ig.ai.antigravity.body":
-      "The Antigravity CLI only reads a Google login from the home directory and offers no other way to supply one. Because the platform never runs agents on the server's account, this provider does not run for now. Use another provider.",
     "ig.gh.summaryOff": "Push and open GitHub pull requests",
     "ig.gh.body":
       "Personal token, least privilege: a fine-grained token with Contents (read and write) and Pull requests on that repository only. The token is not a platform grant; an admin still grants each repository.",

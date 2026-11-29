@@ -15,7 +15,7 @@ Workflow execution is the core domain. Published immutable workflow definitions 
 `src/workflow/engine.ts`; runs, steps, attempts, questions, checkpoints, events, artifacts, leases, and fencing
 state are persisted in PostgreSQL. The scheduler claims durable jobs with leases, and executors in
 `src/workflow/executors/` invoke typed step implementations. Agent-specific execution is behind the provider layer
-in `src/agent/` (Claude, Cursor, Codex, Copilot, and Antigravity); provider choice and output locale are pinned to a
+in `src/agent/` (Claude, Cursor, Codex and Copilot); provider choice and output locale are pinned to a
 run. The React UI consumes the API and live event stream, while `src/api/stream.ts` provides replay/polling fallback.
 
 Repositories are registered centrally but accessed with user-scoped permissions. Coding work happens only in

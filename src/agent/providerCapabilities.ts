@@ -176,45 +176,6 @@ export const PROVIDER_CAPABILITIES: Record<AgentProvider, ProviderCapabilities> 
       providerTelemetry: true,
     },
   },
-  antigravity: {
-    id: "antigravity",
-    shortLabel: "Antigravity",
-    cliLabel: "Google Antigravity CLI",
-    controls: {
-      model: true,
-      max_turns: false,
-      efforts: ["low", "medium", "high", "xhigh", "max"],
-      options: ["sandbox", "max_concurrent"],
-    },
-    guarantees: {
-      preToolPolicy: true,
-      hookBypassDetection: true,
-      writeSandbox: true,
-      networkIsolation: false,
-      osIsolation: false,
-      delegation: false,
-      microProfile: true,
-      allowedToolsEnforcement: "hook_only",
-      incompleteDetection: true,
-      resume: true,
-    },
-    runtime: {
-      preflightProbe: true,
-      sessionResume: true,
-      settingsLayers: false,
-      emptyModelSentinel: "",
-      supportsMcpStdio: true,
-      bridgeRpcTimeoutMs: 30 * 60_000,
-    },
-    completion: {
-      visionImages: false,
-      chatNativeTools: false,
-      streamingPartials: true,
-      reportedCost: false,
-      reportedUsage: "tokens_partial",
-      providerTelemetry: true,
-    },
-  },
   cursor: {
     id: "cursor",
     shortLabel: "Cursor",
@@ -295,12 +256,6 @@ export const providerControls: Record<
     efforts: [...PROVIDER_CAPABILITIES.cursor.controls.efforts],
     options: [...PROVIDER_CAPABILITIES.cursor.controls.options],
   },
-  antigravity: {
-    model: PROVIDER_CAPABILITIES.antigravity.controls.model,
-    max_turns: PROVIDER_CAPABILITIES.antigravity.controls.max_turns,
-    efforts: [...PROVIDER_CAPABILITIES.antigravity.controls.efforts],
-    options: [...PROVIDER_CAPABILITIES.antigravity.controls.options],
-  },
   copilot: {
     model: PROVIDER_CAPABILITIES.copilot.controls.model,
     max_turns: PROVIDER_CAPABILITIES.copilot.controls.max_turns,
@@ -325,7 +280,6 @@ export const GUARANTEES: Record<AgentProvider, readonly Guarantee[]> = {
   claude: toGuarantees(PROVIDER_CAPABILITIES.claude),
   codex: toGuarantees(PROVIDER_CAPABILITIES.codex),
   copilot: toGuarantees(PROVIDER_CAPABILITIES.copilot),
-  antigravity: toGuarantees(PROVIDER_CAPABILITIES.antigravity),
   cursor: toGuarantees(PROVIDER_CAPABILITIES.cursor),
 };
 

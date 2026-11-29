@@ -70,9 +70,9 @@ export function StepAgentFields({
           </Field>
           <Field label={t("saf.fallbackOrder")}>
             <input
-              value={(
-                value.fallback?.providers ?? ["claude", "codex", "cursor", "antigravity", "copilot"]
-              ).join(", ")}
+              value={(value.fallback?.providers ?? ["claude", "codex", "cursor", "copilot"]).join(
+                ", ",
+              )}
               onChange={(e) =>
                 set("fallback", {
                   ...value.fallback,
@@ -160,7 +160,6 @@ export function StepAgentFields({
             <option value="claude">Claude</option>
             <option value="codex">Codex</option>
             <option value="cursor">Cursor</option>
-            <option value="antigravity">Antigravity</option>
             <option value="copilot">Copilot</option>
           </select>
         </Field>

@@ -14,12 +14,11 @@ test("the next healthy provider skips a disconnected or exhausted agent", () => 
     row("claude", { connected: false, reason: "not connected" }),
     row("codex", { quota: "exhausted" }),
     row("cursor"),
-    row("antigravity", { connected: false }),
   ];
   assert.equal(isUsableAgent(health[0]), false);
   assert.equal(isUsableAgent(health[2]), true);
   assert.equal(
-    nextHealthyProvider(["claude", "codex", "cursor", "antigravity"], new Set(["claude"]), health),
+    nextHealthyProvider(["claude", "codex", "cursor"], new Set(["claude"]), health),
     "cursor",
   );
 });

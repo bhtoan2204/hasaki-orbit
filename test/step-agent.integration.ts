@@ -38,7 +38,6 @@ import { decide } from "../src/agent/toolPolicy.ts";
 import { runWorkingDirectory } from "../src/repos/workspaces.ts";
 import { resumableSession } from "../src/agent/sessions.ts";
 import { agentExecutor as claudeExecutor } from "../src/agent/harness/executor.ts";
-import { antigravityAgentTurn } from "../src/agent/providers/antigravity/run.ts";
 import { copilotAgentTurn } from "../src/agent/providers/copilot/run.ts";
 import { decisionsOf } from "../src/workflow/decisions.ts";
 import type { HarnessEvidence } from "../src/agent/harness/evidence.ts";
@@ -84,10 +83,7 @@ after(async () => {
   await settleBackground();
   await pool.end();
 });
-async function run(
-  steps: unknown[],
-  provider: "claude" | "codex" | "cursor" | "antigravity" = "claude",
-) {
+async function run(steps: unknown[], provider: "claude" | "codex" | "cursor" = "claude") {
   const key = `routing-${++seq}`;
   await definitions.create({ key, spec: { name: key, steps } });
   const r = await startRun({
@@ -868,9 +864,9 @@ test("a native Copilot tool whose hook ran, slightly after the tool event, is no
   }
 });
 
-test("Copilot and Antigravity refuse a step that asks for subagent delegation before starting anything", async () => {
+test("Copilot refuses a step that asks for subagent delegation before starting anything", async () => {
   const input = { policy: { ...policy, delegation: true } } as never;
-  for (const turn of [copilotAgentTurn, antigravityAgentTurn]) {
+  for (const turn of [copilotAgentTurn]) {
     const result = await turn(input);
     assert.equal(result.isError, true);
     assert.equal(result.failure, "POLICY_VIOLATION");

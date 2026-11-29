@@ -8,7 +8,6 @@ import { createUser } from "../src/auth/users.ts";
 import { execution } from "../src/auth/execution.ts";
 import { setClaudeFixtureLoginForTests } from "../src/agent/claudeAuth.ts";
 import {
-  ANTIGRAVITY_UNSUPPORTED,
   ProviderNotConnectedError,
   clearProviderCredential,
   parseProviderCredential,
@@ -78,7 +77,7 @@ test("only subscription credentials of the right shape are accepted", () => {
 test("without their own credential nobody runs a provider, and the worker's logins are out of reach", async () => {
   process.env.CURSOR_API_KEY = "worker-cursor-key-" + "w".repeat(30);
   try {
-    for (const provider of ["codex", "cursor", "copilot", "antigravity"] as const) {
+    for (const provider of ["codex", "cursor", "copilot"] as const) {
       assert.equal((await as(bob, () => providerLogin(provider))).source, "none");
       await assert.rejects(
         as(bob, () => withProviderLogin(provider, async () => "ran")),
@@ -91,19 +90,13 @@ test("without their own credential nobody runs a provider, and the worker's logi
       assert.equal(preflight.ok, false, provider);
       const ready = await as(bob, () => probeHandoffReadiness(provider, {}));
       assert.deepEqual([ready.ok, ready.quota], [false, "unknown"], provider);
-      assert.match(
-        ready.error ?? "",
-        provider === "antigravity"
-          ? /cannot be connected per user/
-          : /not connected for this account/,
-      );
+      assert.match(ready.error ?? "", /not connected for this account/);
     }
     // Even code that builds an environment outside a login gets nothing of the worker's.
     assert.equal(cursorEnv(process.env).CURSOR_API_KEY, undefined);
     assert.match(String(codexEnv(process.env).CODEX_HOME), /provider-homes\/none\/codex$/);
     assert.match(String(copilotEnv(process.env).COPILOT_HOME), /provider-homes\/none\/copilot$/);
     assert.equal(detectCopilotAuth(copilotEnv(process.env)).ok, false);
-    assert.equal(new ProviderNotConnectedError("antigravity").message, ANTIGRAVITY_UNSUPPORTED);
   } finally {
     delete process.env.CURSOR_API_KEY;
   }

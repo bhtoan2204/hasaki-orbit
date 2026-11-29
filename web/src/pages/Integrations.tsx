@@ -7,7 +7,7 @@ import { ArgoCd } from "./Integrations/ArgoCd.tsx";
 import { Bitbucket } from "./Integrations/Bitbucket.tsx";
 import { GitHubAccount } from "./Integrations/GitHubAccount.tsx";
 import { ClaudeAccount } from "./Integrations/ClaudeAccount.tsx";
-import { AntigravityNotice, ProviderAccount } from "./Integrations/ProviderAccount.tsx";
+import { ProviderAccount } from "./Integrations/ProviderAccount.tsx";
 import { GitLabAccount } from "./Integrations/GitLabAccount.tsx";
 import { Kafka } from "./Integrations/Kafka.tsx";
 import { ProjectDatabases } from "./Integrations/ProjectDatabases.tsx";
@@ -49,7 +49,6 @@ export function IntegrationsPage({ me }: { me?: { role?: string } | null } = {})
           <ProviderAccount provider="codex" {...row("codex")} />
           <ProviderAccount provider="cursor" {...row("cursor")} />
           <ProviderAccount provider="copilot" {...row("copilot")} />
-          <AntigravityNotice {...row("antigravity")} />
         </div>
       </section>
       <section className="ig-group">

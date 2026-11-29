@@ -180,8 +180,8 @@ export interface RunRow {
   policy_versions?: Record<string, string>;
   /** User-facing prose language for this run. NULL on rows created before the column existed. */
   output_locale?: "vi" | "en" | null;
-  /** claude (default, including rows from before the column), cursor, codex or antigravity. Run default; effective agent settings are pinned per attempt. */
-  agent_provider?: "claude" | "cursor" | "codex" | "antigravity" | "copilot";
+  /** claude (default, including rows from before the column), cursor, codex or copilot. Run default; effective agent settings are pinned per attempt. */
+  agent_provider?: "claude" | "cursor" | "codex" | "copilot";
   /** Null only for unassigned legacy rows, which are not runnable. */
   owner_id?: number | null;
   /** Platform instance (machine) whose workers execute this run; null = any instance (legacy rows). */
@@ -301,7 +301,7 @@ export interface AttemptRow {
   fencing_token: number | null;
   input: Untyped;
   output: Untyped;
-  agent_provider?: "claude" | "codex" | "cursor" | "antigravity" | "copilot" | null;
+  agent_provider?: "claude" | "codex" | "cursor" | "copilot" | null;
   agent_model?: string | null;
   effective_agent?: EffectiveAgent | null;
   executor_stopped_at?: string | null;

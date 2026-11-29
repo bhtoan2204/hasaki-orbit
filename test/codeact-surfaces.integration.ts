@@ -28,7 +28,7 @@ import type { Actor } from "../src/authz/access.ts";
 import type { AgentProvider } from "../src/agent/provider.ts";
 import type { CompletionRunner } from "../src/agent/complete.ts";
 
-const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "antigravity", "copilot"];
+const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "copilot"];
 const policy = {
   mode: "analysis" as const,
   workspaces: [],

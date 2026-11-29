@@ -20,7 +20,7 @@ import { tinyDocx, tinyPdf } from "./fixtures/documents.ts";
 import type { Actor } from "../src/authz/access.ts";
 import type { CompletionRunner } from "../src/agent/complete.ts";
 
-const PROVIDERS = ["claude", "cursor", "codex", "antigravity", "copilot"] as const;
+const PROVIDERS = ["claude", "cursor", "codex", "copilot"] as const;
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
@@ -82,7 +82,6 @@ before(async () => {
     claude,
     cursor: textOnly,
     codex: textOnly,
-    antigravity: textOnly,
     copilot: textOnly,
   });
 });

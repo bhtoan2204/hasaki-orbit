@@ -30,15 +30,6 @@ export const runMessages: Record<"vi" | "en", Record<string, string>> = {
     "run.codex.defaultEffort": "mặc định của model",
     "run.codex.notReady": "Codex chưa dùng được trên worker",
     "run.codex.statusUnknown": "Không kiểm tra được Codex",
-    "run.antigravity.account":
-      "Antigravity chạy bằng tài khoản Google đã đăng nhập trên máy worker, không phải tài khoản riêng của bạn. Quyền sở hữu run trên platform không tạo tài khoản Antigravity cho từng người dùng; hạn mức dùng chung của worker. Khi hết hạn mức hoặc mất kết nối, bước dùng agent ưu tiên kế tiếp còn khỏe, không chuyển sang API key.",
-    "run.antigravity.checking": "Đang kiểm tra Antigravity CLI trên worker…",
-    "run.antigravity.ready": "Sẵn sàng: {version}, đăng nhập bằng {auth}",
-    "run.antigravity.model": "model {model}, reasoning {effort}",
-    "run.antigravity.defaultModel": "mặc định của cấu hình",
-    "run.antigravity.defaultEffort": "mặc định của model",
-    "run.antigravity.notReady": "Antigravity chưa dùng được trên worker",
-    "run.antigravity.statusUnknown": "Không kiểm tra được Antigravity",
     "run.copilot.account":
       "Copilot chạy bằng tài khoản GitHub Copilot đã đăng nhập trên máy worker, không phải tài khoản riêng của bạn. Quyền sở hữu run trên platform không tạo tài khoản Copilot cho từng người dùng; hạn mức dùng chung của worker. Khi hết hạn mức hoặc mất kết nối, bước dùng agent ưu tiên kế tiếp còn khỏe, không chuyển sang API key.",
     "run.copilot.checking": "Đang kiểm tra Copilot CLI trên worker…",
@@ -79,15 +70,6 @@ export const runMessages: Record<"vi" | "en", Record<string, string>> = {
     "run.codex.defaultEffort": "model default",
     "run.codex.notReady": "Codex is not usable on the worker",
     "run.codex.statusUnknown": "Could not check Codex",
-    "run.antigravity.account":
-      "Antigravity runs with the Google account logged in on the worker machine, not your own account. Run ownership on the platform does not create an Antigravity account per user; usage limits are shared on the worker. When quota is exhausted or the CLI is disconnected, the step uses the next healthy agent instead of an API key.",
-    "run.antigravity.checking": "Checking the Antigravity CLI on the worker…",
-    "run.antigravity.ready": "Ready: {version}, logged in with {auth}",
-    "run.antigravity.model": "model {model}, reasoning {effort}",
-    "run.antigravity.defaultModel": "config default",
-    "run.antigravity.defaultEffort": "model default",
-    "run.antigravity.notReady": "Antigravity is not usable on the worker",
-    "run.antigravity.statusUnknown": "Could not check Antigravity",
     "run.copilot.account":
       "Copilot runs with the GitHub Copilot account logged in on the worker machine, not your own account. Run ownership on the platform does not create a Copilot account per user; usage limits are shared on the worker. When quota is exhausted or the CLI is disconnected, the step uses the next healthy agent instead of an API key.",
     "run.copilot.checking": "Checking the Copilot CLI on the worker…",

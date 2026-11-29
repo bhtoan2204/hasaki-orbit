@@ -3,7 +3,6 @@ import { claudeAgentTurn } from "../providers/claude/run.ts";
 import { cursorAgentTurn } from "../providers/cursor/run.ts";
 import { codexAgentTurn, codexEnvironmentNotes } from "../providers/codex/run.ts";
 import { copilotAgentTurn } from "../providers/copilot/run.ts";
-import { antigravityAgentTurn } from "../providers/antigravity/run.ts";
 import type { LifecycleState, TurnResult } from "./state.ts";
 
 export type { TurnResult };
@@ -77,13 +76,6 @@ export const TURN_ADAPTERS: Record<AgentProvider, AgentTurn> = {
     keepSubmitted(
       req,
       await copilotAgentTurn(
-        withEffort(req, req.resumeId ? req.prompt : `${req.systemAppend}\n\n${req.prompt}`),
-      ),
-    ),
-  antigravity: async (req) =>
-    keepSubmitted(
-      req,
-      await antigravityAgentTurn(
         withEffort(req, req.resumeId ? req.prompt : `${req.systemAppend}\n\n${req.prompt}`),
       ),
     ),

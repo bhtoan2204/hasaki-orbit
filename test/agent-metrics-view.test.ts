@@ -4,7 +4,7 @@ import { defaultModelKey, explainedByAi } from "../web/src/agentMetrics.ts";
 import { messages } from "../shared/i18n/messages.ts";
 
 test("an explanation is AI-written for every provider, and rules-only otherwise", () => {
-  for (const by of ["claude", "codex", "copilot", "antigravity", "cursor"])
+  for (const by of ["claude", "codex", "copilot", "cursor"])
     assert.equal(explainedByAi(by), true, by);
   assert.equal(explainedByAi("rules"), false);
   assert.equal(explainedByAi(""), false);
@@ -13,7 +13,7 @@ test("an explanation is AI-written for every provider, and rules-only otherwise"
 
 test("every provider but Claude shows its own default-model label, and each label exists", () => {
   assert.equal(defaultModelKey("claude"), null);
-  for (const p of ["codex", "copilot", "antigravity", "cursor"] as const) {
+  for (const p of ["codex", "copilot", "cursor"] as const) {
     assert.equal(defaultModelKey(p), `run.${p}.defaultModel`, p);
     assert.ok(messages.vi[`run.${p}.defaultModel` as keyof typeof messages.vi], `vi ${p}`);
     assert.ok(messages.en[`run.${p}.defaultModel` as keyof typeof messages.en], `en ${p}`);

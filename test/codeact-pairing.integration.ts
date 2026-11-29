@@ -22,7 +22,7 @@ import type { CompletionRunner } from "../src/agent/complete.ts";
 import { TASKS } from "../src/eval/codeactTasks.ts";
 import { runEvaluation, runSample, simulatedPolicy, summarize } from "../src/eval/codeactEffect.ts";
 
-const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "antigravity", "copilot"];
+const PROVIDERS: AgentProvider[] = ["claude", "cursor", "codex", "copilot"];
 let user: PublicUser;
 const actor = () => ({ ...user, active: true });
 

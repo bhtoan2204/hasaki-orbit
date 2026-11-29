@@ -17,13 +17,10 @@ import { fixtureLoginEnabled } from "./claudeAuth.ts";
  *   cursor   an API key                     → CURSOR_API_KEY
  *   copilot  a GitHub token                 → COPILOT_GITHUB_TOKEN, with a private COPILOT_HOME
  *   codex    the user's ~/.codex/auth.json  → a private CODEX_HOME holding it (Codex refreshes it there)
- *
- * Antigravity keeps its Google login in the home directory and offers no other way to supply it, so it cannot be
- * connected per user and does not run (see ANTIGRAVITY_UNSUPPORTED).
  */
 export const CONNECTABLE = ["codex", "cursor", "copilot"] as const;
 export type ConnectableProvider = (typeof CONNECTABLE)[number];
-type Provider = ConnectableProvider | "antigravity";
+type Provider = ConnectableProvider;
 
 const SECRET_KIND: Record<ConnectableProvider, string> = {
   codex: "codex_auth_json",
@@ -34,20 +31,14 @@ const LABEL: Record<Provider, string> = {
   codex: "Codex",
   cursor: "Cursor",
   copilot: "GitHub Copilot",
-  antigravity: "Antigravity",
 };
-
-export const ANTIGRAVITY_UNSUPPORTED =
-  "Antigravity cannot be connected per user (its CLI only reads a Google login from the home directory), and the platform does not run agents on the server's own account. Use another provider.";
 
 export class ProviderNotConnectedError extends Error {
   code = "PROVIDER_NOT_CONNECTED";
   provider: Provider;
   constructor(provider: Provider) {
     super(
-      provider === "antigravity"
-        ? ANTIGRAVITY_UNSUPPORTED
-        : `${LABEL[provider]} is not connected for this account. Save your own ${LABEL[provider]} credential in Integrations → AI providers. The platform does not run it on another account.`,
+      `${LABEL[provider]} is not connected for this account. Save your own ${LABEL[provider]} credential in Integrations → AI providers. The platform does not run it on another account.`,
     );
     this.provider = provider;
   }
@@ -134,17 +125,15 @@ export async function providerLogin(
   provider: Provider,
   userId: number | null = currentUserId(),
 ): Promise<ProviderLogin> {
-  if (provider !== "antigravity") {
-    const secret = userId ? await getUserSecret(userId, SECRET_KIND[provider]) : null;
-    if (secret && userId) {
-      const env: Record<string, string> =
-        provider === "cursor"
-          ? { CURSOR_API_KEY: secret }
-          : provider === "copilot"
-            ? { COPILOT_GITHUB_TOKEN: secret, COPILOT_HOME: homeFor(`user-${userId}`, "copilot") }
-            : { CODEX_HOME: codexHome(userId, secret) };
-      return { source: "user", userId, env };
-    }
+  const secret = userId ? await getUserSecret(userId, SECRET_KIND[provider]) : null;
+  if (secret && userId) {
+    const env: Record<string, string> =
+      provider === "cursor"
+        ? { CURSOR_API_KEY: secret }
+        : provider === "copilot"
+          ? { COPILOT_GITHUB_TOKEN: secret, COPILOT_HOME: homeFor(`user-${userId}`, "copilot") }
+          : { CODEX_HOME: codexHome(userId, secret) };
+    return { source: "user", userId, env };
   }
   return fixtureLoginEnabled()
     ? { source: "fixture", env: {} }

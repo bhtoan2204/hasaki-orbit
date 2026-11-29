@@ -60,7 +60,7 @@ const makeNode = (
   durationMs: duration,
   ids: { runId: 42, stepId, attemptId, jobId: attemptId ? attemptId + 100 : null },
   attrs: {
-    provider: attemptId ? "antigravity" : null,
+    provider: attemptId ? "copilot" : null,
     model: attemptId ? "Gemini 3.8 Flash (High)" : null,
     ...(status === "FAILED"
       ? { error: { message: "Repository workspace is held by another run" } }
@@ -86,7 +86,7 @@ const logs = [
     attempt_id: 101,
     level: "INFO",
     content: "Requirements analysis completed",
-    data: { trace: { event: "attempt.finished", provider: "antigravity" } },
+    data: { trace: { event: "attempt.finished", provider: "copilot" } },
     created_at: at(2),
   },
   {
@@ -95,7 +95,7 @@ const logs = [
     attempt_id: 201,
     level: "WARN",
     content: "Retrying workspace preparation",
-    data: { trace: { event: "job.retry", provider: "antigravity" } },
+    data: { trace: { event: "job.retry", provider: "copilot" } },
     created_at: at(6),
   },
   {
@@ -104,7 +104,7 @@ const logs = [
     attempt_id: 202,
     level: "INFO",
     content: "Reading repository configuration",
-    data: { trace: { event: "tool.read_file", provider: "antigravity" } },
+    data: { trace: { event: "tool.read_file", provider: "copilot" } },
     created_at: at(7),
   },
   {
@@ -114,7 +114,7 @@ const logs = [
     level: "ERROR",
     content: "Repository workspace is held by another run",
     data: {
-      trace: { event: "tool.prepare_branch", provider: "antigravity" },
+      trace: { event: "tool.prepare_branch", provider: "copilot" },
       details: { repo: "oms-background", conflict: true },
     },
     created_at: at(10),
@@ -134,7 +134,7 @@ const run = {
   title: "Investigate duplicate payment notifications",
   status: "FAILED",
   profile: "STANDARD",
-  agent_provider: "antigravity",
+  agent_provider: "copilot",
   inputs: {},
   graph: { steps },
   steps,
