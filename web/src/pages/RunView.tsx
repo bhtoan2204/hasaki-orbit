@@ -1,4 +1,5 @@
 import "./RunView.css";
+import { TrajectoryCard } from "./insights/BehaviourScorecard.tsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { rolesOfSteps } from "../office/StepChibi.tsx";
 import { RunSummaryCard } from "./WorkItems.tsx";
@@ -666,6 +667,10 @@ export function RunView({ id, stepKey }: { id: number; stepKey?: string }) {
         </div>
       )}
       <QueueBanner run={run} tick={tick} />
+      <TrajectoryCard
+        runId={run.id}
+        finished={["COMPLETED", "FAILED", "CANCELED"].includes(run.status)}
+      />
       {run.status === "PAUSED" && (
         <div className="rv-banner idle">
           <Info size={15} />

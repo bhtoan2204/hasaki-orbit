@@ -26,7 +26,20 @@ import { config } from "../../config.ts";
 import { listEvalResults } from "../../eval/resultsRepository.ts";
 import { HttpError } from "../../http/error.ts";
 import { positiveId as num } from "../../http/params.ts";
-import { requireAdmin, requireOwner } from "../../authz/access.ts";
+import {
+  audit,
+  requireAdmin,
+  requireOwner,
+  requireRun,
+  requireWorkItem,
+  wantsSupport,
+} from "../../authz/access.ts";
+import {
+  benchmarkScorecard,
+  runTrajectory,
+  windowScorecard,
+  workItemScorecard,
+} from "../../eval/trajectoryStore.ts";
 import { summarizeEval } from "../../eval/summary.ts";
 import { startPendingRun } from "../../workflow/engine.ts";
 import type { Route } from "./types.ts";
@@ -45,6 +58,49 @@ export const evaluationRoutes: Route[] = [
     },
   ],
   ["GET", /^\/api\/agent-evaluation$/, (c) => evaluationAnalytics(c.actor, c.url)],
+  // Trajectory evaluation and scorecards (src/eval/trajectory.ts, scorecard.ts): how a run got to its result, and
+  // the seven behaviour metrics per configuration. Deterministic: computed from stored traces on request.
+  [
+    "GET",
+    /^\/api\/runs\/(\d+)\/trajectory$/,
+    async (c) => (await requireRun(c.actor, num(c.p[0]), support(c)), runTrajectory(num(c.p[0]))),
+  ],
+  [
+    "GET",
+    /^\/api\/work-items\/(\d+)\/scorecard$/,
+    async (c) => (
+      await requireWorkItem(c.actor, num(c.p[0]), support(c)),
+      workItemScorecard(num(c.p[0]))
+    ),
+  ],
+  [
+    "GET",
+    /^\/api\/agent-evaluation\/scorecard$/,
+    async (c) => {
+      const all = wantsSupport(c.actor, c.url.searchParams.get("scope"));
+      const days = Math.max(1, Math.min(365, Number(c.url.searchParams.get("days") ?? 30) || 30));
+      const workflow = (c.url.searchParams.get("workflow") ?? "").replace(/[^a-z0-9_-]/gi, "");
+      if (all) await audit(c.actor.id, "support.list", "agent-scorecard", "*", { days, workflow });
+      return windowScorecard({
+        ownerId: all ? null : c.actor.id,
+        days,
+        workflow: workflow || null,
+      });
+    },
+  ],
+  [
+    "GET",
+    /^\/api\/evaluation-runs\/scorecard$/,
+    (c) => {
+      const ids = (c.url.searchParams.get("ids") ?? "")
+        .split(",")
+        .map((x) => Number(x))
+        .filter((x) => Number.isInteger(x) && x > 0)
+        .slice(0, 20);
+      if (!ids.length) throw new HttpError(400, "ids: evaluation run ids, comma separated");
+      return benchmarkScorecard(ids, c.actor.id);
+    },
+  ],
   ["POST", /^\/api\/agent-recommendations$/, (c) => createRecommendation(c.actor, c.body)],
   [
     "GET",

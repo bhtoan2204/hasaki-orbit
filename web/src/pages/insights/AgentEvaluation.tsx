@@ -6,6 +6,7 @@ import { useI18n } from "../../i18n/index.tsx";
 import { AnalyticsFilters, defaultFilters } from "../analytics/AnalyticsFilters.tsx";
 import { Notice, AnalyticsSkeleton, fmt, type Row } from "../analytics/shared.tsx";
 import { EvaluationScorecards } from "./EvaluationScorecards.tsx";
+import { BehaviourScorecard } from "./BehaviourScorecard.tsx";
 import { EvaluationDimensions } from "./EvaluationDimensions.tsx";
 import { EvaluationEvidence } from "./EvaluationEvidence.tsx";
 import { ProviderExperimentForm } from "./ProviderExperimentForm.tsx";
@@ -127,6 +128,7 @@ export function AgentEvaluation() {
         ))}
         <span className="tab active">{title}</span>
       </div>
+      <BehaviourScorecard />
       <AnalyticsFilters query={query} options={options.data} onApply={change} />
       <div className="an-filter-grid" style={{ marginBottom: 16 }}>
         <label>

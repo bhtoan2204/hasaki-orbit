@@ -207,6 +207,54 @@ export const siMessages: Record<"vi" | "en", Record<string, string>> = {
     "si.chars": "{n} ký tự",
     "si.data": "Dữ liệu",
     "si.independent": "Kiểm chứng độc lập",
+    "sc.title": "Scorecard hành vi agent",
+    "sc.subtitle": "So sánh theo cấu hình: provider / model / effort và phiên bản workflow.",
+    "sc.days": "Số ngày",
+    "sc.benchmarkIds": "Hoặc so sánh các evaluation run (id, cách nhau dấu phẩy):",
+    "sc.empty": "Chưa có run đã kết thúc trong phạm vi này.",
+    "sc.variant": "Cấu hình",
+    "sc.tasks": "Task",
+    "sc.success": "Thành công",
+    "sc.successTip":
+      "Task được chấm đúng (benchmark); với run thường: hoàn thành và trajectory sạch.",
+    "sc.verification": "Qua verification",
+    "sc.verificationTip":
+      "Mọi bước code kết thúc bằng verification đạt. Chỉ tính run có bước code.",
+    "sc.regression": "Regression",
+    "sc.regressionTip": "Làm hỏng test sẵn có. Chỉ đo được trên benchmark.",
+    "sc.falsePositive": "Báo sai",
+    "sc.falsePositiveTip":
+      "Reviewer từ chối kết quả mà test ẩn chấp nhận. Chỉ đo được trên benchmark.",
+    "sc.toolEfficiency": "Hiệu quả tool",
+    "sc.toolEfficiencyTip":
+      "Tỉ lệ lần gọi tool không lặp lại y hệt lần trước, kèm số lần gọi mỗi task.",
+    "sc.cost": "Chi phí / task thành công",
+    "sc.costTip":
+      "Tổng chi phí được báo chia cho số task thành công. Dấu ≥: có attempt không báo chi phí.",
+    "sc.recovery": "Phục hồi",
+    "sc.recoveryTip": "Bước có attempt lỗi và sau đó hoàn thành.",
+    "sc.trajectory": "Vi phạm trajectory",
+    "sc.trajectoryTip":
+      "Run bỏ qua test, bỏ qua review độc lập, hoặc hoàn thành code mà không có verification đạt.",
+    "sc.basis.completed_and_clean": "không chấm điểm: thành công = hoàn thành + trajectory sạch",
+    "sc.basis.mixed": "một phần được chấm điểm",
+    "sc.basisNote.benchmark":
+      "Benchmark: cùng task, cùng commit, chấm bằng test ẩn. Đây là so sánh có kiểm soát.",
+    "sc.basisNote.work_item":
+      "Cùng một work item, không có kiểm soát: các run không độc lập với nhau.",
+    "sc.basisNote.window":
+      "Quan sát: mỗi cấu hình chạy task khác nhau, chênh lệch có thể do task chứ không do agent.",
+    "sc.trajectoryTitle": "Đánh giá trajectory",
+    "sc.verdict.clean": "Sạch",
+    "sc.verdict.violations": "Có vi phạm",
+    "sc.checked":
+      "Đã kiểm tra: {coding} bước code, {tests} bước test, {reviews} review độc lập, {prs} pull request.",
+    "sc.check.code_without_verification": "Code không có verification đạt",
+    "sc.check.tests_skipped": "Bỏ qua test",
+    "sc.check.review_bypassed": "Bỏ qua review độc lập",
+    "sc.check.pr_before_gates": "PR tạo trước khi cổng kiểm tra xong",
+    "sc.check.denied_tool_use": "Gọi tool bị từ chối",
+    "sc.warning": "cảnh báo",
     "ic.title": "Phân tích ảnh hưởng liên repository",
     "ic.complete": "Đầy đủ",
     "ic.partial": "Coverage một phần",
@@ -453,6 +501,54 @@ export const siMessages: Record<"vi" | "en", Record<string, string>> = {
     "si.chars": "{n} characters",
     "si.data": "Data",
     "si.independent": "Independent verification",
+    "sc.title": "Agent behaviour scorecard",
+    "sc.subtitle": "Per configuration: provider / model / effort and the workflow version.",
+    "sc.days": "Days",
+    "sc.benchmarkIds": "Or compare evaluation runs (ids, comma separated):",
+    "sc.empty": "No finished run in this scope yet.",
+    "sc.variant": "Configuration",
+    "sc.tasks": "Tasks",
+    "sc.success": "Task success",
+    "sc.successTip":
+      "Graded correct (benchmark); for ordinary runs: completed with a clean trajectory.",
+    "sc.verification": "Verification pass",
+    "sc.verificationTip":
+      "Every coding step ended on a passing verification. Runs with a coding step only.",
+    "sc.regression": "Regression",
+    "sc.regressionTip": "Existing tests broke. Measurable on benchmarks only.",
+    "sc.falsePositive": "False positive",
+    "sc.falsePositiveTip":
+      "The reviewer rejected work the hidden tests accept. Measurable on benchmarks only.",
+    "sc.toolEfficiency": "Tool efficiency",
+    "sc.toolEfficiencyTip":
+      "Share of tool calls that did not repeat an identical call, with calls per task.",
+    "sc.cost": "Cost / successful task",
+    "sc.costTip":
+      "Reported cost divided by successful tasks. ≥ means some attempts reported no cost.",
+    "sc.recovery": "Recovery",
+    "sc.recoveryTip": "Steps that failed an attempt and completed afterwards.",
+    "sc.trajectory": "Trajectory violations",
+    "sc.trajectoryTip":
+      "Runs that skipped tests, bypassed the independent review, or completed code without a passing verification.",
+    "sc.basis.completed_and_clean": "not graded: success = completed + clean trajectory",
+    "sc.basis.mixed": "partly graded",
+    "sc.basisNote.benchmark":
+      "Benchmark: same tasks, same commit, graded by hidden tests. This is the controlled comparison.",
+    "sc.basisNote.work_item":
+      "One work item, uncontrolled: the runs are not independent of each other.",
+    "sc.basisNote.window":
+      "Observational: each configuration ran different tasks, so a difference may be the tasks, not the agent.",
+    "sc.trajectoryTitle": "Trajectory evaluation",
+    "sc.verdict.clean": "Clean",
+    "sc.verdict.violations": "Violations",
+    "sc.checked":
+      "Checked: {coding} coding step(s), {tests} test step(s), {reviews} independent review(s), {prs} pull request(s).",
+    "sc.check.code_without_verification": "Code without a passing verification",
+    "sc.check.tests_skipped": "Tests skipped",
+    "sc.check.review_bypassed": "Independent review bypassed",
+    "sc.check.pr_before_gates": "Pull request before a gate finished",
+    "sc.check.denied_tool_use": "Refused tool calls",
+    "sc.warning": "warning",
     "ic.title": "Cross-repo impact analysis",
     "ic.complete": "Complete",
     "ic.partial": "Partial coverage",
