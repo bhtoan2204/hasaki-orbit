@@ -10,7 +10,6 @@ import { applyOptimizationDefaults } from "../../eval/optimization.ts";
 import { resolveStepAgent } from "../../agent/stepAgent.ts";
 import type pg from "pg";
 import { config } from "../../config.ts";
-import { assignWorkerInstance, NoWorkerOnlineError } from "../../instances.ts";
 import { executionPolicyVersions } from "../../learning/policyVersions.ts";
 import { allWorkspacesOf } from "../../git/provider.ts";
 import { resolveOutputLocale, type OutputLocale } from "../../agent/language.ts";
@@ -442,13 +441,6 @@ export async function startRun(
       profile_revision: 0,
       original_spec: dv.spec,
     };
-    let workerInstance: string;
-    try {
-      workerInstance = await assignWorkerInstance(c);
-    } catch (e) {
-      if (e instanceof NoWorkerOnlineError) throw new EngineError(e.message, 503);
-      throw e;
-    }
     await q(
       c,
       `INSERT INTO workflow_runs (id, definition_version_id, definition_key, work_item_id, title, status, inputs, graph,
@@ -470,7 +462,7 @@ export async function startRun(
         output_locale,
         agent_provider,
         r.ownerId,
-        workerInstance,
+        config.instanceId,
         json(executionPolicyVersions()),
         json(agent_configuration),
         autonomy.sources.length ? json(autonomy) : null,
