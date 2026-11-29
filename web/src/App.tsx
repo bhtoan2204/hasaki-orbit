@@ -12,6 +12,7 @@ import {
   FileSearch,
   FolderGit2,
   Gauge,
+  ScrollText,
   Inbox,
   LayoutDashboard,
   LineChart,
@@ -75,6 +76,9 @@ const InsightsPage = lazy(() =>
   import("./pages/Insights.tsx").then((m) => ({ default: m.InsightsPage })),
 );
 const UsagePage = lazy(() => import("./pages/Usage.tsx").then((m) => ({ default: m.UsagePage })));
+const EvidenceLedgerPage = lazy(() =>
+  import("./pages/EvidenceLedger.tsx").then((m) => ({ default: m.EvidenceLedgerPage })),
+);
 const AgentOfficePage = lazy(() =>
   import("./office/AgentOfficePage.tsx").then((m) => ({ default: m.AgentOfficePage })),
 );
@@ -158,6 +162,7 @@ const NAV: Array<{
       { key: "repositories", labelKey: "nav.repositories", icon: FolderGit2 },
       { key: "integrations", labelKey: "nav.integrations", icon: PlugZap },
       { key: "insights", labelKey: "nav.insights", icon: LineChart },
+      { key: "evidence", labelKey: "nav.evidence", icon: ScrollText },
       { key: "usage", labelKey: "nav.usage", icon: Gauge },
     ],
   },
@@ -358,6 +363,9 @@ export function App() {
       break;
     case "usage":
       page = <UsagePage />;
+      break;
+    case "evidence":
+      page = <EvidenceLedgerPage />;
       break;
     case "users":
       page =

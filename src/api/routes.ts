@@ -7,6 +7,7 @@ import { workflowRoutes } from "./routes/workflows.ts";
 import { metricsRoutes } from "./routes/metrics.ts";
 import { memoryRoutingRoutes } from "./routes/memory-routing.ts";
 import { impactRadarRoutes } from "./routes/impact-radar.ts";
+import { evidenceRoutes } from "./routes/evidence.ts";
 import { codeFindingsRoutes } from "./routes/code-findings.ts";
 import { sharedAnalysesRoutes } from "./routes/shared-analyses.ts";
 import { runRoutes } from "./routes/runs.ts";
@@ -37,6 +38,7 @@ export const routes: Route[] = [
   ...metricsRoutes,
   ...memoryRoutingRoutes,
   ...impactRadarRoutes,
+  ...evidenceRoutes,
   ...sharedAnalysesRoutes,
   ...codeFindingsRoutes,
   ...runRoutes,
