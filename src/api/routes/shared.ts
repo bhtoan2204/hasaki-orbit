@@ -34,19 +34,20 @@ export async function readableProposal(c: Ctx, id: number) {
   return p;
 }
 
-export async function readableKnowledge(c: Ctx, key: string) {
+/** `content: false`: the item without the text of its versions, for routes that only authorize or change it. */
+export async function readableKnowledge(c: Ctx, key: string, opts: { content?: boolean } = {}) {
   const requested = c.url.searchParams.get("owner");
   if (requested) {
     const ownerId = Number(requested);
     if (!Number.isInteger(ownerId)) throw new HttpError(404, "not found");
     await requireOwner(c.actor, ownerId, support(c), "knowledge", key);
-    return must(await knowledge.get(key, undefined, ownerId), "knowledge item");
+    return must(await knowledge.get(key, undefined, ownerId, opts), "knowledge item");
   }
   return hideRestrictedKnowledge(
     c.actor.id,
     must(
-      (await knowledge.get(key, undefined, c.actor.id)) ??
-        (await knowledge.get(key, undefined, null)),
+      (await knowledge.get(key, undefined, c.actor.id, opts)) ??
+        (await knowledge.get(key, undefined, null, opts)),
       "knowledge item",
     ),
   );

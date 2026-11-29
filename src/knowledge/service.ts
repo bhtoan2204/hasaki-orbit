@@ -117,35 +117,49 @@ export const knowledge = {
     );
   },
 
-  /** Shared item when ownerId is omitted. Pass the owner to read that user's private item. */
-  async get(key: string, db: Db = pool, ownerId: number | null = null) {
+  /**
+   * Shared item when ownerId is omitted. Pass the owner to read that user's private item.
+   * `content: false` leaves the text of every version out (each carries `content_length` instead): what a caller
+   * needs to authorize or answer a save, without moving tens of kilobytes per version from the database.
+   */
+  async get(
+    key: string,
+    db: Db = pool,
+    ownerId: number | null = null,
+    opts: { content?: boolean } = {},
+  ) {
     const item = await one(
       db,
       "SELECT * FROM knowledge_items WHERE key = $1 AND owner_id IS NOT DISTINCT FROM $2",
       [key, ownerId],
     );
     if (!item) return undefined;
-    const versions = await q(
-      db,
-      "SELECT * FROM knowledge_versions WHERE item_id = $1 ORDER BY version DESC",
-      [item.id],
-    );
-    const audit = await q(
-      db,
-      "SELECT * FROM knowledge_audit WHERE item_id = $1 ORDER BY id DESC LIMIT 100",
-      [item.id],
-    );
-    // Supersession both ways, plus the version in effect now (a later approved version may take effect in the future).
-    const superseded_by = item.superseded_by
-      ? ((await one(db, "SELECT key, title, enabled FROM knowledge_items WHERE id = $1", [
-          item.superseded_by,
-        ])) ?? null)
-      : null;
-    const supersedes = await q(
-      db,
-      "SELECT key, title, enabled, superseded_at FROM knowledge_items WHERE superseded_by = $1 ORDER BY key",
-      [item.id],
-    );
+    // Independent reads, sent together: on a remote database each round trip is tens of milliseconds.
+    const [versions, audit, superseded_by, supersedes] = await Promise.all([
+      q(
+        db,
+        opts.content === false
+          ? `SELECT id, item_id, version, applicability, metadata, change_note, created_by, created_at, effective_from,
+                    length(content) AS content_length
+               FROM knowledge_versions WHERE item_id = $1 ORDER BY version DESC`
+          : "SELECT * FROM knowledge_versions WHERE item_id = $1 ORDER BY version DESC",
+        [item.id],
+      ),
+      q(db, "SELECT * FROM knowledge_audit WHERE item_id = $1 ORDER BY id DESC LIMIT 100", [
+        item.id,
+      ]),
+      // Supersession both ways, plus the version in effect now (a later approved version may take effect in the future).
+      item.superseded_by
+        ? one(db, "SELECT key, title, enabled FROM knowledge_items WHERE id = $1", [
+            item.superseded_by,
+          ]).then((row) => row ?? null)
+        : null,
+      q(
+        db,
+        "SELECT key, title, enabled, superseded_at FROM knowledge_items WHERE superseded_by = $1 ORDER BY key",
+        [item.id],
+      ),
+    ]);
     const now = Date.now();
     const effective_version =
       versions.find(
@@ -282,22 +296,32 @@ export const knowledge = {
         [key, ownerId],
       );
       if (!item) throw new Error(`knowledge item "${key}" not found`);
+      // The current text is compared in the database, not fetched: a save that changes a switch on a long document
+      // would otherwise download the whole text just to find it unchanged.
       const cur = await one(
         c,
-        "SELECT * FROM knowledge_versions WHERE item_id = $1 AND version = $2",
-        [item.id, item.current_version],
+        `SELECT applicability, metadata, ($3::text IS NULL OR content = $3) AS same_content
+           FROM knowledge_versions WHERE item_id = $1 AND version = $2`,
+        [item.id, item.current_version, x.content ?? null],
       );
-      const content = x.content ?? cur.content;
       const applicability = x.applicability ?? cur.applicability;
       const metadata = x.metadata ?? cur.metadata;
       if (
         x.forceVersion === true ||
-        content !== cur.content ||
+        !cur.same_content ||
         json(applicability) !== json(cur.applicability) ||
         json(metadata) !== json(cur.metadata) ||
         (x.effective_from ?? null) !== null
       ) {
         const version = item.current_version + 1;
+        // A new version without new text carries the current one over.
+        const content =
+          x.content ??
+          (await one(
+            c,
+            "SELECT content FROM knowledge_versions WHERE item_id = $1 AND version = $2",
+            [item.id, item.current_version],
+          ))!.content;
         await q(
           c,
           `INSERT INTO knowledge_versions (item_id, version, content, applicability, metadata, change_note, created_by, effective_from) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,

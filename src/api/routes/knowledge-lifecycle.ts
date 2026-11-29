@@ -59,14 +59,17 @@ export const knowledgeLifecycleRoutes: Route[] = [
     "POST",
     /^\/api\/knowledge\/([a-z0-9_.-]+)$/,
     async (c) => {
-      const item = await readableKnowledge(c, c.p[0]);
+      // Neither the permission check nor the answer needs the text of the versions: the page reloads the item
+      // after a save. Only the text the request itself carries travels to the database.
+      const item = await readableKnowledge(c, c.p[0], { content: false });
       if (item.owner_id == null) requireAdmin(c.actor);
       else await requireOwner(c.actor, Number(item.owner_id), support(c), "knowledge", c.p[0]);
-      return knowledge.update(
+      await knowledge.updateWithoutReload(
         c.p[0],
         { ...c.body, created_by: c.actor.username },
         item.owner_id ?? null,
       );
+      return knowledge.get(c.p[0], undefined, item.owner_id ?? null, { content: false });
     },
   ],
 
