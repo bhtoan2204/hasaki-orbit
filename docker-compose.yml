@@ -102,10 +102,12 @@ services:
     environment:
       DATABASE_URL: postgres://platform:platform@postgres:5432/platform
       REDIS_URL: redis://redis:6379/0
-      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+      # Not `:?`: podman-compose resolves every service's variables even when only postgres or redis is started, so a
+      # required variable here would stop the infrastructure too. The app refuses to start without AUTH_SECRET itself.
+      AUTH_SECRET: ${AUTH_SECRET:-}
       # platform-go is its own service: the server calls it by name and does not start a copy of its own.
       RETRIEVAL_SEMANTIC_URL: http://platform-go:4646
-      RETRIEVAL_INTERNAL_TOKEN: ${RETRIEVAL_INTERNAL_TOKEN:?set RETRIEVAL_INTERNAL_TOKEN (32+ characters) in .env}
+      RETRIEVAL_INTERNAL_TOKEN: ${RETRIEVAL_INTERNAL_TOKEN:-}
       # platform-go calls back from its own container; the bearer token above still guards /internal/.
       INTERNAL_API_ALLOW_NONLOOPBACK: "true"
     ports:
@@ -143,7 +145,8 @@ services:
     environment:
       DATABASE_URL: postgres://platform:platform@postgres:5432/platform
       DATABASE_POOL_MAX: "4"
-      RETRIEVAL_INTERNAL_TOKEN: ${RETRIEVAL_INTERNAL_TOKEN:?set RETRIEVAL_INTERNAL_TOKEN (32+ characters) in .env}
+      # platform-go refuses to start with a token shorter than 32 characters (its own startup check).
+      RETRIEVAL_INTERNAL_TOKEN: ${RETRIEVAL_INTERNAL_TOKEN:-}
       PROD_ERRORS_ENGINE: go
       PLATFORM_INTERNAL_URL: http://app:4545
       PLATFORM_TRUSTED_ROOTS: /data/repos:/data/platform
