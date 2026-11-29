@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mergeTemplateSpec } from "../src/workflow/definitions.ts";
+import { FallbackPolicy, fallbackPolicy } from "../src/agent/stepAgent.ts";
+import { validateSpec } from "../src/workflow/graph.ts";
+import { TEMPLATES } from "../src/workflow/templates.ts";
 
 test("mergeTemplateSpec applies template changes and keeps local edits", () => {
   const base = {
@@ -40,4 +43,39 @@ test("mergeTemplateSpec applies template changes and keeps local edits", () => {
     ],
   });
   assert.deepEqual(mergeTemplateSpec(base, base, theirs), theirs);
+});
+
+test("a fallback list saved while a since-removed provider existed is read without it", () => {
+  assert.deepEqual(
+    FallbackPolicy.parse({ providers: ["claude", "codex", "cursor", "antigravity"] }).providers,
+    ["claude", "codex", "cursor"],
+  );
+  // Nothing left: the default list, not an invalid empty one.
+  assert.deepEqual(FallbackPolicy.parse({ providers: ["antigravity"] }).providers, [
+    "claude",
+    "codex",
+    "cursor",
+  ]);
+  // Only retired names are forgiven: a typo, an empty list and a duplicate are still errors.
+  assert.equal(FallbackPolicy.safeParse({ providers: ["claude", "gemini"] }).success, false);
+  assert.equal(FallbackPolicy.safeParse({ providers: [] }).success, false);
+  assert.equal(FallbackPolicy.safeParse({ providers: ["claude", "claude"] }).success, false);
+});
+
+test("a template update merges into a definition whose local edit names a removed provider", () => {
+  const shipped = TEMPLATES.find((t) => t.key === "feature-implementation")!.spec;
+  const base = validateSpec(shipped);
+  const edited = structuredClone(base) as {
+    steps: Array<{ type: string; config: Record<string, unknown> }>;
+  };
+  const at = edited.steps.findIndex((s) => s.type === "coding_agent" || s.type === "agent");
+  edited.steps[at].config = {
+    ...edited.steps[at].config,
+    agent: { fallback: { providers: ["claude", "codex", "cursor", "antigravity"] } },
+  };
+  const update = { ...structuredClone(base), name: `${base.name} (updated)` };
+
+  const merged = validateSpec(mergeTemplateSpec(base, edited, update));
+  assert.equal(merged.name, update.name, "the template change is applied");
+  assert.deepEqual(fallbackPolicy(merged.steps[at]).providers, ["claude", "codex", "cursor"]);
 });
