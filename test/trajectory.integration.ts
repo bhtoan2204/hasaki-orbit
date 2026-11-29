@@ -7,6 +7,7 @@ import { definitions } from "../src/workflow/definitions.ts";
 import { startRun } from "../src/workflow/engine.ts";
 import { workItems } from "../src/workitems/service.ts";
 import { runTrajectory, windowScorecard, workItemScorecard } from "../src/eval/trajectoryStore.ts";
+import { createRunComparison, runComparison } from "../src/eval/runComparison.ts";
 
 let owner = 0;
 let other = 0;
@@ -37,19 +38,26 @@ before(async () => {
 after(() => pool.end());
 
 /** A finished run written straight into the tables: what the engine would have left behind. */
-async function finishedRun(o: {
+interface Outcome {
   model: string;
   verified: boolean | null;
   testStatus: "COMPLETED" | "SKIPPED";
   cost: number | null;
   duplicates: number;
-}) {
+  skills?: Array<{ key: string; version: number }>;
+}
+async function finishedRun(o: Outcome) {
   const run = await startRun({
     definitionKey: "traj-flow",
     ownerId: owner,
     workItemId: workItem,
     start: false,
   });
+  return finish(Number(run.id), o);
+}
+
+async function finish(runId: number, o: Outcome) {
+  const run = { id: runId };
   await q(pool, "UPDATE workflow_runs SET status = 'COMPLETED' WHERE id = $1", [run.id]);
   await q(pool, "DELETE FROM workflow_jobs WHERE run_id = $1", [run.id]);
   await q(
@@ -79,6 +87,7 @@ async function finishedRun(o: {
         tool_errors: 0,
         denied: [],
         tool_repeats: { duplicate_calls: o.duplicates },
+        skills: o.skills ?? [],
         ...(o.verified == null ? {} : { verification: { passed: o.verified } }),
       }),
     ],
@@ -162,4 +171,149 @@ test("the same work item under two models: the trace tells them apart even thoug
   assert.equal((await windowScorecard({ ownerId: owner, days: 7, workflow: "traj-flow" })).runs, 3);
   assert.equal((await windowScorecard({ ownerId: other, days: 7, workflow: "traj-flow" })).runs, 0);
   await assert.rejects(runTrajectory(999_999_999), /not found/);
+});
+
+test("run comparison: one real run per configuration on the same work item, each on its own branch, scored when finished", async () => {
+  const request = {
+    workflow: "traj-flow",
+    start: false,
+    variants: [
+      { provider: "claude", reasoning_effort: "low" },
+      { provider: "claude", reasoning_effort: "high" },
+    ],
+  };
+  // Nothing is created for a request that cannot be a comparison.
+  const before = await one<{ n: number }>(pool, "SELECT count(*)::int AS n FROM workflow_runs");
+  await assert.rejects(
+    createRunComparison(owner, workItem, { ...request, variants: [request.variants[0]] }),
+    { status: 400 },
+  );
+  await assert.rejects(
+    createRunComparison(owner, workItem, {
+      ...request,
+      variants: [request.variants[0], request.variants[0]],
+    }),
+    /must differ/,
+  );
+  await assert.rejects(
+    createRunComparison(owner, workItem, {
+      ...request,
+      variants: [request.variants[0], { provider: "nope" }],
+    }),
+    /unknown provider/,
+  );
+  // Cursor has no effort control: the second configuration is refused, and the first run is not left behind.
+  await assert.rejects(
+    createRunComparison(owner, workItem, {
+      ...request,
+      variants: [request.variants[0], { provider: "cursor", reasoning_effort: "high" }],
+    }),
+    { status: 400 },
+  );
+  assert.equal(
+    (
+      await one<{ n: number }>(
+        pool,
+        "SELECT count(*)::int AS n FROM workflow_runs WHERE status NOT IN ('CANCELED')",
+      )
+    )?.n,
+    before?.n,
+  );
+  assert.equal((await q(pool, "SELECT 1 FROM run_comparisons")).length, 0);
+
+  const comparison = await createRunComparison(owner, workItem, request);
+  assert.equal(comparison.complete, false);
+  assert.deepEqual(
+    comparison.runs.map((r) => [r.variant, r.status, r.verdict]),
+    [
+      ["claude / default model / low", "PENDING", null],
+      ["claude / default model / high", "PENDING", null],
+    ],
+  );
+  assert.deepEqual(comparison.rows, [], "unfinished runs are not scored as failures");
+  assert.ok(comparison.limitations.some((l) => /2 run\(s\) have not finished/.test(l)));
+  const rows = await q<{ id: number; branch: string; override: { reasoning_effort?: string } }>(
+    pool,
+    `SELECT r.id, r.branch, s.agent_override AS override
+       FROM workflow_runs r JOIN workflow_steps s ON s.run_id = r.id AND s.key = 'implement'
+      WHERE r.id = ANY($1) ORDER BY r.id`,
+    [comparison.runs.map((r) => r.run_id)],
+  );
+  assert.equal(new Set(rows.map((r) => r.branch)).size, 2, "each configuration has its own branch");
+  assert.ok(rows.every((r) => new RegExp(`-cmp${comparison.id}-[12]$`).test(r.branch)));
+  assert.deepEqual(
+    rows.map((r) => r.override.reasoning_effort),
+    ["low", "high"],
+  );
+
+  // Both runs finish; one of them skipped its tests. Their skill sets differ by one version.
+  await finish(comparison.runs[0].run_id, {
+    model: "sonnet",
+    verified: true,
+    testStatus: "COMPLETED",
+    cost: 2,
+    duplicates: 0,
+    skills: [
+      { key: "skill.review", version: 3 },
+      { key: "skill.tests", version: 1 },
+    ],
+  });
+  await finish(comparison.runs[1].run_id, {
+    model: "sonnet",
+    verified: true,
+    testStatus: "SKIPPED",
+    cost: 5,
+    duplicates: 2,
+    skills: [
+      { key: "skill.review", version: 4 },
+      { key: "skill.tests", version: 1 },
+    ],
+  });
+  const done = await runComparison(comparison.id);
+  assert.equal(done.complete, true);
+  assert.deepEqual(
+    done.runs.map((r) => r.verdict),
+    ["clean", "violations"],
+  );
+  const [low, high] = [
+    done.rows.find((r) => r.variant.includes("/ low"))!,
+    done.rows.find((r) => r.variant.includes("/ high"))!,
+  ];
+  assert.equal(low.task_success_rate.value, 1);
+  assert.equal(low.cost_per_successful_task, 2);
+  assert.equal(
+    high.task_success_rate.value,
+    0,
+    "a pull request with skipped tests is not a success",
+  );
+  assert.match(low.variant, /· skills [0-9a-f]{6} \(2\)$/);
+  assert.notEqual(low.variant.split("skills ")[1], high.variant.split("skills ")[1]);
+  assert.deepEqual(
+    done.skill_differences.map((d) => d.only_here),
+    [["skill.review@3"], ["skill.review@4"]],
+  );
+});
+
+test("a role that may not run a workflow cannot start a comparison of it either", async () => {
+  const tester = Number(
+    (await createUser({ username: "traj-tester", password: "traj-password-1", role: "tester" })).id,
+  );
+  const item = Number(
+    (await workItems.createManual({ title: "Tester task", code: "TRAJ-2", ownerId: tester })).id,
+  );
+  await assert.rejects(
+    createRunComparison(tester, item, {
+      workflow: "traj-flow",
+      start: false,
+      variants: [
+        { provider: "claude", reasoning_effort: "low" },
+        { provider: "claude", reasoning_effort: "high" },
+      ],
+    }),
+    /role \(tester\) may not run workflows that change code/,
+  );
+  assert.equal(
+    (await q(pool, "SELECT 1 FROM run_comparisons WHERE work_item_id = $1", [item])).length,
+    0,
+  );
 });

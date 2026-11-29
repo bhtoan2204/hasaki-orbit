@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { one, pool, q } from "../db/pool.ts";
 import { HttpError } from "../http/error.ts";
 import { evaluateTrajectory, type Trace, type TraceAttempt, type TraceStep } from "./trajectory.ts";
@@ -17,6 +18,7 @@ type MetricsJson = {
   denied?: Array<{ tool: string; reason: string }>;
   tool_repeats?: { duplicate_calls?: number };
   verification?: { passed?: boolean };
+  skills?: Array<{ key?: string; version?: number }>;
 };
 
 interface RunRow {
@@ -30,8 +32,10 @@ interface RunRow {
 const sum = (calls: Record<string, number> | undefined) =>
   Object.values(calls ?? {}).reduce((a, b) => a + (Number(b) || 0), 0);
 
-async function loadTraces(runIds: number[]): Promise<Map<number, Trace & { row: RunRow }>> {
-  const out = new Map<number, Trace & { row: RunRow }>();
+type LoadedTrace = Trace & { row: RunRow; skills: Set<string> };
+
+async function loadTraces(runIds: number[]): Promise<Map<number, LoadedTrace>> {
+  const out = new Map<number, LoadedTrace>();
   if (!runIds.length) return out;
   const [runs, steps, attempts, prs] = await Promise.all([
     q<RunRow>(
@@ -80,6 +84,7 @@ async function loadTraces(runIds: number[]): Promise<Map<number, Trace & { row: 
   for (const r of runs)
     out.set(Number(r.id), {
       row: r,
+      skills: new Set(),
       run: { id: Number(r.id), status: r.status, workflow: r.workflow },
       steps: [],
       attempts: [],
@@ -103,7 +108,10 @@ async function loadTraces(runIds: number[]): Promise<Map<number, Trace & { row: 
       tool_errors: Number(m.tool_errors ?? 0),
       denied: Array.isArray(m.denied) ? m.denied : [],
     };
-    out.get(Number(a.run_id))?.attempts.push(attempt);
+    const trace = out.get(Number(a.run_id));
+    trace?.attempts.push(attempt);
+    for (const s of Array.isArray(m.skills) ? m.skills : [])
+      if (s?.key) trace?.skills.add(`${s.key}@${s.version ?? "?"}`);
   }
   for (const { run_id, ...p } of prs) out.get(Number(run_id))?.pull_requests.push(p);
   return out;
@@ -124,19 +132,55 @@ export async function runTrajectory(runId: number) {
   const trace = (await loadTraces([runId])).get(runId);
   if (!trace) throw new HttpError(404, "not found");
   const evaluation = evaluateTrajectory(trace);
-  return { ...evaluation, variant: variantOf(evaluation.metrics, trace.row) };
+  return {
+    ...evaluation,
+    variant: variantOf(evaluation.metrics, trace.row),
+    /** The skill versions this run was given ("key@version"): part of what a configuration is. */
+    skills: [...trace.skills].sort(),
+  };
 }
 
-async function ordinaryTasks(runIds: number[]): Promise<EvaluatedTask[]> {
+/** A short, stable name for the exact set of skill versions a run was given: equal sets, equal name. */
+export function skillFingerprint(skills: Iterable<string>) {
+  const list = [...skills].sort();
+  return list.length
+    ? `skills ${createHash("sha256").update(list.join("\n")).digest("hex").slice(0, 6)} (${list.length})`
+    : "";
+}
+
+export type EvaluatedRun = EvaluatedTask & { skills: string[]; status: string };
+
+/**
+ * `withSkills`: make the skill versions part of the configuration name. Right when the runs did the same task (a
+ * different skill version is then a different configuration); wrong across different tasks, which load different
+ * skills for reasons that have nothing to do with versions.
+ */
+export async function evaluateRuns(runIds: number[], withSkills: boolean): Promise<EvaluatedRun[]> {
   return [...(await loadTraces(runIds)).values()].map((trace) => {
     const trajectory = evaluateTrajectory(trace);
+    const fingerprint = withSkills ? skillFingerprint(trace.skills) : "";
     return {
       task: trace.row.work_item_id ? `work item ${trace.row.work_item_id}` : `run ${trace.row.id}`,
-      variant: variantOf(trajectory.metrics, trace.row),
+      variant: `${variantOf(trajectory.metrics, trace.row)}${fingerprint ? ` · ${fingerprint}` : ""}`,
       trajectory,
       graded: null,
+      skills: [...trace.skills].sort(),
+      status: trace.row.status,
     };
   });
+}
+
+/** What each configuration's skill set has that the others do not (the versions that actually differ). */
+export function skillDifferences(runs: EvaluatedRun[]) {
+  const byVariant = new Map<string, Set<string>>();
+  for (const r of runs)
+    byVariant.set(r.variant, new Set([...(byVariant.get(r.variant) ?? []), ...r.skills]));
+  const sets = [...byVariant.values()];
+  const common = new Set([...(sets[0] ?? [])].filter((s) => sets.every((x) => x.has(s))));
+  return [...byVariant.entries()].map(([variant, skills]) => ({
+    variant,
+    only_here: [...skills].filter((s) => !common.has(s)).sort(),
+  }));
 }
 
 const NOT_GRADED =
@@ -150,10 +194,14 @@ export async function workItemScorecard(workItemId: number) {
       ORDER BY id DESC LIMIT 200`,
     [workItemId],
   );
-  const tasks = await ordinaryTasks(runs.map((r) => Number(r.id)));
+  const tasks = await evaluateRuns(
+    runs.map((r) => Number(r.id)),
+    true,
+  );
   return {
     basis: "work_item" as const,
     rows: scorecard(tasks),
+    skill_differences: skillDifferences(tasks),
     runs: tasks.map((t) => ({
       run_id: t.trajectory.run_id,
       variant: t.variant,
@@ -182,7 +230,10 @@ export async function windowScorecard(o: {
       ORDER BY r.id DESC LIMIT 1000`,
     [o.ownerId, o.days, o.workflow],
   );
-  const tasks = await ordinaryTasks(runs.map((r) => Number(r.id)));
+  const tasks = await evaluateRuns(
+    runs.map((r) => Number(r.id)),
+    false,
+  );
   return {
     basis: "window" as const,
     days: o.days,

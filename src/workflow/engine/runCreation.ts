@@ -107,6 +107,11 @@ export interface StartRunInput {
   ownerId?: number;
   /** Requested autonomy mode; only ever narrowed by the admin policies (see autonomy.ts). */
   autonomy?: unknown;
+  /**
+   * Gives the run a branch of its own instead of the work item's shared one (runs of one work item normally continue
+   * each other's branch). Used by run comparisons, where each configuration must start from the same base.
+   */
+  branchSuffix?: string;
 }
 
 type WorkItemPayload = NonNullable<Parameters<typeof parseAiSuggest>[0]> & {
@@ -386,7 +391,10 @@ export async function startRun(
     const raw = String(wi?.code ?? `run-${id}`)
       .replace(/[^A-Za-z0-9._-]/g, "-")
       .slice(0, 48);
-    const branch = `u${r.ownerId}-${raw}`.slice(0, 80);
+    const suffix = String(input.branchSuffix ?? "").replace(/[^A-Za-z0-9._-]/g, "");
+    const branch = suffix
+      ? `${`u${r.ownerId}-${raw}`.slice(0, 79 - suffix.length)}-${suffix}`
+      : `u${r.ownerId}-${raw}`.slice(0, 80);
     if (wi && inputs.task_code == null) inputs.task_code = wi.code;
     // Existing-branch directives: explicit inputs.branches, else detected from the work item text ("làm tiếp từ branch X ở repo").
     const explicitBranches = normalizeBranchMap(inputs.branches, config.baseBranch);

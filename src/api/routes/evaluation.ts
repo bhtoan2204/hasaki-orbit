@@ -35,6 +35,12 @@ import {
   wantsSupport,
 } from "../../authz/access.ts";
 import {
+  comparisonWorkItem,
+  createRunComparison,
+  runComparison,
+  workItemComparisons,
+} from "../../eval/runComparison.ts";
+import {
   benchmarkScorecard,
   runTrajectory,
   windowScorecard,
@@ -72,6 +78,39 @@ export const evaluationRoutes: Route[] = [
       await requireWorkItem(c.actor, num(c.p[0]), support(c)),
       workItemScorecard(num(c.p[0]))
     ),
+  ],
+  // Run comparison: the same work item and workflow, one real run per configuration (src/eval/runComparison.ts).
+  [
+    "POST",
+    /^\/api\/work-items\/(\d+)\/comparisons$/,
+    async (c) => {
+      await requireWorkItem(c.actor, num(c.p[0]), false);
+      const created = await createRunComparison(c.actor.id, num(c.p[0]), c.body);
+      await audit(c.actor.id, "run.comparison.create", "work_item", c.p[0], {
+        comparison: created.id,
+        workflow: created.definition_key,
+        runs: created.runs.map((r) => ({ run: r.run_id, variant: r.variant })),
+      });
+      return created;
+    },
+  ],
+  [
+    "GET",
+    /^\/api\/work-items\/(\d+)\/comparisons$/,
+    async (c) => (
+      await requireWorkItem(c.actor, num(c.p[0]), support(c)),
+      workItemComparisons(num(c.p[0]))
+    ),
+  ],
+  [
+    "GET",
+    /^\/api\/run-comparisons\/(\d+)$/,
+    async (c) => {
+      const row = await comparisonWorkItem(num(c.p[0]));
+      if (!row) throw new HttpError(404, "not found");
+      await requireWorkItem(c.actor, Number(row.work_item_id), support(c));
+      return runComparison(num(c.p[0]));
+    },
   ],
   [
     "GET",

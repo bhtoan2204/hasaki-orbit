@@ -24,7 +24,7 @@ interface ScorecardRow {
   trajectory_violation_rate: Rate;
 }
 interface Scorecard {
-  basis: "benchmark" | "work_item" | "window";
+  basis: "benchmark" | "work_item" | "window" | "comparison";
   rows: ScorecardRow[];
   limitations: string[];
   shared_tasks?: number;

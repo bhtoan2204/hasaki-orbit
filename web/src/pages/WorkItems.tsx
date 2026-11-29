@@ -1,4 +1,5 @@
 import { IntakeQueue } from "./Intake.tsx";
+import { RunComparisons } from "./RunComparisons.tsx";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import {
   ChevronRight,
@@ -1321,6 +1322,8 @@ export function WorkItemDetail({ id }: { id: number }) {
           <RunSummaryCard runs={w.runs} />
 
           {!!w.runs?.length && <CostPanel kind="work_item" id={id} />}
+
+          <RunComparisons workItemId={id} workflows={wfs ?? []} onCreated={reload} />
 
           <section className="wi-section">
             <div className="wi-section-head">
