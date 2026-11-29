@@ -27,7 +27,7 @@ before(async () => {
   const u = await createUser({
     username: `tokens-${tag}`,
     password: "local-test-password",
-    role: "member",
+    role: "dev",
   });
   owner = { id: u.id, username: u.username, role: u.role as Actor["role"], active: u.active };
   for (const k of ["a", "b", "c"])

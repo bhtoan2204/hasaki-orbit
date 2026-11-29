@@ -28,7 +28,7 @@ before(async () => {
   await migrate();
   await seedTemplates();
   await seedKnowledge();
-  await createUser({ username: "live-ui", password: "live-ui-password", role: "member" });
+  await createUser({ username: "live-ui", password: "live-ui-password", role: "dev" });
   await startEventStream();
   server = createServer(handle);
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));

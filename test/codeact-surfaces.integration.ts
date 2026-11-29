@@ -63,7 +63,7 @@ before(async () => {
   owner = await createUser({
     username: `codeact-${Date.now()}`,
     password: "codeact-pass",
-    role: "member",
+    role: "dev",
   });
   registerIntegrationTool({
     name: "fixture.traces",
@@ -286,7 +286,7 @@ test("workflow: disabled CodeAct is a typed unsupported answer and direct call_t
 
 test("chat: code.execute runs in INVESTIGATE mode with the owner's audit and its own execution record", async () => {
   config.codeAct.enabled = true;
-  const actor: Actor = { id: owner.id, username: owner.username, role: "member", active: true };
+  const actor: Actor = { id: owner.id, username: owner.username, role: "dev", active: true };
   const c = await chat.create(actor, { mode: "INVESTIGATE", provider: "claude" });
   let i = 0;
   const replies = [

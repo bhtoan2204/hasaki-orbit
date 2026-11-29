@@ -40,9 +40,8 @@ before(async () => {
   admin = (
     await createUser({ username: "obs-admin", password: "obs-admin-password", role: "admin" })
   ).id;
-  alice = (
-    await createUser({ username: "obs-alice", password: "obs-alice-password", role: "member" })
-  ).id;
+  alice = (await createUser({ username: "obs-alice", password: "obs-alice-password", role: "dev" }))
+    .id;
   scope = await installationId();
   await definitions.create({
     key: "shared-obs-fixture",

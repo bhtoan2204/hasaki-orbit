@@ -158,12 +158,12 @@ before(async () => {
   owner = await createUser({
     username: "gw-owner",
     password: "gateway-test-password",
-    role: "member",
+    role: "dev",
   });
   intruder = await createUser({
     username: "gw-other",
     password: "gateway-test-password",
-    role: "member",
+    role: "dev",
   });
   admin = await createUser({
     username: "gw-admin",

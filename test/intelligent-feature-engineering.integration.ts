@@ -117,12 +117,12 @@ test("intelligent feature engineering is a valid executable template", async () 
   const member = await createUser({
     username: `ife-member-${stamp}`,
     password: "pw-12345678",
-    role: "member",
+    role: "dev",
   });
   const stranger = await createUser({
     username: `ife-stranger-${stamp}`,
     password: "pw-12345678",
-    role: "member",
+    role: "dev",
   });
   const repo = (await repositories.upsert(`ife-repo-${stamp}`, {
     projects: ["Platform"],

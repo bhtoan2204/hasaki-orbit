@@ -58,8 +58,8 @@ before(async () => {
   ids = {};
   for (const [u, role] of [
     ["api-admin", "admin"],
-    ["api-alice", "member"],
-    ["api-bob", "member"],
+    ["api-alice", "dev"],
+    ["api-bob", "dev"],
   ] as const)
     ids[u] = Number((await createUser({ username: u, password: `${u}-password`, role })).id);
   scope = await installationId();

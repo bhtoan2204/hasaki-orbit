@@ -188,7 +188,7 @@ before(async () => {
   owner = await createUser({
     username: "ext-skill-owner",
     password: "ext-skill-password",
-    role: "member",
+    role: "dev",
   });
   await knowledge.create({
     key: "user.skill.tdd",

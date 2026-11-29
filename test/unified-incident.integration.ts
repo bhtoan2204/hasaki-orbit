@@ -169,8 +169,8 @@ function installRuntimeStubs() {
 before(async () => {
   await migrate();
   const n = Date.now();
-  owner = await createUser({ username: `ui-owner-${n}`, password: "unified-pass", role: "member" });
-  other = await createUser({ username: `ui-other-${n}`, password: "unified-pass", role: "member" });
+  owner = await createUser({ username: `ui-owner-${n}`, password: "unified-pass", role: "dev" });
+  other = await createUser({ username: `ui-other-${n}`, password: "unified-pass", role: "dev" });
   admin = await createUser({ username: `ui-admin-${n}`, password: "unified-pass", role: "admin" });
   fx = await setupBugHuntFixture(root);
   repo = fx.repo;

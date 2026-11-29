@@ -10,10 +10,10 @@ let otherId = 0;
 before(async () => {
   await migrate();
   userId = (
-    await createUser({ username: "ts-override-a", password: "timesheet-pass", role: "member" })
+    await createUser({ username: "ts-override-a", password: "timesheet-pass", role: "dev" })
   ).id;
   otherId = (
-    await createUser({ username: "ts-override-b", password: "timesheet-pass", role: "member" })
+    await createUser({ username: "ts-override-b", password: "timesheet-pass", role: "dev" })
   ).id;
 });
 after(() => pool.end());

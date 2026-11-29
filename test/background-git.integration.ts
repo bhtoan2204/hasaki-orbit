@@ -29,14 +29,14 @@ before(async () => {
     await createUser({
       username: `bg-alice-${Date.now()}`,
       password: "local-test-password",
-      role: "member",
+      role: "dev",
     })
   ).id;
   bob = (
     await createUser({
       username: `bg-bob-${Date.now()}`,
       password: "local-test-password",
-      role: "member",
+      role: "dev",
     })
   ).id;
   await q(

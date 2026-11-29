@@ -49,10 +49,10 @@ const runs: number[] = [];
 before(async () => {
   await migrate();
   owner = (
-    await createUser({ username: "aging-owner", password: "aging-owner-password", role: "member" })
+    await createUser({ username: "aging-owner", password: "aging-owner-password", role: "dev" })
   ).id;
   other = (
-    await createUser({ username: "aging-other", password: "aging-other-password", role: "member" })
+    await createUser({ username: "aging-other", password: "aging-other-password", role: "dev" })
   ).id;
   // origin + clone: task A edits a.go and base edits a.go afterwards (STALE); task B edits b.go only (FRESH).
   const root = mkdtempSync(join(tmpdir(), "aging-"));

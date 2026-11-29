@@ -33,7 +33,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 await migrate();
 await seedTemplates();
 await seedKnowledge();
-await createUser({ username: "bench", password: "bench-password", role: "member" });
+await createUser({ username: "bench", password: "bench-password", role: "dev" });
 await stream.startEventStream();
 const server = createServer(handle);
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));

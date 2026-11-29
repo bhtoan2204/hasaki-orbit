@@ -63,7 +63,7 @@ try {
   await heading("Set up the first account").waitFor();
   await screenshot("01-bootstrap");
   await createUser({ username: "ui-admin", password, role: "admin" });
-  await createUser({ username: "ui-member", password, role: "member" });
+  await createUser({ username: "ui-member", password, role: "dev" });
   await page.getByRole("button", { name: "Check again" }).click();
   await heading("Sign in").waitFor();
   await page.getByLabel("Username", { exact: true }).fill("ui-admin");

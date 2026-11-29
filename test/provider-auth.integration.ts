@@ -35,11 +35,10 @@ let bob: number;
 before(async () => {
   await migrate();
   alice = Number(
-    (await createUser({ username: "prov-alice", password: "Alice-password-123", role: "member" }))
-      .id,
+    (await createUser({ username: "prov-alice", password: "Alice-password-123", role: "dev" })).id,
   );
   bob = Number(
-    (await createUser({ username: "prov-bob", password: "Bob-password-12345", role: "member" })).id,
+    (await createUser({ username: "prov-bob", password: "Bob-password-12345", role: "dev" })).id,
   );
   // The suites' fake-CLI login is off here: this file checks what a real installation does.
   setClaudeFixtureLoginForTests(false);

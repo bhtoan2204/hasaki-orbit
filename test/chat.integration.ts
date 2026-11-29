@@ -39,7 +39,7 @@ async function waitForTurn(conversationId: number, ownerId: number, timeoutMs = 
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     const detail = await chat.get(
-      actorOf({ id: ownerId, username: "x", role: "member", active: true }),
+      actorOf({ id: ownerId, username: "x", role: "dev", active: true }),
       conversationId,
     );
     if (!detail.active_turn) return detail;
@@ -68,12 +68,12 @@ test("chat: create, ASK direct answer, idempotent message, ownership isolation",
   const owner = await createUser({
     username: `chat-owner-${Date.now()}`,
     password: "local-test-password",
-    role: "member",
+    role: "dev",
   });
   const other = await createUser({
     username: `chat-other-${Date.now()}`,
     password: "local-test-password",
-    role: "member",
+    role: "dev",
   });
   const a = actorOf(owner);
   const b = actorOf(other);
@@ -108,7 +108,7 @@ test("chat: one active turn; cancel stops; regenerate supersedes", async () => {
   const owner = await createUser({
     username: `chat-cancel-${Date.now()}`,
     password: "local-test-password",
-    role: "member",
+    role: "dev",
   });
   const a = actorOf(owner);
   const c = await chat.create(a, { mode: "ASK", provider: "claude" });
@@ -185,7 +185,7 @@ test("chat: unknown usage stays unknown across turns", async () => {
   const owner = await createUser({
     username: `chat-usage-${Date.now()}`,
     password: "local-test-password",
-    role: "member",
+    role: "dev",
   });
   const a = actorOf(owner);
   const c = await chat.create(a, { mode: "ASK", provider: "claude" });
@@ -234,7 +234,7 @@ test("chat: AUTO skips unhealthy Claude and uses Codex; failed turns stay visibl
   const owner = await createUser({
     username: `chat-auto-${Date.now()}`,
     password: "local-test-password",
-    role: "member",
+    role: "dev",
   });
   const a = actorOf(owner);
   const c = await chat.create(a, { mode: "AUTO", provider: "auto" });
@@ -269,7 +269,7 @@ test("chat: manual unhealthy provider fails visibly without inference wait", asy
   const owner = await createUser({
     username: `chat-pin-${Date.now()}`,
     password: "local-test-password",
-    role: "member",
+    role: "dev",
   });
   const a = actorOf(owner);
   const c = await chat.create(a, {
@@ -342,7 +342,7 @@ test("chat model & effort resolution across auto, manual, and provider_default",
     const owner = await createUser({
       username: `chat-char-${Date.now()}`,
       password: "local-test-password",
-      role: "member",
+      role: "dev",
     });
     const a = actorOf(owner);
 

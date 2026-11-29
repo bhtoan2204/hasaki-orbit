@@ -275,7 +275,7 @@ export async function bitbucketStatus(userId?: number) {
   const personalToken = userId ? await getUserSecret(userId, "bitbucket_token") : null;
   const personal = !!(personalUser && personalToken);
   const personalAttempt = !!(personalUser || personalToken);
-  const sharedAllowed = config.bitbucket.allowSharedCredentials !== false;
+  const sharedAllowed = config.bitbucket.allowSharedCredentials === true;
   const user = personalAttempt ? (personalUser ?? "") : sharedAllowed ? config.bitbucket.user : "";
   const token = personalAttempt
     ? (personalToken ?? "")

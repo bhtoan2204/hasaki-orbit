@@ -85,7 +85,7 @@ before(async () => {
   owner = await createUser({
     username: `rca3-${Date.now()}`,
     password: "rca-three-arm",
-    role: "member",
+    role: "dev",
   });
   registerIntegrationTool({
     name: "rca.mutate",

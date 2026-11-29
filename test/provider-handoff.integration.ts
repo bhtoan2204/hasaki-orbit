@@ -65,12 +65,12 @@ before(async () => {
   owner = await createUser({
     username: "handoff-owner",
     password: "handoff-password",
-    role: "member",
+    role: "dev",
   });
   other = await createUser({
     username: "handoff-other",
     password: "handoff-password",
-    role: "member",
+    role: "dev",
   });
   admin = await createUser({
     username: "handoff-admin",

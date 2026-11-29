@@ -17,7 +17,8 @@
 import { z } from "zod";
 import { pool, q, one } from "../db/pool.ts";
 import { CacheAside } from "../cache/index.ts";
-import { getSharedSecret, putSharedSecret } from "../auth/secrets.ts";
+import { deleteUserSecret, getUserSecret, putUserSecret } from "../auth/secrets.ts";
+import { currentUserId } from "../auth/execution.ts";
 import { redactSecrets } from "./redact.ts";
 import { HttpError } from "../http/error.ts";
 import { repositories } from "../repos/service.ts";
@@ -166,7 +167,10 @@ export const DatabaseInput = z
     "set a project or at least one repository",
   );
 
-/** Create or replace a database. The password is kept when omitted on an update; required on creation. */
+/**
+ * Create or replace a database (where it is and who may reach it). No account is shared: every user connects with a
+ * login of their own (setDatabaseLogin). A password given here is saved as the saving administrator's own login.
+ */
 export async function saveDatabase(input: unknown, actorId: number) {
   const d = DatabaseInput.parse(input);
   const existing = await one<ProjectDatabase>(
@@ -174,7 +178,6 @@ export async function saveDatabase(input: unknown, actorId: number) {
     "SELECT * FROM project_databases WHERE key = $1",
     [d.key],
   );
-  if (!existing && !d.password) throw new HttpError(400, "password is required for a new database");
   const known = new Set((await repositories.list()).map((r) => r.name));
   const unknown = d.repositories.filter((r) => !known.has(r));
   if (unknown.length) throw new HttpError(400, `unknown repositories: ${unknown.join(", ")}`);
@@ -204,24 +207,42 @@ export async function saveDatabase(input: unknown, actorId: number) {
       actorId,
     ],
   );
-  if (d.password) await putSharedSecret(secretKind(d.key), d.password);
-  return { ...(await publicDatabase(d.key)), created: !existing };
+  if (d.password)
+    await setDatabaseLogin(actorId, d.key, { username: d.username, password: d.password });
+  return { ...(await publicDatabase(d.key, actorId)), created: !existing };
 }
 
 export async function deleteDatabase(key: string) {
   const r = await q(pool, "DELETE FROM project_databases WHERE key = $1 RETURNING id", [key]);
+  await q(pool, "DELETE FROM user_secrets WHERE kind = $1", [secretKind(key)]);
   await q(pool, "DELETE FROM shared_secrets WHERE kind = $1", [secretKind(key)]);
   return r.length > 0;
 }
 
-/** Without the password; `has_password` tells whether one is stored. */
-export async function publicDatabase(key: string) {
+/** A user's own account on a database; queries made by them or by the agent working for them use it and nothing else. */
+const DatabaseLogin = z
+  .object({ username: z.string().trim().min(1).max(80), password: z.string().min(1).max(500) })
+  .strict();
+export async function setDatabaseLogin(userId: number, key: string, input: unknown) {
+  const login = DatabaseLogin.parse(input);
+  if (!(await listDatabases()).some((d) => d.key === key))
+    throw new HttpError(404, "database not found");
+  await putUserSecret(userId, secretKind(key), JSON.stringify(login));
+}
+export async function clearDatabaseLogin(userId: number, key: string) {
+  await deleteUserSecret(userId, secretKind(key));
+}
+export const hasDatabaseLogin = async (userId: number, key: string) =>
+  !!(await getUserSecret(userId, secretKind(key)));
+
+/** Without any password; `has_password` tells whether THIS viewer saved a login of their own. */
+export async function publicDatabase(key: string, viewerId: number) {
   const d = (await listDatabases()).find((x) => x.key === key);
   if (!d) throw new HttpError(404, "database not found");
-  return { ...d, has_password: !!(await getSharedSecret(secretKind(key))) };
+  return { ...d, has_password: await hasDatabaseLogin(viewerId, key) };
 }
-export async function publicDatabases() {
-  return Promise.all((await listDatabases()).map((d) => publicDatabase(d.key)));
+export async function publicDatabases(viewerId: number) {
+  return Promise.all((await listDatabases()).map((d) => publicDatabase(d.key, viewerId)));
 }
 
 // ---------------------------------------------------------------- read-only statement check
@@ -441,10 +462,17 @@ function cell(column: string, v: unknown): unknown {
   return red.length > 1000 ? red.slice(0, 1000) + `… (${red.length - 1000} more chars)` : red;
 }
 
+/** The login of the user this request or run belongs to. There is no shared account to fall back to. */
 async function connectionOf(db: ProjectDatabase): Promise<Connection> {
-  const password = await getSharedSecret(secretKind(db.key));
-  if (password == null) throw new HttpError(409, `database "${db.key}" has no stored password`);
-  return { ...db, password };
+  const userId = currentUserId();
+  const stored = userId == null ? null : await getUserSecret(userId, secretKind(db.key));
+  if (stored == null)
+    throw new HttpError(
+      409,
+      `database "${db.key}": save your own login for it in Integrations → Databases (no shared account is used)`,
+    );
+  const login = DatabaseLogin.parse(JSON.parse(stored));
+  return { ...db, username: login.username, password: login.password };
 }
 
 export async function runQuery(
@@ -461,8 +489,7 @@ export async function runQuery(
     r = await driver(await connectionOf(db), statement, cap);
   } catch (e) {
     if (e instanceof HttpError) {
-      if (e.status === 409)
-        await recordStatus(db.key, { ok: false, kind: "no_password", error: e.message });
+      // One user without a login says nothing about the database: its status is left as it was.
       throw e;
     }
     // Driver errors carry the server message (useful: unknown column…) but never the connection settings.

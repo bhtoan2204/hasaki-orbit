@@ -105,8 +105,8 @@ before(async () => {
   await seedKnowledge();
   for (const [u, role] of [
     ["acl-admin", "admin"],
-    ["acl-a", "member"],
-    ["acl-b", "member"],
+    ["acl-a", "dev"],
+    ["acl-b", "dev"],
   ] as const)
     ids[u] = Number((await createUser({ username: u, password: `${u}-password`, role })).id);
   for (const u of ["acl-a", "acl-b"]) {
@@ -814,7 +814,7 @@ test("11. SSE payloads never carry repository data", async () => {
     })
   ).body;
   const slice = await eventsSince(
-    { userId: ids["acl-b"], role: "member", support: false, runId: null },
+    { userId: ids["acl-b"], role: "dev", support: false, runId: null },
     0,
   );
   assert.ok(
@@ -822,7 +822,7 @@ test("11. SSE payloads never carry repository data", async () => {
     "another member gets no event of this run",
   );
   const own = await eventsSince(
-    { userId: ids["acl-a"], role: "member", support: false, runId: run.id },
+    { userId: ids["acl-a"], role: "dev", support: false, runId: run.id },
     0,
   );
   assert.ok(own.events.length > 0);

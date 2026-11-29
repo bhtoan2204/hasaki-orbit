@@ -21,7 +21,7 @@ await createUser({
 const user = await createUser({
   username: "telegram-ui",
   password: "telegram-ui-password",
-  role: "member",
+  role: "dev",
 });
 let msgId = 1;
 const bot = createServer(async (req, res) => {

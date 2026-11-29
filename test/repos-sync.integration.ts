@@ -42,8 +42,7 @@ after(async () => {
 let syncUser: number | null = null;
 async function allowedFor(project: string) {
   syncUser ??= Number(
-    (await createUser({ username: "sync-user", password: "sync-user-password", role: "member" }))
-      .id,
+    (await createUser({ username: "sync-user", password: "sync-user-password", role: "dev" })).id,
   );
   await q(pool, "UPDATE repositories SET shared_access = 'read' WHERE shared_access = 'none'");
   return allowedRepositoriesForRun(syncUser, project);

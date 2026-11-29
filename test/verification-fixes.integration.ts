@@ -67,9 +67,8 @@ before(async () => {
   platformGo = await startPlatformGo();
   await shareAllRepositoriesForTests();
   await seedTemplates();
-  ownerId = (
-    await createUser({ username: "verify-fixes", password: "test-password", role: "member" })
-  ).id;
+  ownerId = (await createUser({ username: "verify-fixes", password: "test-password", role: "dev" }))
+    .id;
   root = mkdtempSync(join(tmpdir(), "verify-fixes-"));
   const primary = join(config.reposRoot, repo),
     origin = join(config.reposRoot, `${repo}.git`);

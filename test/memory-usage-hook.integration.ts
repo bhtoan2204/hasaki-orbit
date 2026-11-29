@@ -34,7 +34,7 @@ before(async () => {
   await migrate();
   await shareAllRepositoriesForTests();
   owner = (
-    await createUser({ username: "usage-owner", password: "usage-owner-password", role: "member" })
+    await createUser({ username: "usage-owner", password: "usage-owner-password", role: "dev" })
   ).id;
   const origin = join(mkdtempSync(join(tmpdir(), "usage-")), "o.git");
   const clone = join(config.reposRoot, REPO);

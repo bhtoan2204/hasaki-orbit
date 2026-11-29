@@ -73,14 +73,14 @@ before(async () => {
     await createUser({
       username: `evr-alice-${tag}`,
       password: "local-test-password",
-      role: "member",
+      role: "dev",
     }),
   );
   bob = actor(
     await createUser({
       username: `evr-bob-${tag}`,
       password: "local-test-password",
-      role: "member",
+      role: "dev",
     }),
   );
   admin = actor(

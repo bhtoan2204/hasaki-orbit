@@ -16,6 +16,8 @@ import { PasswordField, type SessionUser } from "./Login.tsx";
 import { useI18n } from "../i18n/index.tsx";
 import "./Auth.css";
 
+const ROLES = ["dev", "tester", "ba", "admin"] as const;
+
 type User = SessionUser & { active: boolean };
 type Action = { kind: "create" } | { kind: "reset" | "status"; user: User };
 export function UsersPage({
@@ -95,7 +97,26 @@ export function UsersPage({
                         </div>
                       </td>
                       <td>
-                        <span className="pill">{t(`auth.role.${u.role}`)}</span>
+                        {u.id === me.id ? (
+                          <span className="pill">{t(`auth.role.${u.role}`)}</span>
+                        ) : (
+                          <select
+                            className="sm"
+                            value={u.role}
+                            aria-label={`${t("auth.role")} · ${u.username}`}
+                            title={t(`auth.roleHint.${u.role}`)}
+                            onChange={async (e) => {
+                              await api(`/api/users/${u.id}/role`, { role: e.target.value });
+                              await reload();
+                            }}
+                          >
+                            {ROLES.map((r) => (
+                              <option key={r} value={r}>
+                                {t(`auth.role.${r}`)}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                       </td>
                       <td>
                         <Badge s={u.active ? "COMPLETED" : "CANCELED"}>
@@ -171,7 +192,7 @@ function UserDialog({
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [role, setRole] = useState("member");
+  const [role, setRole] = useState("dev");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const title = t(
@@ -239,13 +260,14 @@ function UserDialog({
             </Field>
             <Field label={t("auth.role")}>
               <select value={role} onChange={(e) => setRole(e.target.value)} disabled={busy}>
-                <option value="member">{t("auth.role.member")}</option>
-                <option value="admin">{t("auth.role.admin")}</option>
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {t(`auth.role.${r}`)}
+                  </option>
+                ))}
               </select>
             </Field>
-            <p className="muted small">
-              {t(role === "admin" ? "auth.adminHint" : "auth.memberHint")}
-            </p>
+            <p className="muted small">{t(`auth.roleHint.${role}`)}</p>
           </>
         ) : (
           <>

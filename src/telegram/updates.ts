@@ -1,4 +1,5 @@
 import { pool, q, one, withTx, type Db } from "../db/pool.ts";
+import { requireUserCapability } from "../authz/roles.ts";
 import { config } from "../config.ts";
 import { HttpError } from "../http/error.ts";
 import { requireOwner } from "../authz/access.ts";
@@ -247,6 +248,8 @@ async function consume(
   await execution.run({ userId, kind: "user" }, async () => {
     const step = await one(pool, "SELECT key FROM workflow_steps WHERE id=$1", [action.step_id]);
     if (!step) throw new HttpError(409, denied);
+    if (["approve", "confirm_approve", "reject"].includes(action.action_type))
+      await requireUserCapability(userId, "runs.approve");
     if (["approve", "confirm_approve"].includes(action.action_type))
       await approveStep(action.run_id, step.key, { by, guard });
     else if (action.action_type === "reject")

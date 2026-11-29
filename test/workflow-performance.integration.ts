@@ -360,7 +360,7 @@ test("large GET results are compressed when the client accepts it, never the ses
     const snapshot = JSON.stringify(await metrics.json());
     assert.ok(!snapshot.includes(username) && !snapshot.includes(`/runs/${run.id}`));
     const member = `wf-perf-member-${Date.now()}`;
-    await createUser({ username: member, password: "local-test-password", role: "member" });
+    await createUser({ username: member, password: "local-test-password", role: "dev" });
     const memberLogin = await fetch(`${base}/api/auth/login`, {
       method: "POST",
       headers: { "content-type": "application/json" },

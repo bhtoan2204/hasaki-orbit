@@ -9,6 +9,7 @@ import {
 import { z } from "zod";
 import { config, codeIntelligenceEnabled } from "../config.ts";
 import { currentUserId } from "../auth/execution.ts";
+import { can, denied, roleOfUser, type Capability } from "../authz/roles.ts";
 import { getUserSecret } from "../auth/secrets.ts";
 import { pool, q } from "../db/pool.ts";
 import { listPullRequests } from "../bitbucket.ts";
@@ -320,6 +321,15 @@ export type IntegrationToolResult =
   | { ok: true; result: unknown; error?: never; ms: number }
   | { ok: false; error: string; result?: never; ms: number };
 
+/** The capability the caller's role needs for an integration tool; null = every role. */
+export function toolCapability(name: string, confirm: boolean): Capability | null {
+  if (confirm) return "ops.write";
+  if (/^(splunk|signoz)[._]/.test(name)) return "observability";
+  if (/^(qc_http|database|argocd|kafka|vault)\./.test(name) || name === "qc_log_search")
+    return "qc.tools";
+  return null;
+}
+
 export async function callTool(
   name: string,
   args: unknown,
@@ -334,6 +344,12 @@ export async function callTool(
       error: `${name} changes external state and is not allowed in a read-only step`,
       ms: 0,
     };
+  const needed = toolCapability(name, !!t.confirm);
+  const userId = needed ? currentUserId() : null;
+  if (needed && userId != null) {
+    const role = await roleOfUser(userId);
+    if (!can(role, needed)) return { ok: false, error: denied(role, needed), ms: 0 };
+  }
   if (t.confirm && !ctx.confirmedOperation)
     return {
       ok: false,

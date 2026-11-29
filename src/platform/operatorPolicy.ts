@@ -95,6 +95,7 @@ export const SENSITIVE_KEYS = [
   "bitbucketAccess",
   "signozAllowedHosts",
   "gitlabInstances",
+  "roles",
 ] as const;
 
 const AGING_DEFAULTS = {

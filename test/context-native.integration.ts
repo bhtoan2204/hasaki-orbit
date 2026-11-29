@@ -65,8 +65,8 @@ before(async () => {
   // (started here, not in a second root-level before hook: those run concurrently with this one).
   platformGo = await startPlatformGo();
   await shareAllRepositoriesForTests();
-  a = await createUser({ username: "context-a", password: "context-password", role: "member" });
-  b = await createUser({ username: "context-b", password: "context-password", role: "member" });
+  a = await createUser({ username: "context-a", password: "context-password", role: "dev" });
+  b = await createUser({ username: "context-b", password: "context-password", role: "dev" });
   admin = await createUser({
     username: "context-admin",
     password: "context-password",

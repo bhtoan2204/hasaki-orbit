@@ -1138,7 +1138,15 @@ export async function reopenIgnored(scanId: number) {
  * an empty reference. Lets a bug that was already reported elsewhere be tracked from the production error page.
  */
 export async function linkWorkItem(fp: string, ref: string, ownerId?: number) {
-  await getGroup(fp);
+  const group = await getGroup(fp);
+  // Groups are team-wide, links are not: only the owner of the linked work item replaces or removes it.
+  if (group.work_item_id != null && ownerId != null) {
+    const linked = await workItems.get(Number(group.work_item_id));
+    if (linked && linked.owner_id != null && Number(linked.owner_id) !== ownerId)
+      throw Object.assign(new Error("this group is linked to another user's work item"), {
+        status: 403,
+      });
+  }
   const r = ref.trim();
   if (!r) {
     await q(

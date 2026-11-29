@@ -29,11 +29,10 @@ before(async () => {
   await migrate();
   await seedTemplates();
   alice = (
-    await createUser({ username: "share-alice", password: "share-alice-password", role: "member" })
+    await createUser({ username: "share-alice", password: "share-alice-password", role: "dev" })
   ).id;
-  bob = (
-    await createUser({ username: "share-bob", password: "share-bob-password", role: "member" })
-  ).id;
+  bob = (await createUser({ username: "share-bob", password: "share-bob-password", role: "dev" }))
+    .id;
   await definitions.create({
     key: "shared-fixture",
     spec: {
@@ -413,7 +412,7 @@ test("the key of a real flow: the definition version, rubric and model come from
 // ---- C2 (REVIEW.md): the key resolves the definition the way the run does (the owner's own copy first)
 test("C2: a member with a personal copy of the workflow resolves it, and is never shared; another member is shared as before", async () => {
   const carol = (
-    await createUser({ username: "share-carol", password: "share-carol-password", role: "member" })
+    await createUser({ username: "share-carol", password: "share-carol-password", role: "dev" })
   ).id;
   const spec = {
     name: "my copy",

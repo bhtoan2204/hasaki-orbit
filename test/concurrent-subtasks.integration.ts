@@ -135,7 +135,7 @@ test("beginAttempt admits concurrent independent subtasks and serializes conflic
   const user = await createUser({
     username: `user-${Date.now()}`,
     password: "password12345",
-    role: "member",
+    role: "dev",
   });
   const key = `conc-test-${Date.now()}`;
   const def = await definitions.create({
@@ -322,7 +322,7 @@ test("prepareWorkspace gives each subtask its own worktree and integration merge
   const user = await createUser({
     username: `sub-user-${stamp}`,
     password: "password12345",
-    role: "member",
+    role: "dev",
   });
   await setRepositoryAccess(repo, user.id, "write", admin.id);
   const key = `subprep-def-${stamp}`;

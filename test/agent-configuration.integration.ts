@@ -43,7 +43,7 @@ test("new runs capture updated defaults while existing runs retain their routing
   const owner = await createUser({
     username: "configuration-owner",
     password: "local-test-password",
-    role: "member",
+    role: "dev",
   });
   await definitions.create({
     key: "configuration-snapshot",
@@ -233,7 +233,7 @@ test("effort_derivation follows the administrator switch on load and is never pe
     const owner = await createUser({
       username: "effort-derivation-owner",
       password: "local-test-password",
-      role: "member",
+      role: "dev",
     });
     await definitions.create({
       key: "effort-derivation-snapshot",

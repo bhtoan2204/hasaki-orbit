@@ -34,7 +34,7 @@ before(async () => {
   await migrate();
   await registerInstance();
   ownerId = (
-    await createUser({ username: "deleg-owner", password: "deleg-test-password", role: "member" })
+    await createUser({ username: "deleg-owner", password: "deleg-test-password", role: "dev" })
   ).id;
   setHandoffReadinessForTests(async () => ({ ok: true, quota: "unknown", cost: "unknown" }));
   registerExecutor("agent", {

@@ -107,7 +107,7 @@ try {
             months.push(`${url.searchParams.get("year")}-${url.searchParams.get("month")}`);
           const body =
             url.pathname === "/api/auth/me"
-              ? { user: { id: 1, username: "smoke", role: "member" }, csrf: "test" }
+              ? { user: { id: 1, username: "smoke", role: "dev" }, csrf: "test" }
               : url.pathname === "/api/timesheet"
                 ? connected
                   ? sheet

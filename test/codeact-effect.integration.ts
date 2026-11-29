@@ -31,7 +31,7 @@ before(async () => {
   user = await createUser({
     username: `effect-${Date.now()}`,
     password: "effect-pass",
-    role: "member",
+    role: "dev",
   });
   setCodeActLauncherForTests(async (node, args) => ({
     command: node,

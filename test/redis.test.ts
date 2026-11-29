@@ -65,7 +65,7 @@ test("without Redis, and with an unreachable one, every call is an immediate mis
 
 test("sessions: a lookup is shared between instances and a revocation removes the shared entry at once", async (t) => {
   if (skip) return t.skip(skip);
-  const user = { id: 41, username: "a", role: "member", active: true, csrf: "c" };
+  const user = { id: 41, username: "a", role: "dev", active: true, csrf: "c" };
   const expires = Date.now() + 3_600_000;
   shareSession("hash-1", 41, expires, user);
   shareSession("hash-2", 41, expires, user);

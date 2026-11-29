@@ -92,12 +92,12 @@ before(async () => {
   a = await createUser({
     username: `cmp-a-${Date.now()}`,
     password: "compose-pass",
-    role: "member",
+    role: "dev",
   });
   b = await createUser({
     username: `cmp-b-${Date.now()}`,
     password: "compose-pass",
-    role: "member",
+    role: "dev",
   });
   repo(GO_REPO, {
     "refund/refund.go":

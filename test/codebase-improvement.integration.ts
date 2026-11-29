@@ -101,7 +101,7 @@ before(async () => {
   await shareAllRepositoriesForTests();
   await seedTemplates();
   ownerId = (
-    await createUser({ username: "codebase-improve", password: "test-password", role: "member" })
+    await createUser({ username: "codebase-improve", password: "test-password", role: "dev" })
   ).id;
   root = mkdtempSync(join(tmpdir(), "codebase-improve-"));
   const primary = join(config.reposRoot, repo),

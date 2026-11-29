@@ -87,7 +87,7 @@ async function user(tag: string): Promise<Actor> {
   const u = await createUser({
     username: `taint-${tag}-${Date.now()}`,
     password: "local-test-password",
-    role: "member",
+    role: "dev",
   });
   await execution.run({ userId: u.id, kind: "user" }, () => setKafkaCookie("SESSION=qc-session"));
   return { id: u.id, username: u.username, role: u.role as Actor["role"], active: u.active };

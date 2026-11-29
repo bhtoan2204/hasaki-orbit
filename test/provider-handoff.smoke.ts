@@ -24,7 +24,7 @@ await createUser({
 const owner = await createUser({
   username: "handoff-smoke",
   password: "handoff-password",
-  role: "member",
+  role: "dev",
 });
 await definitions.create({
   key: "handoff-smoke",

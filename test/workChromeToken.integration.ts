@@ -11,12 +11,12 @@ test("verified candidate belongs only to actor; failed and cancelled candidates 
   const a = await createUser({
     username: "chrome-a",
     password: "isolated-test-password",
-    role: "member",
+    role: "dev",
   });
   const b = await createUser({
     username: "chrome-b",
     password: "isolated-test-password",
-    role: "member",
+    role: "dev",
   });
   const previous = globalThis.fetch;
   const expiry = Math.floor(Date.now() / 1000) + 3600;

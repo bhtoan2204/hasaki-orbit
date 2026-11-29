@@ -27,7 +27,9 @@ import {
   setSessionCookie,
 } from "../auth/sessions.ts";
 import { setPassword } from "../auth/users.ts";
-import { wantsSupport } from "../authz/access.ts";
+import { audit, wantsSupport } from "../authz/access.ts";
+import { capabilitiesOf, requireCapability } from "../authz/roles.ts";
+import { capabilityForRoute } from "../authz/routeCapabilities.ts";
 import { artifactResponseHeaders } from "./artifactResponse.ts";
 import { compress, compressedStatic, COMPRESS_MIN_BYTES, pickEncoding } from "./compression.ts";
 import { count, observe } from "../runtimeMetrics.ts";
@@ -147,6 +149,18 @@ async function serveStatic(url: URL, req: IncomingMessage, res: ServerResponse) 
     .writeHead(503, { "Content-Type": "text/plain; charset=utf-8" })
     .end("UI not built yet: run `npm run build` (npm start does it automatically).");
   return true;
+}
+
+/**
+ * Every successful change made through the API leaves who did it and when (the request body is never recorded).
+ * Sign-in has login_attempts and chat traffic its own operation records; a failed audit write is logged, not returned:
+ * the change is already committed.
+ */
+async function auditWrite(actorId: number, method: string, path: string) {
+  if (/^\/api\/(chat|auth)(\/|$)/.test(path)) return;
+  await audit(actorId, "api.write", "route", `${method} ${path}`).catch(
+    ignoreError("http.audit_write"),
+  );
 }
 
 function isFile(path: string) {
@@ -333,7 +347,12 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
       const result = await login(body.username, body.password, req);
       setSessionCookie(res, req, result.token);
       return send(res, 200, {
-        user: { id: result.user.id, username: result.user.username, role: result.user.role },
+        user: {
+          id: result.user.id,
+          username: result.user.username,
+          role: result.user.role,
+          capabilities: capabilitiesOf(result.user.role),
+        },
         csrf: result.user.csrf,
       });
     }
@@ -354,7 +373,12 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
 
     if (key === "GET /api/auth/me")
       return send(res, 200, {
-        user: { id: actor.id, username: actor.username, role: actor.role },
+        user: {
+          id: actor.id,
+          username: actor.username,
+          role: actor.role,
+          capabilities: capabilitiesOf(actor.role),
+        },
         csrf: actor.csrf,
       });
     if (key === "POST /api/auth/logout") {
@@ -365,6 +389,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
     if (key === "POST /api/auth/password") {
       const body = parseBody(PasswordBody, await readObject(req, bodyLimitFor(url.pathname)));
       await setPassword(actor.id, body.password);
+      await audit(actor.id, "user.password.change", "user", String(actor.id));
       await logout(req);
       clearSessionCookie(res, req);
       return send(res, 200, { ok: true });
@@ -477,6 +502,8 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
       const flightKey = `${actor.id} ${url.pathname}${url.search}`;
       const shared = method === "GET" ? getFlights.join(flightKey, disconnected.signal) : null;
       try {
+        const needed = capabilityForRoute(method, url.pathname);
+        if (needed) requireCapability(actor, needed);
         const ctx = {
           p: m.slice(1).map((s) => decodeURIComponent(s ?? "")),
           body,
@@ -494,6 +521,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
         const routeStarted = performance.now();
         const out = method === "GET" ? await singleflight(flightKey, execute) : await execute();
         observe("http.route_ms", performance.now() - routeStarted);
+        if (method !== "GET") await auditWrite(actor.id, method, url.pathname);
         if (claim) await claim.finish(200, out ?? null);
         return await sendResult(req, res, out ?? null);
       } catch (e) {

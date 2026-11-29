@@ -29,7 +29,7 @@ async function owner() {
   const u = await createUser({
     username: `findings-${Date.now()}-${n++}`,
     password: "secret-password-1",
-    role: "member",
+    role: "dev",
   });
   return u.id;
 }

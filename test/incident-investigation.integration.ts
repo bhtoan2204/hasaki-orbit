@@ -148,7 +148,7 @@ before(async () => {
   owner = await createUser({
     username: `inc-${Date.now()}`,
     password: "incident-pass",
-    role: "member",
+    role: "dev",
   });
   const repoRoot = join(config.reposRoot, REPO);
   mkdirSync(join(repoRoot, "provider"), { recursive: true });

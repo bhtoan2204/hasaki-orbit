@@ -100,7 +100,7 @@ try {
         const method = route.request().method();
         let body: unknown = [];
         if (path === "/api/auth/me")
-          body = { user: { id: 1, username: "smoke", role: "member" }, csrf: "test" };
+          body = { user: { id: 1, username: "smoke", role: "dev" }, csrf: "test" };
         else if (path === "/api/work-items/42") {
           if (method !== "GET") {
             const update = route.request().postDataJSON();

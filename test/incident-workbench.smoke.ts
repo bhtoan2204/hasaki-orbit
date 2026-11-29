@@ -281,7 +281,7 @@ try {
           return reply({ error: "unexpected" }, 400);
         }
         if (path === "/api/auth/me")
-          return reply({ user: { id: 1, username: "smoke", role: "member" }, csrf: "test" });
+          return reply({ user: { id: 1, username: "smoke", role: "dev" }, csrf: "test" });
         if (path === "/api/prod-errors") return reply(list);
         if (path === `/api/prod-errors/${FP}/workbench`)
           return reply(++gets === 1 ? running : done);

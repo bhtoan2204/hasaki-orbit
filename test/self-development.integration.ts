@@ -55,12 +55,12 @@ test("self-development registers GitHub, isolates the live tree and stays recove
     const member = await createUser({
       username: `sd-member-${stamp}`,
       password: "pw-12345678",
-      role: "member",
+      role: "dev",
     });
     const stranger = await createUser({
       username: `sd-stranger-${stamp}`,
       password: "pw-12345678",
-      role: "member",
+      role: "dev",
     });
     const repo = (await repositories.upsert(`platform-self-${stamp}`, {
       repository_url: "https://github.com/bhtoan2204/hasaki-agentic-engineering-platform",

@@ -131,7 +131,7 @@ try {
         const path = new URL(route.request().url()).pathname;
         const body =
           path === "/api/auth/me"
-            ? { user: { id: 1, username: "smoke", role: "member" }, csrf: "test" }
+            ? { user: { id: 1, username: "smoke", role: "dev" }, csrf: "test" }
             : path === "/api/prod-errors"
               ? data
               : [];

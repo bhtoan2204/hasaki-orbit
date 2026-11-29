@@ -37,7 +37,7 @@ before(async () => {
     await createUser({
       username: "shared-schema",
       password: "shared-schema-password",
-      role: "member",
+      role: "dev",
     })
   ).id;
 });

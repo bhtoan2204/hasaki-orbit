@@ -10,6 +10,8 @@ export function DbCard({
   onTest,
   onEdit,
   onDelete,
+  onLogin,
+  onLogout,
 }: {
   d: DbInfo;
   state: DbState;
@@ -17,6 +19,8 @@ export function DbCard({
   onTest: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onLogin: () => void;
+  onLogout: () => void;
 }) {
   const { t } = useI18n();
   const when = (v?: string | null) => (v ? t("common.ago", { when: ago(v) }) : "");
@@ -74,29 +78,39 @@ export function DbCard({
           {isAdmin && d.last_error && <code>{d.last_error}</code>}
         </div>
       )}
-      {isAdmin && d.has_password === false && state !== "failed" && (
-        <div className="ig-db-warn small">{t("ig.db.noPassword")}</div>
-      )}
+      {d.has_password === false && <div className="ig-db-warn small">{t("ig.db.noPassword")}</div>}
       {isAdmin && d.last_can_write && <div className="ig-db-warn small">{t("ig.db.canWrite")}</div>}
-      {isAdmin && (
-        <footer className="ig-db-actions">
-          <button
-            type="button"
-            className="sm ghost"
-            onClick={onTest}
-            disabled={state === "checking"}
-          >
-            <RefreshCw size={13} className={state === "checking" ? "ig-spin" : undefined} />{" "}
-            {t("ig.db.test")}
-          </button>
-          <button type="button" className="sm ghost" onClick={onEdit}>
-            {t("common.edit")}
-          </button>
-          <button type="button" className="sm ghost" onClick={onDelete}>
-            {t("common.delete")}
-          </button>
-        </footer>
-      )}
+      <footer className="ig-db-actions">
+        <button type="button" className="sm ghost" onClick={onLogin}>
+          {t(d.has_password ? "ig.db.loginChange" : "ig.db.loginAdd")}
+        </button>
+        {d.has_password && (
+          <>
+            <button
+              type="button"
+              className="sm ghost"
+              onClick={onTest}
+              disabled={state === "checking"}
+            >
+              <RefreshCw size={13} className={state === "checking" ? "ig-spin" : undefined} />{" "}
+              {t("ig.db.test")}
+            </button>
+            <button type="button" className="sm ghost" onClick={onLogout}>
+              {t("ig.db.loginRemove")}
+            </button>
+          </>
+        )}
+        {isAdmin && (
+          <>
+            <button type="button" className="sm ghost" onClick={onEdit}>
+              {t("common.edit")}
+            </button>
+            <button type="button" className="sm ghost" onClick={onDelete}>
+              {t("common.delete")}
+            </button>
+          </>
+        )}
+      </footer>
     </article>
   );
 }

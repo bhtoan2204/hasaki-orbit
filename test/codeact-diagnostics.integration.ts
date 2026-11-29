@@ -36,7 +36,7 @@ before(async () => {
   owner = await createUser({
     username: `diag-o-${Date.now()}`,
     password: "diagnostics-pass",
-    role: "member",
+    role: "dev",
   });
   registerIntegrationTool({
     name: "diag.traces",

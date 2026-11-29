@@ -364,7 +364,12 @@ async function finish(
 ) {
   const row = await one<OperationRow>(
     pool,
-    "UPDATE chat_operations SET status = $2, result = $3, error = $4, finished_at = now() WHERE id = $1 RETURNING *",
+    // A secret written to Vault is needed only until the operation ran (or was refused): it does not stay in the row.
+    `UPDATE chat_operations SET status = $2, result = $3, error = $4, finished_at = now(),
+            arguments = CASE WHEN tool = 'vault.set_key' AND arguments::jsonb ? 'value'
+                             THEN jsonb_set(arguments::jsonb, '{value}', '"[removed after the operation finished]"')::json
+                             ELSE arguments END
+      WHERE id = $1 RETURNING *`,
     [
       op.id,
       status,

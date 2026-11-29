@@ -159,7 +159,7 @@ before(async () => {
   owner = await createUser({
     username: "tg-owner",
     password: "telegram-test-password",
-    role: "member",
+    role: "dev",
   });
   other = await createUser({
     username: "tg-admin",
@@ -234,7 +234,7 @@ test("explicit binding is hashed, private, single-use, expiring and unique acros
   const third = await createUser({
     username: "tg-third",
     password: "telegram-test-password",
-    role: "member",
+    role: "dev",
   });
   const link = await createBinding(third.id),
     start = new URL(link.url).searchParams.get("start")!;
@@ -855,7 +855,7 @@ test("HTTP binding/preferences remain session-and-CSRF scoped and never expose t
   const status = await (await fetch(base + "/api/integrations/telegram", { headers })).json();
   assert.ok(!JSON.stringify(status).includes(TOKEN));
   assert.equal(status.binding.telegram_user_id, "101");
-  assert.equal(status.canManage, true, "everyone manages the bot of their own instance");
+  assert.equal(status.canManage, false, "only an administrator manages the shared bot");
   assert.equal(
     (
       await fetch(base + "/api/integrations/telegram/preferences", {
@@ -1120,7 +1120,7 @@ test("administrators switch the receiver on/off from the UI; other instances fol
     assert.equal(await refreshTelegramSettings(), true);
     assert.equal(config.telegram.mode, "off");
     assert.equal(telegramModeSource(), "platform");
-    // HTTP: every person manages the bot of their own instance, so a member may change it too.
+    // HTTP: the bot carries every user's approvals and answers, so only an administrator changes it.
     const login = await fetch(base + "/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1137,8 +1137,21 @@ test("administrators switch the receiver on/off from the UI; other instances fol
       headers,
       body: JSON.stringify({ mode: "off" }),
     });
-    assert.equal(member.status, 200);
-    assert.equal(config.telegram.mode, "off", "a member changes the mode of this instance");
+    assert.equal(member.status, 403);
+    for (const path of ["", "/chats", "/clear"])
+      assert.equal(
+        (
+          await fetch(base + "/api/integrations/telegram" + path, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({}),
+          })
+        ).status,
+        403,
+        path,
+      );
+    const mine = await (await fetch(base + "/api/integrations/telegram", { headers })).json();
+    assert.equal(mine.canManage, false);
   } finally {
     await q(pool, "DELETE FROM settings WHERE key = $1", [`telegram_mode:${config.instanceId}`]);
     await refreshTelegramSettings(); // re-applies the startup (env) credentials: restore the test bot below

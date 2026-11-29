@@ -260,7 +260,7 @@ test("revert appends version and audit excludes other owners' private keys and c
   const owner = await createUser({
     username: "audit-owner",
     password: "audit-pass-123",
-    role: "member",
+    role: "dev",
   });
   await knowledge.create({
     key: "audit-private-secret-key",
@@ -538,7 +538,7 @@ test("live phase reports blocked evidence before access and names unregistered r
   const member = await createUser({
     username: "live-eval-member",
     password: "live-eval-pass-123",
-    role: "member",
+    role: "dev",
   });
   await repositories.upsert("live-eval-private", { description: "private" });
   await pool.query("UPDATE repositories SET shared_access='none' WHERE name='live-eval-private'");

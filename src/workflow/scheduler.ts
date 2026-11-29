@@ -1,3 +1,5 @@
+import { can, denied, roleOfUser } from "../authz/roles.ts";
+import type { Untyped } from "../untyped.ts";
 import {
   attachWorkspace,
   findReplayResult,
@@ -205,6 +207,7 @@ export async function claimJob(
            AND (r.status NOT IN ('PAUSED', 'CANCELED', 'PENDING') OR (r.status = 'PAUSED' AND j2.force))
            AND ($3::text[] IS NULL OR s.type = ANY($3))
            AND r.worker_instance = $4
+           AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = r.owner_id AND NOT u.active)
            AND NOT EXISTS (SELECT 1 FROM platform_instances i WHERE i.instance_id = $4 AND (i.session_id <> $5 OR i.stopped_at IS NOT NULL))
          ORDER BY j2.available_at, j2.id
          FOR UPDATE OF j2 SKIP LOCKED LIMIT 1)
@@ -237,11 +240,20 @@ export async function claimJob(
   return job;
 }
 
-/** What the workers are doing right now (for "why is my step waiting?" in the UI). */
-export async function schedulerStatus() {
+/**
+ * What the workers are doing right now (for "why is my step waiting?" in the UI). With a viewer, jobs of other users'
+ * runs keep their place in the queue but lose what identifies the run (id, title, step).
+ */
+export async function schedulerStatus(viewerId?: number) {
+  const scoped = (rows: Untyped[]): Untyped[] =>
+    rows.map(({ owner_id, ...row }) =>
+      viewerId == null || (owner_id != null && Number(owner_id) === viewerId)
+        ? row
+        : { ...row, run_id: null, run_title: null, step_key: null, step_name: null, foreign: true },
+    );
   const running = await q(
     pool,
-    `SELECT j.id AS job_id, j.run_id, r.title AS run_title, s.key AS step_key, s.name AS step_name, s.type AS step_type, j.lease_owner,
+    `SELECT j.id AS job_id, j.run_id, r.owner_id, r.title AS run_title, s.key AS step_key, s.name AS step_name, s.type AS step_type, j.lease_owner,
             a.started_at, extract(epoch FROM now() - a.started_at)::int AS running_seconds
        FROM workflow_jobs j JOIN workflow_steps s ON s.id = j.step_id JOIN workflow_runs r ON r.id = j.run_id
        LEFT JOIN workflow_step_attempts a ON a.job_id = j.id AND a.status = 'RUNNING'
@@ -249,7 +261,7 @@ export async function schedulerStatus() {
   );
   const queued = await q(
     pool,
-    `SELECT j.id AS job_id, j.run_id, s.key AS step_key, s.type AS step_type, j.available_at, r.worker_instance
+    `SELECT j.id AS job_id, j.run_id, r.owner_id, s.key AS step_key, s.type AS step_type, j.available_at, r.worker_instance
        FROM workflow_jobs j JOIN workflow_steps s ON s.id = j.step_id JOIN workflow_runs r ON r.id = j.run_id
       WHERE j.status = 'queued' AND r.status NOT IN ('PAUSED', 'CANCELED', 'PENDING') ORDER BY j.available_at, j.id`,
   );
@@ -258,8 +270,8 @@ export async function schedulerStatus() {
     workers: config.scheduler.workers,
     light_workers: config.scheduler.lightWorkers ?? 1,
     light_step_types: LIGHT_STEP_TYPES,
-    running,
-    queued,
+    running: scoped(running),
+    queued: scoped(queued),
   };
 }
 
@@ -342,7 +354,15 @@ async function runJob(
     const scope = await execution.run({ userId: ownerId, runId: begun.run.id, kind: "run" }, () =>
       enforceRunRepositoryAccess(begun.run),
     );
-    if (scope.blocked.length) {
+    if (begun.step.type === "coding_agent" && !can(await roleOfUser(ownerId), "workflows.coding")) {
+      // The role may have changed after the run was created: the agent stops where the person would.
+      result = {
+        kind: "failed",
+        error: denied(await roleOfUser(ownerId), "workflows.coding"),
+        retryable: false,
+        details: { code: "role_capability_missing", capability: "workflows.coding" },
+      };
+    } else if (scope.blocked.length) {
       result = {
         kind: "failed",
         error: `Repository access revoked for the run owner: ${scope.blocked.join(", ")}. Ask an admin to restore access, then retry the step.`,

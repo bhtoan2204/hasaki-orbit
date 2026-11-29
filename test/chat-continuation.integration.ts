@@ -49,7 +49,7 @@ before(async () => {
   const u = await createUser({
     username: `chat-cont-${Date.now()}`,
     password: "local-test-password",
-    role: "member",
+    role: "dev",
   });
   owner = { id: u.id, username: u.username, role: u.role as Actor["role"], active: u.active };
 });

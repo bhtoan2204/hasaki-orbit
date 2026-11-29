@@ -110,12 +110,12 @@ test("valid requests keep their response shape", async () => {
   const created = await post("/api/users", {
     username: "validation-member",
     password: "a-long-enough-password",
-    role: "member",
+    role: "dev",
   });
   assert.equal(created.status, 200);
   const user = await created.json();
   assert.equal(user.username, "validation-member");
-  assert.equal(user.role, "member");
+  assert.equal(user.role, "dev");
 
   // The wrong-credentials path still answers 401 with the same message (and a missing password defaults to "").
   const bad = await post("/api/auth/login", { username: "nobody" }, {});

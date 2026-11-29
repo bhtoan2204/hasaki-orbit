@@ -48,7 +48,7 @@ before(async () => {
   await seedTemplates();
   await seedKnowledge();
   await createUser({ username: "repo-admin", password: "repo-admin-password", role: "admin" });
-  await createUser({ username: "repo-member", password: "repo-member-password", role: "member" });
+  await createUser({ username: "repo-member", password: "repo-member-password", role: "dev" });
   server = createServer(handle);
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

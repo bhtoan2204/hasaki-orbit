@@ -371,15 +371,21 @@ export const runRoutes: Route[] = [
   [
     "POST",
     /^\/api\/runs\/(\d+)\/steps\/([a-z0-9_-]+)\/approve$/,
-    async (c) => (
-      await requireRun(c.actor, num(c.p[0]), support(c)),
-      approveStep(num(c.p[0]), c.p[1], {
+    async (c) => {
+      await requireRun(c.actor, num(c.p[0]), support(c));
+      const out = await approveStep(num(c.p[0]), c.p[1], {
         comment: c.body.comment,
         by: c.actor.username,
         repositories: c.body.repositories,
         data: c.body.data,
         subject: typeof c.body.subject === "string" ? c.body.subject : undefined,
-      })
-    ),
+      });
+      // Who decided, on whose run: an administrator deciding for someone is told apart from the owner deciding.
+      await audit(c.actor.id, "run.step.approve", "run", c.p[0], {
+        step: c.p[1],
+        on_behalf: support(c),
+      });
+      return out;
+    },
   ],
 ];

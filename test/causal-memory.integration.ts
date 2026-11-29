@@ -121,10 +121,10 @@ before(async () => {
   await registerInstance();
   await shareAllRepositoriesForTests();
   alice = (
-    await createUser({ username: "causal-alice", password: "causal-test-password", role: "member" })
+    await createUser({ username: "causal-alice", password: "causal-test-password", role: "dev" })
   ).id;
   bob = (
-    await createUser({ username: "causal-bob", password: "causal-test-password", role: "member" })
+    await createUser({ username: "causal-bob", password: "causal-test-password", role: "dev" })
   ).id;
   root = join(config.reposRoot, REPO);
   mkdirSync(root, { recursive: true });

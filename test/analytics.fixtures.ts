@@ -13,12 +13,12 @@ export async function analyticsFixtures() {
   const owner = await createUser({
     username: "analytics-a",
     password: "analytics-password",
-    role: "member",
+    role: "dev",
   });
   const other = await createUser({
     username: "analytics-b",
     password: "analytics-password",
-    role: "member",
+    role: "dev",
   });
   const admin = await createUser({
     username: "analytics-admin",

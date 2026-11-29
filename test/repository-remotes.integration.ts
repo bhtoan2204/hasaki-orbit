@@ -79,7 +79,7 @@ before(async () => {
   platformGo = await startPlatformGo();
   await shareAllRepositoriesForTests();
   userA = (await createUser({ username: "remote-a", password: "password-a", role: "admin" })).id;
-  userB = (await createUser({ username: "remote-b", password: "password-b", role: "member" })).id;
+  userB = (await createUser({ username: "remote-b", password: "password-b", role: "dev" })).id;
   await putUserSecret(userA, "bitbucket_user", "person@example.com");
   await putUserSecret(userA, "bitbucket_token", "private-token-a");
   mkdirSync(source);

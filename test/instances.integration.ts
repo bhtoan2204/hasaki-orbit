@@ -599,7 +599,7 @@ test("personal session memory and encrypted storage never cross authenticated ac
   const owner = await ensureTestOwner();
   const other = (await one(
     pool,
-    "INSERT INTO users (username, password_hash, role) VALUES ('other-session-user', 'unused', 'member') RETURNING id",
+    "INSERT INTO users (username, password_hash, role) VALUES ('other-session-user', 'unused', 'dev') RETURNING id",
   ))!.id;
   const session = new PersonalSession<{ value: string }>();
   await execution.run({ userId: owner, kind: "user" }, async () => {

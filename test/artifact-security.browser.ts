@@ -41,9 +41,9 @@ async function login(username: string) {
 before(async () => {
   await seedTemplates();
   ownerId = (
-    await createUser({ username: "artifactowner", password: "fixture-password", role: "member" })
+    await createUser({ username: "artifactowner", password: "fixture-password", role: "dev" })
   ).id;
-  await createUser({ username: "artifactother", password: "fixture-password", role: "member" });
+  await createUser({ username: "artifactother", password: "fixture-password", role: "dev" });
   await createUser({ username: "artifactsupport", password: "fixture-password", role: "admin" });
   const run = await startRun({
     definitionKey: "bug-investigation",

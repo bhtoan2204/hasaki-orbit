@@ -56,6 +56,8 @@ type Form = {
   routing: { sensitiveProviders: string[] };
   hasakiWork: { pollMinutes: number; autoPick: boolean; autoWorkflow: string };
   features: Record<FeatureId, boolean>;
+  /** Role matrix: what dev, tester and ba may do (the admin role always may). */
+  roles: Record<string, Record<string, boolean>>;
   sharedResults: Record<string, number | boolean>;
   memoryAging: Record<string, number | boolean>;
   retention: Record<string, number | string>;
@@ -96,6 +98,18 @@ const NUMBERS = {
   ],
 } as const;
 const ENDPOINTS = ["argocd", "vault", "kafka", "splunk", "hasakiWorkApi", "hasakiWorkWeb"] as const;
+const ROLE_COLUMNS = ["dev", "tester", "ba"] as const;
+const ROLE_CAPABILITIES = [
+  "workflows.readonly",
+  "workflows.coding",
+  "pr.merge",
+  "qc.tools",
+  "observability",
+  "ops.write",
+  "workflows.edit",
+  "insights",
+  "runs.approve",
+] as const;
 const FEATURES = ["codeAct", "lsp", "radar", "semanticRetrieval", "effortDerivation"] as const;
 type FeatureId = (typeof FEATURES)[number];
 type View = { effective: Form; saved: Partial<Record<keyof Form, unknown>> };
@@ -109,6 +123,7 @@ type SectionId =
   | "scheduler"
   | "routing"
   | "features"
+  | "roles"
   | "sharedResults"
   | "memoryAging"
   | "retention"
@@ -125,6 +140,7 @@ const SECTIONS: Array<{ id: SectionId; icon: LucideIcon; keys: Array<keyof Form>
     keys: ["fileBaseUrl", "relatedProjects", "bitbucketAccess", "signozAllowedHosts"],
   },
   { id: "features", icon: ToggleRight, keys: ["features"] },
+  { id: "roles", icon: ShieldCheck, keys: ["roles"] },
   { id: "sharedResults", icon: Share2, keys: ["sharedResults"] },
   { id: "memoryAging", icon: Hourglass, keys: ["memoryAging"] },
   { id: "retention", icon: Archive, keys: ["retention"] },
@@ -150,6 +166,7 @@ function fromEffective(e: Form): Form {
     routing: { sensitiveProviders: [...e.routing.sensitiveProviders] },
     hasakiWork: { ...e.hasakiWork },
     features: { ...e.features },
+    roles: Object.fromEntries(Object.entries(e.roles ?? {}).map(([r, caps]) => [r, { ...caps }])),
     sharedResults: { ...e.sharedResults },
     memoryAging: { ...e.memoryAging },
     retention: { ...e.retention },
@@ -721,6 +738,63 @@ export function SettingsPage() {
                   ))}
                 </div>
               </>,
+            )}
+
+            {section(
+              "roles",
+              <>
+                <p className="muted small">{t("set.roles.hint")}</p>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("set.roles.capability")}</th>
+                        <th scope="col">{t("auth.role.admin")}</th>
+                        {ROLE_COLUMNS.map((r) => (
+                          <th scope="col" key={r}>
+                            {t(`auth.role.${r}`)}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ROLE_CAPABILITIES.map((cap) => (
+                        <tr key={cap}>
+                          <th scope="row">{t(`set.cap.${cap}`)}</th>
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked
+                              disabled
+                              aria-label={t("auth.role.admin")}
+                            />
+                          </td>
+                          {ROLE_COLUMNS.map((r) => (
+                            <td key={r}>
+                              <input
+                                type="checkbox"
+                                checked={!!form.roles[r]?.[cap]}
+                                aria-label={`${t(`auth.role.${r}`)} · ${t(`set.cap.${cap}`)}`}
+                                onChange={(e) =>
+                                  set({
+                                    roles: {
+                                      ...form.roles,
+                                      [r]: { ...form.roles[r], [cap]: e.target.checked },
+                                    },
+                                  })
+                                }
+                              />
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>,
+              <span className="set-flag is-warn" title={t("set.endpoints.confirmHint")}>
+                {t("set.endpoints.confirm")}
+              </span>,
             )}
 
             {section(

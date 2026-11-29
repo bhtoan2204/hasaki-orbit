@@ -70,7 +70,7 @@ before(async () => {
     await createUser({
       username: `sem-other-${tag}`,
       password: "local-test-password",
-      role: "member",
+      role: "dev",
     })
   ).id;
   const doc = async (name: string, x: Partial<Parameters<typeof knowledge.create>[0]>) => {

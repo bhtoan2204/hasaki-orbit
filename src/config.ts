@@ -359,6 +359,8 @@ export interface Config {
    * see OMS repos; projects linked to Payment are not pulled into OMS. Names match config.projects (case-insensitive).
    */
   relatedProjects: Record<string, string[]>;
+  /** Cells of the role matrix an administrator changed (src/authz/roles.ts holds the defaults). */
+  roles: Partial<Record<"dev" | "tester" | "ba", Record<string, boolean>>>;
   /** Prefix to turn task note_files ("task/26/10/30/...png") into a downloadable URL. Empty = don't download. */
   fileBaseUrl: string;
   bitbucket: {
@@ -1013,8 +1015,9 @@ const defaults: Config = {
     ],
   },
   relatedProjects: {},
+  roles: {},
   fileBaseUrl: "",
-  bitbucket: { workspace: "", user: "", token: "", reviewers: [] },
+  bitbucket: { allowSharedCredentials: false, workspace: "", user: "", token: "", reviewers: [] },
   github: { allowSharedCredentials: false, accessVerification: "strict", token: "" },
   gitlab: {
     instances: [{ host: "gitlab.com" }],
@@ -1394,8 +1397,10 @@ function load(): Config {
   );
   // Not operator configuration (that is Settings → Features): a provider's MCP bridge process is told by the worker
   // that started it which optional capabilities are on (bridgeCapabilityEnv). It has no database to read them from.
-  cfg.codeAct.enabled = flag("PLATFORM_BRIDGE_CODEACT", cfg.codeAct.enabled);
-  cfg.lsp.enabled = flag("PLATFORM_BRIDGE_LSP", cfg.lsp.enabled);
+  // A bridge that was told nothing offers neither: the installation default is the worker's to apply, not its own.
+  const bridge = !!process.env.PLATFORM_BROKER_SOCKET;
+  cfg.codeAct.enabled = flag("PLATFORM_BRIDGE_CODEACT", bridge ? false : cfg.codeAct.enabled);
+  cfg.lsp.enabled = flag("PLATFORM_BRIDGE_LSP", bridge ? false : cfg.lsp.enabled);
   if (process.env.PROD_SLOW_THRESHOLD_MS)
     cfg.prodErrors.slowThresholdMs = Math.max(0, Number(process.env.PROD_SLOW_THRESHOLD_MS) || 0);
   cfg.prodErrors.extraLevels = flag("PROD_ERRORS_EXTRA_LEVELS", cfg.prodErrors.extraLevels);

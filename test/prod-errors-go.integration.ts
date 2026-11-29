@@ -223,7 +223,7 @@ if (!goToolchain()) {
     member = await createUser({
       username: "scan-member",
       password: "scan-password",
-      role: "member",
+      role: "dev",
     });
     await new Promise<void>((r) => splunkServer.listen(0, "127.0.0.1", r));
     await new Promise<void>((r) => signozServer.listen(0, "127.0.0.1", r));
@@ -493,7 +493,7 @@ if (!goToolchain()) {
         "running",
         async () => (await row(id)).status === "running" && splunk.statusCalls > 0,
       );
-      await q(pool, "UPDATE users SET role='member' WHERE id=$1", [admin.id]);
+      await q(pool, "UPDATE users SET role='dev' WHERE id=$1", [admin.id]);
       splunk.hold = false;
       const done = await finished(id);
       assert.equal(done.status, "failed");

@@ -71,14 +71,13 @@ function connection(headers: Record<string, string> = {}) {
 }
 
 let owner: Actor;
-const actor = (id: number): Actor => ({ id, role: "member" }) as Actor;
+const actor = (id: number): Actor => ({ id, role: "dev" }) as Actor;
 const runs: number[] = [];
 
 before(async () => {
   await migrate();
   owner = actor(
-    (await createUser({ username: "sse-owner", password: "sse-owner-password", role: "member" }))
-      .id,
+    (await createUser({ username: "sse-owner", password: "sse-owner-password", role: "dev" })).id,
   );
   await definitions.create({
     key: "sse-order",

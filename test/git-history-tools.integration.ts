@@ -98,7 +98,7 @@ before(async () => {
     await createUser({
       username: `hist-tools-${Date.now()}`,
       password: "history-pass",
-      role: "member",
+      role: "dev",
     })
   ).id;
 });

@@ -33,7 +33,7 @@ before(async () => {
   user = await createUser({
     username: `pair-${Date.now()}`,
     password: "pairing-pass",
-    role: "member",
+    role: "dev",
   });
   setCodeActLauncherForTests(async (node, args) => ({
     command: node,

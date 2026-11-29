@@ -13,7 +13,7 @@ test("the day-old prune keeps an in-progress key and drops a finished one", asyn
   const user = await createUser({
     username: "idem-user",
     password: "idem-password",
-    role: "member",
+    role: "dev",
   });
   const hash = createHash("sha256")
     .update(`/api/runs\n${JSON.stringify(null)}`)

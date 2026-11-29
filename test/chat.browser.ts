@@ -67,7 +67,7 @@ const streamer = async (prompt: string, opts: { onStream?: (e: unknown) => void 
 
 before(async () => {
   await migrate();
-  const u = await createUser({ username: "chat-ui", password: "chat-ui-password", role: "member" });
+  const u = await createUser({ username: "chat-ui", password: "chat-ui-password", role: "dev" });
   actor = { id: u.id, username: u.username, role: u.role, active: u.active };
   setChatProviders(Object.fromEntries(PROVIDERS.map((p) => [p, streamer])) as never);
   setChatHealthProbe(async () =>

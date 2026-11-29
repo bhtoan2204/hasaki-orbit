@@ -4,6 +4,7 @@ import { completeForRun } from "../../agent/complete.ts";
 import { pinEffortIfSupported } from "../../agent/effortDerivation.ts";
 import { advance } from "../progression.ts";
 import { EngineError, lockRun, setRunStatus, type AfterCommit } from "../mutations.ts";
+import { requireUserCapability } from "../../authz/roles.ts";
 import { collectMicroEvidence } from "../microEvidence.ts";
 import { applyOptimizationDefaults } from "../../eval/optimization.ts";
 import { resolveStepAgent } from "../../agent/stepAgent.ts";
@@ -370,6 +371,13 @@ export async function startRun(
       throw new EngineError("Requested agent provider is disabled", 400);
     const r = await resolveRunGraph(c, input);
     const { dv, wi, inputs, allowed, selected, graph } = r;
+    // The owner's role bounds the run from the start; steps and tool calls check it again as they run.
+    await requireUserCapability(
+      r.ownerId,
+      graph.steps.some((s) => s.type === "coding_agent")
+        ? "workflows.coding"
+        : "workflows.readonly",
+    );
     const autonomy = await freezeAutonomy(c, input.autonomy, r.ownerId);
     const { id } = (await one<{ id: number }>(
       c,

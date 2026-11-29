@@ -44,11 +44,10 @@ before(async () => {
   await migrate();
   await seedTemplates();
   alice = (
-    await createUser({ username: "valid-alice", password: "valid-alice-password", role: "member" })
+    await createUser({ username: "valid-alice", password: "valid-alice-password", role: "dev" })
   ).id;
-  bob = (
-    await createUser({ username: "valid-bob", password: "valid-bob-password", role: "member" })
-  ).id;
+  bob = (await createUser({ username: "valid-bob", password: "valid-bob-password", role: "dev" }))
+    .id;
   await definitions.create({
     key: "shared-validity-fixture",
     spec: {

@@ -14,6 +14,7 @@
  *     Refuses without --live and a positive --budget-usd; stops once the reported cost reaches the budget.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
+import { parseRole } from "../authz/roles.ts";
 import { join } from "node:path";
 import { pool, q, one } from "../db/pool.ts";
 import { config } from "../config.ts";
@@ -152,7 +153,7 @@ async function liveChat() {
   const actor = {
     id: user.id,
     username: user.username,
-    role: user.role as "admin" | "member",
+    role: parseRole(user.role),
     active: true,
   };
   const repeat = Number(opt("repeat") ?? 1);

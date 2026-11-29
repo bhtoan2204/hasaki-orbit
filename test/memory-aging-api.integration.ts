@@ -53,9 +53,9 @@ const as = async (name: string) => {
 before(async () => {
   await migrate();
   ownerId = (
-    await createUser({ username: NEW.owner, password: `${NEW.owner}-password`, role: "member" })
+    await createUser({ username: NEW.owner, password: `${NEW.owner}-password`, role: "dev" })
   ).id;
-  await createUser({ username: NEW.other, password: `${NEW.other}-password`, role: "member" });
+  await createUser({ username: NEW.other, password: `${NEW.other}-password`, role: "dev" });
   await createUser({ username: NEW.admin, password: `${NEW.admin}-password`, role: "admin" });
   server = createServer(handle);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

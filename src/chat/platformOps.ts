@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requireUserCapability } from "../authz/roles.ts";
 import { pool, one } from "../db/pool.ts";
 import { currentUserId } from "../auth/execution.ts";
 import { registerIntegrationTool } from "../agent/toolRegistry.ts";
@@ -126,6 +127,7 @@ export function registerPlatformOps() {
     (a) => target("approve step", a.run_id, a.step_key),
     async (a) => {
       const { userId } = await ownedRun(a.run_id);
+      await requireUserCapability(userId, "runs.approve");
       return (await engine()).approveStep(a.run_id, a.step_key, {
         comment: a.comment,
         by: await usernameOf(userId),
@@ -139,6 +141,7 @@ export function registerPlatformOps() {
     (a) => target("reject step", a.run_id, a.step_key),
     async (a) => {
       const { userId } = await ownedRun(a.run_id);
+      await requireUserCapability(userId, "runs.approve");
       return (await engine()).rejectStep(a.run_id, a.step_key, {
         comment: a.comment,
         by: await usernameOf(userId),

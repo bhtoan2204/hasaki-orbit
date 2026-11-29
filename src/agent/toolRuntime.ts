@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { can, denied, parseRole } from "../authz/roles.ts";
 import { promisify } from "node:util";
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
@@ -29,7 +30,7 @@ export async function validateToolBinding(env: PlatformToolEnv, db: Db = pool) {
   const row = await one(
     db,
     `SELECT a.effective_agent,a.run_id,a.step_id,a.status,a.fencing_token,a.generation AS attempt_generation,s.generation AS step_generation,s.type,s.current_attempt_id,s.status AS step_status,
-    r.owner_id,r.worker_instance,r.status AS run_status,r.allowed_repositories,r.inputs->>'project' AS run_project,u.active,
+    r.owner_id,r.worker_instance,r.status AS run_status,r.allowed_repositories,r.inputs->>'project' AS run_project,u.active,u.role AS owner_role,
     j.status AS job_status,j.fencing_token AS job_token,j.lease_expires_at>clock_timestamp() AS live,
     EXISTS(SELECT 1 FROM platform_instances i WHERE i.instance_id=r.worker_instance AND (i.session_id<>$2 OR i.stopped_at IS NOT NULL)) AS replaced
     FROM workflow_step_attempts a JOIN workflow_runs r ON r.id=a.run_id JOIN workflow_steps s ON s.id=a.step_id
@@ -64,6 +65,10 @@ export async function validateToolBinding(env: PlatformToolEnv, db: Db = pool) {
   if (env.policy) env.policy.allowedTools = env.attemptAllowedTools;
   if (env.mode === "coding" && row.type !== "coding_agent")
     throw new Error("Coding permission is not authorized by this workflow step");
+  // The agent never holds more than the person it works for: a role that may not change code cannot do it through a
+  // run either, whatever the workflow or the prompt says.
+  if (env.mode === "coding" && !can(parseRole(row.owner_role), "workflows.coding"))
+    throw new Error(denied(parseRole(row.owner_role), "workflows.coding"));
   if (
     env.allowed.some((r) => !row.allowed_repositories.includes(r)) ||
     env.selected.some((r) => !env.allowed.includes(r))

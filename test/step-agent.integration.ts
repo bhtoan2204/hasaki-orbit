@@ -55,12 +55,12 @@ before(async () => {
   owner = await createUser({
     username: "routing-owner",
     password: "routing-password",
-    role: "member",
+    role: "dev",
   });
   other = await createUser({
     username: "routing-other",
     password: "routing-password",
-    role: "member",
+    role: "dev",
   });
   admin = await createUser({
     username: "routing-admin",

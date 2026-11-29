@@ -77,8 +77,8 @@ before(async () => {
   await seedTemplates();
   await seedKnowledge();
   await createUser({ username: "admin", password: "admin-password", role: "admin" });
-  await createUser({ username: "membera", password: "member-a-password", role: "member" });
-  await createUser({ username: "memberb", password: "member-b-password", role: "member" });
+  await createUser({ username: "membera", password: "member-a-password", role: "dev" });
+  await createUser({ username: "memberb", password: "member-b-password", role: "dev" });
   server = createServer(handle);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const addr = server.address();
@@ -301,12 +301,18 @@ test("shared templates are usable by members and writable only by an admin", asy
       .status,
     403,
   );
-  const cloned = await a.call("/api/workflows/bug-investigation/clone", {});
-  assert.equal(cloned.status, 200);
-  assert.equal(
-    cloned.body.owner_id,
-    (await one<{ id: number }>(pool, "SELECT id FROM users WHERE username = 'membera'"))!.id,
-  );
+  // Workflow definitions are an administrator's to change (role capability workflows.edit), private copies included.
+  assert.equal((await a.call("/api/workflows/bug-investigation/clone", {})).status, 403);
+  const clonedByAdmin = await admin.call("/api/workflows/bug-investigation/clone", {});
+  assert.equal(clonedByAdmin.status, 200, clonedByAdmin.text);
+  const cloned = {
+    body: {
+      owner_id: (await one<{ id: number }>(
+        pool,
+        "SELECT id FROM users WHERE username = 'membera'",
+      ))!.id,
+    },
+  };
   const priv = await knowledge.create({
     key: "private-note-a",
     category: "business_rule",
@@ -733,4 +739,163 @@ test("login sessions last 3 days by default (cookie Max-Age and stored expiry)",
     "SELECT extract(epoch FROM expires_at - created_at)::int AS s FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = 'membera') ORDER BY created_at DESC LIMIT 1",
   );
   assert.ok(row && Math.abs(row.s - 259200) < 60, `stored expiry ${row?.s}s`);
+});
+
+test("team guards: user management and API writes are audited, the trail is append-only, the queue hides other users' runs and a deactivated user's jobs wait", async () => {
+  const { schedulerStatus, claimJob } = await import("../src/workflow/scheduler.ts");
+  const admin = client();
+  const a = client();
+  await admin.login("admin", "admin-password");
+  await a.login("membera", "member-a-password");
+
+  // User management leaves who did what; so does any other successful change through the API.
+  const created = await admin.call("/api/users", {
+    username: "memberc",
+    password: "member-c-password",
+    role: "dev",
+  });
+  assert.equal(created.status, 200, created.text);
+  const c = client();
+  await c.login("memberc", "member-c-password");
+  const item = (await c.call("/api/work-items", { title: "C only", project: "OMS" })).body;
+  const actions = async (username: string) =>
+    (
+      await q<{ action: string; resource_id: string }>(
+        pool,
+        `SELECT a.action, a.resource_id FROM audit_log a JOIN users u ON u.id = a.actor_id
+          WHERE u.username = $1 ORDER BY a.id`,
+        [username],
+      )
+    ).map((r) => `${r.action} ${r.resource_id}`);
+  assert.ok((await actions("admin")).includes(`user.create ${created.body.id}`));
+  assert.ok((await actions("memberc")).includes("api.write POST /api/work-items"));
+
+  // The trail is evidence: no row is changed or removed.
+  await assert.rejects(
+    q(pool, "DELETE FROM audit_log WHERE action = 'user.create'"),
+    /append-only/,
+  );
+  await assert.rejects(q(pool, "UPDATE audit_log SET action = 'x'"), /append-only/);
+
+  // The queue shows that someone else holds a worker, not what their run is.
+  const run = (await c.call("/api/runs", { workflow: "bug-investigation", work_item_id: item.id }))
+    .body;
+  assert.ok(run.id, JSON.stringify(run));
+  const queuedFor = async (viewer: number) =>
+    (await schedulerStatus(viewer)).queued.filter((j) => j.run_id === run.id).length;
+  const ids = Object.fromEntries(
+    (await q<{ id: number; username: string }>(pool, "SELECT id, username FROM users")).map((u) => [
+      u.username,
+      Number(u.id),
+    ]),
+  );
+  assert.ok((await queuedFor(ids.memberc)) > 0, "the owner sees their own queued step");
+  assert.equal(await queuedFor(ids.membera), 0);
+  assert.ok(
+    (await schedulerStatus(ids.membera)).queued.some((j) => j.foreign && j.run_id === null),
+  );
+
+  // A deactivated user's queued steps are not claimed (their stored logins must not keep working for them).
+  assert.equal(
+    (await admin.call(`/api/users/${ids.memberc}/active`, { active: false })).status,
+    200,
+  );
+  assert.ok((await actions("admin")).includes(`user.deactivate ${ids.memberc}`));
+  for (let job = await claimJob("authz-worker", 60); job; job = await claimJob("authz-worker", 60))
+    assert.notEqual(Number(job.run_id), Number(run.id), "claimed a deactivated user's job");
+  await admin.call(`/api/users/${ids.memberc}/active`, { active: true });
+  const claimed = await claimJob("authz-worker", 60);
+  assert.equal(Number(claimed?.run_id), Number(run.id), "claimable again once reactivated");
+});
+
+test("roles bound the person and the agent working for them; an administrator edits the matrix and changes roles", async () => {
+  const { can, toolCapability } = await Promise.all([
+    import("../src/authz/roles.ts"),
+    import("../src/agent/toolRegistry.ts"),
+  ]).then(([r, t]) => ({ can: r.can, toolCapability: t.toolCapability }));
+  const { saveOperatorSettings, clearOperatorSettings } =
+    await import("../src/platform/operatorSettings.ts");
+  const admin = client();
+  await admin.login("admin", "admin-password");
+  for (const role of ["tester", "ba"])
+    assert.equal(
+      (
+        await admin.call("/api/users", {
+          username: `role-${role}`,
+          password: "role-password-1",
+          role,
+        })
+      ).status,
+      200,
+    );
+  const tester = client();
+  const ba = client();
+  assert.deepEqual((await tester.login("role-tester", "role-password-1")).body.user.capabilities, [
+    "workflows.readonly",
+    "qc.tools",
+    "observability",
+  ]);
+  assert.deepEqual((await ba.login("role-ba", "role-password-1")).body.user.capabilities, [
+    "workflows.readonly",
+  ]);
+
+  // A tester investigates but does not start a workflow that changes code; neither does the agent on their behalf.
+  const item = (await tester.call("/api/work-items", { title: "Tester only", project: "OMS" }))
+    .body;
+  const coding = await tester.call("/api/runs", {
+    workflow: "feature-implementation",
+    work_item_id: item.id,
+    start: false,
+  });
+  assert.equal(coding.status, 403, coding.text);
+  assert.match(coding.text, /role \(tester\) may not run workflows that change code/);
+  const readOnly = await tester.call("/api/runs", {
+    workflow: "work-item-analysis",
+    work_item_id: item.id,
+    start: false,
+  });
+  assert.equal(readOnly.status, 200, readOnly.text);
+  assert.equal(
+    (await tester.call(`/api/runs/${readOnly.body.id}/steps/discover/approve`, {})).status,
+    403,
+    "a tester does not approve steps by default",
+  );
+  assert.equal(toolCapability("vault.set_key", true), "ops.write");
+  assert.equal(toolCapability("database.query", false), "qc.tools");
+  assert.equal(toolCapability("splunk_search", false), "observability");
+  assert.equal(toolCapability("git.blame", false), null);
+  assert.equal(can("ba", "qc.tools"), false);
+
+  // Route families: a BA has no production errors and edits no workflow; the matrix is the administrator's to change.
+  assert.equal((await ba.call("/api/prod-errors")).status, 403);
+  assert.notEqual((await tester.call("/api/prod-errors")).status, 403);
+  assert.equal((await ba.call("/api/workflows", { key: "x" })).status, 403);
+  const adminId = (await one<{ id: number }>(
+    pool,
+    "SELECT id FROM users WHERE username = 'admin'",
+  ))!.id;
+  try {
+    await saveOperatorSettings({ roles: { ba: { observability: true } } }, adminId);
+    assert.notEqual((await ba.call("/api/prod-errors")).status, 403);
+    assert.equal(can("ba", "observability"), true);
+    assert.equal(can("ba", "ops.write"), false, "other cells keep their default");
+  } finally {
+    await clearOperatorSettings(adminId);
+  }
+  assert.equal((await ba.call("/api/prod-errors")).status, 403);
+
+  // Changing a role is an administrator's action, audited, and ends the user's sessions.
+  const baId = (await one<{ id: number }>(pool, "SELECT id FROM users WHERE username = 'role-ba'"))!
+    .id;
+  assert.equal((await tester.call(`/api/users/${baId}/role`, { role: "admin" })).status, 403);
+  const changed = await admin.call(`/api/users/${baId}/role`, { role: "dev" });
+  assert.deepEqual(changed.body, { ok: true, previous: "ba", role: "dev" });
+  assert.equal((await ba.call("/api/auth/me")).status, 401);
+  const log = await one<{ detail: unknown }>(
+    pool,
+    "SELECT detail FROM audit_log WHERE action = 'user.role.change' AND resource_id = $1",
+    [String(baId)],
+  );
+  assert.deepEqual(log?.detail, { previous: "ba", role: "dev" });
+  assert.equal((await admin.call(`/api/users/${adminId}/role`, { role: "dev" })).status, 400);
 });

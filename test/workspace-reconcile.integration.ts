@@ -64,12 +64,12 @@ async function scenario(status: string, opts: { sameOwner?: boolean } = {}) {
   const user = await createUser({
     username: `ws-user-${stamp}`,
     password: "password12345",
-    role: "member",
+    role: "dev",
   });
   const other = await createUser({
     username: `ws-other-${stamp}`,
     password: "password12345",
-    role: "member",
+    role: "dev",
   });
   await setRepositoryAccess(repo, user.id, "write", admin.id);
   const key = `wsrec-def-${stamp}`;

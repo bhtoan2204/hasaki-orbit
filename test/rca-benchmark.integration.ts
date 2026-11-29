@@ -30,7 +30,7 @@ before(async () => {
   user = await createUser({
     username: `rca-${Date.now()}`,
     password: "rca-bench-pass",
-    role: "member",
+    role: "dev",
   });
   setCodeActLauncherForTests(async (node, args) => ({
     command: node,

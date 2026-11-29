@@ -24,7 +24,7 @@ before(async () => {
     await createUser({
       username: "bug-followup-owner",
       password: "bug-followup-pw",
-      role: "member",
+      role: "dev",
     })
   ).id;
   await repositories.upsert(REPO, { projects: ["FUP"], default_branch: "main" });

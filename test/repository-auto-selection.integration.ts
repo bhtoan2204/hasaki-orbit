@@ -42,7 +42,7 @@ before(async () => {
     await createUser({
       username: "auto-repo-owner",
       password: "auto-repo-password",
-      role: "member",
+      role: "dev",
     })
   ).id;
   for (const name of [primary, extra, third]) {

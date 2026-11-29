@@ -161,7 +161,7 @@ test("a submission rejected by the output contract is reported as CONTRACT_INVAL
   const owner = await createUser({
     username: `eff-${Date.now()}`,
     password: "efficiency-pass",
-    role: "member",
+    role: "dev",
   });
   await definitions.create({
     key: "eff-contract",

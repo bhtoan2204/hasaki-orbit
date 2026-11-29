@@ -40,7 +40,7 @@ before(async () => {
     await createUser({
       username: "assess-tests-owner",
       password: "assess-tests-pw",
-      role: "member",
+      role: "dev",
     })
   ).id;
   const path = join(config.reposRoot, REPO);

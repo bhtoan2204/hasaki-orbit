@@ -76,7 +76,7 @@ before(async () => {
   await migrate();
   await shareAllRepositoriesForTests();
   userId = (
-    await createUser({ username: "impact-user", password: "impact-test-password", role: "member" })
+    await createUser({ username: "impact-user", password: "impact-test-password", role: "dev" })
   ).id;
   for (const [name, files] of Object.entries(REPOS)) {
     const root = join(config.reposRoot, name);

@@ -63,7 +63,7 @@ export async function investigateSchedulerAndContext(
     ownerId = Number(
       (
         await s.pool.query(
-          "INSERT INTO users (username, password_hash, role) VALUES ($1, 'fixture-no-login', 'member') RETURNING id",
+          "INSERT INTO users (username, password_hash, role) VALUES ($1, 'fixture-no-login', 'dev') RETURNING id",
           [key.slice(0, 30)],
         )
       ).rows[0].id,

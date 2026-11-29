@@ -474,7 +474,7 @@ test("access isolation: another run or another user cannot read a search or even
   );
   const other = await one(
     pool,
-    "INSERT INTO users (username, password_hash, role) VALUES ('investigator-b', $1, 'member') RETURNING id",
+    "INSERT INTO users (username, password_hash, role) VALUES ('investigator-b', $1, 'dev') RETURNING id",
     [await hashPassword("pw-investigator-b")],
   );
   const runB = await bareRun(Number(other.id));
@@ -502,7 +502,7 @@ test("access isolation: another run or another user cannot read a search or even
 test("shared service token: admin-managed, used by members only when allowed; personal credential wins", async () => {
   const other = await one(
     pool,
-    "INSERT INTO users (username, password_hash, role) VALUES ('investigator-c', $1, 'member') RETURNING id",
+    "INSERT INTO users (username, password_hash, role) VALUES ('investigator-c', $1, 'dev') RETURNING id",
     [await hashPassword("pw-investigator-c")],
   );
   await setSharedSplunkToken(GOOD);

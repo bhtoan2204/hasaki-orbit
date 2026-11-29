@@ -74,7 +74,7 @@ before(async () => {
   await shareAllRepositoriesForTests();
   await seedTemplates();
   ownerId = (
-    await createUser({ username: "contract-runtime", password: "test-password", role: "member" })
+    await createUser({ username: "contract-runtime", password: "test-password", role: "dev" })
   ).id;
   const primary = join(config.reposRoot, repo),
     origin = join(config.reposRoot, `${repo}.git`);

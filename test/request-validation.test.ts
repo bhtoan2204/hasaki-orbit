@@ -20,7 +20,7 @@ after(() => server.close());
 test('missing text fields default to the empty string, like String(body.x ?? "")', () => {
   assert.deepEqual(parseBody(LoginBody, {}), { username: "", password: "" });
   assert.equal(parseBody(TokenBody, {}).token, "");
-  assert.equal(parseBody(CreateUserBody, { username: "a", password: "b" }).role, "member");
+  assert.equal(parseBody(CreateUserBody, { username: "a", password: "b" }).role, "dev");
   assert.equal(parseBody(SetActiveBody, {}).active, true);
 });
 

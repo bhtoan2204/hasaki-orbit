@@ -79,7 +79,7 @@ async function owner(tag: string): Promise<Actor> {
   const u = await createUser({
     username: `chat-title-${tag}-${Date.now()}`,
     password: "local-test-password",
-    role: "member",
+    role: "dev",
   });
   return { id: u.id, username: u.username, role: u.role as Actor["role"], active: u.active };
 }

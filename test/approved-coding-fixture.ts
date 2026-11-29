@@ -29,7 +29,7 @@ export async function approvedCodingFixture(runId: number, key: string, maxRepai
   if (!run.owner_id) {
     const owner = (await one<{ id: number }>(
       pool,
-      "INSERT INTO users(username,password_hash,role) VALUES('transport-fixture','invalid-fixture-hash','member') ON CONFLICT(username) DO UPDATE SET active=true RETURNING id",
+      "INSERT INTO users(username,password_hash,role) VALUES('transport-fixture','invalid-fixture-hash','dev') ON CONFLICT(username) DO UPDATE SET active=true RETURNING id",
     ))!;
     await q(pool, "UPDATE workflow_runs SET owner_id=$2 WHERE id=$1", [runId, owner.id]);
   }

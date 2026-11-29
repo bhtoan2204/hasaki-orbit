@@ -9,8 +9,13 @@ export { UsersPage } from "./Users.tsx";
 export type SessionUser = {
   id: number;
   username: string;
-  role: "admin" | "member";
+  role: "admin" | "dev" | "tester" | "ba";
+  /** What this role may do right now (src/authz/roles.ts); an administrator holds every capability. */
+  capabilities?: string[];
 };
+/** Pages and actions a role does not hold are hidden; the server refuses them either way. */
+export const holds = (me: SessionUser | null | undefined, capability: string) =>
+  !!me && (me.role === "admin" || !!me.capabilities?.includes(capability));
 
 export function PasswordField({
   label,

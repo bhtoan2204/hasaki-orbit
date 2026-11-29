@@ -57,7 +57,7 @@ before(async () => {
   other = Number(
     (await one(
       pool,
-      "INSERT INTO users (username, password_hash, role) VALUES ('learn-other', 'x', 'member') RETURNING id",
+      "INSERT INTO users (username, password_hash, role) VALUES ('learn-other', 'x', 'dev') RETURNING id",
     ))!.id,
   );
   const spec = {

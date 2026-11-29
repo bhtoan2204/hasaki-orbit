@@ -92,12 +92,12 @@ before(async () => {
   owner = await createUser({
     username: `bughunt-${Date.now()}`,
     password: "bug-hunt-pass",
-    role: "member",
+    role: "dev",
   });
   other = await createUser({
     username: `bughunt-o-${Date.now()}`,
     password: "bug-hunt-pass",
-    role: "member",
+    role: "dev",
   });
   fx = await setupBugHuntFixture(root);
   ({ repo, primary, revision } = fx);
@@ -461,7 +461,7 @@ test("offline benchmark: 10 seeded scenarios, incident-investigation (A) vs bug 
   const bench = await createUser({
     username: `bughunt-bench-${Date.now()}`,
     password: "bug-hunt-pass",
-    role: "member",
+    role: "dev",
   });
   const grades: BugHuntGrade[] = [];
   for (const c of BUG_HUNT_CASES) {

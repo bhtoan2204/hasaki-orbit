@@ -25,7 +25,7 @@ export async function resolveBitbucket() {
     if (user || token) throw new Error("This account's Bitbucket credentials are incomplete");
   }
   const shared = config.bitbucket;
-  if (shared.allowSharedCredentials !== false && shared.user && shared.token)
+  if (shared.allowSharedCredentials === true && shared.user && shared.token)
     return {
       user: shared.user,
       token: shared.token,

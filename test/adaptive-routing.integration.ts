@@ -30,7 +30,7 @@ before(async () => {
     await createUser({
       username: "routing-owner",
       password: "routing-test-password",
-      role: "member",
+      role: "dev",
     })
   ).id;
   setHandoffReadinessForTests(async () => ({ ok: true, quota: "unknown", cost: "unknown" }));

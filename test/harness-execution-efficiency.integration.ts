@@ -70,7 +70,7 @@ before(async () => {
   owner = await createUser({
     username: `eff-${Date.now()}`,
     password: "efficiency-pass",
-    role: "member",
+    role: "dev",
   });
   // origin (bare) ← upstream clone pushes; primary is the platform's checkout of it.
   const origin = join(config.reposRoot, `${repo}.git`);

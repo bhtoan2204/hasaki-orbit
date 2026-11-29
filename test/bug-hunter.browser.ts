@@ -75,7 +75,7 @@ before(async () => {
   user = await createUser({
     username: "bughunt-ui",
     password: "bughunt-ui-password",
-    role: "member",
+    role: "dev",
   });
   setSharedHealthProber(async () =>
     PROVIDERS.map((provider) => ({ provider, connected: true, quota: "unknown" as const })),

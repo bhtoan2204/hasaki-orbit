@@ -233,14 +233,14 @@ test("route: only the admin path is registered and it requires an admin", async 
   const route = find("/api/admin/agent-session-storage");
   assert.ok(route);
 
-  const ctx = (role: "admin" | "member") =>
+  const ctx = (role: "admin" | "dev") =>
     ({
       actor: { id: 1, role },
       url: new URL("http://localhost/api/admin/agent-session-storage"),
       p: [],
       body: {},
     }) as unknown as Ctx;
-  await assert.rejects(async () => route[2](ctx("member")), { status: 403 });
+  await assert.rejects(async () => route[2](ctx("dev")), { status: 403 });
   const report = (await route[2](ctx("admin"))) as Awaited<
     ReturnType<typeof agentSessionStorageDiagnostics>
   >;

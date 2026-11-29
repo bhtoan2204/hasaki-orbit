@@ -79,7 +79,7 @@ before(async () => {
   other = await createUser({
     username: "eval-other",
     password: "test-eval-other-password",
-    role: "member",
+    role: "dev",
   });
   suite = await publishBuiltinSuite();
 });

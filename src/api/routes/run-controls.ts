@@ -120,14 +120,19 @@ export const runControlsRoutes: Route[] = [
   [
     "POST",
     /^\/api\/runs\/(\d+)\/steps\/([a-z0-9_-]+)\/reject$/,
-    async (c) => (
-      await requireRun(c.actor, num(c.p[0]), support(c)),
-      rejectStep(num(c.p[0]), c.p[1], {
+    async (c) => {
+      await requireRun(c.actor, num(c.p[0]), support(c));
+      const out = await rejectStep(num(c.p[0]), c.p[1], {
         comment: c.body.comment,
         by: c.actor.username,
         reexecute: c.body.reexecute,
-      })
-    ),
+      });
+      await audit(c.actor.id, "run.step.reject", "run", c.p[0], {
+        step: c.p[1],
+        on_behalf: support(c),
+      });
+      return out;
+    },
   ],
   [
     "POST",

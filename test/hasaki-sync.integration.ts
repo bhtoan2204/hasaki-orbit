@@ -17,7 +17,7 @@ before(async () => {
       await createUser({
         username: "hasaki-sync-owner",
         password: "hasaki-sync-password",
-        role: "member",
+        role: "dev",
       })
     ).id,
   );

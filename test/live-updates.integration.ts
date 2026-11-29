@@ -153,8 +153,8 @@ before(async () => {
   await seedTemplates();
   await seedKnowledge();
   await createUser({ username: "live-admin", password: "live-admin-password", role: "admin" });
-  await createUser({ username: "live-a", password: "live-a-password", role: "member" });
-  await createUser({ username: "live-b", password: "live-b-password", role: "member" });
+  await createUser({ username: "live-a", password: "live-a-password", role: "dev" });
+  await createUser({ username: "live-b", password: "live-b-password", role: "dev" });
   await startEventStream();
   server = createServer(handle);
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));

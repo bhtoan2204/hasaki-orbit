@@ -44,7 +44,7 @@ before(async () => {
     await createUser({
       username: "stack-base-owner",
       password: "stack-base-password",
-      role: "member",
+      role: "dev",
     })
   ).id;
   primary = join(config.reposRoot, REPO);

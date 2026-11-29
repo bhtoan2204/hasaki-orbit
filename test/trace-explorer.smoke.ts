@@ -174,7 +174,7 @@ try {
         );
         let body: unknown = [];
         if (path === "/api/auth/me")
-          body = { user: { id: 1, username: "smoke", role: "member" }, csrf: "test" };
+          body = { user: { id: 1, username: "smoke", role: "dev" }, csrf: "test" };
         else if (path === "/api/runs/42") body = run;
         else if (path === "/api/runs/42/trace") body = trace;
         else if (path === "/api/runs/42/logs")

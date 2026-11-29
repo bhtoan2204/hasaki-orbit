@@ -23,7 +23,7 @@ before(async () => {
   a = await createUser({
     username: "chat-stream-owner",
     password: "local-test-password",
-    role: "member",
+    role: "dev",
   });
   setChatHealthProbe(async () =>
     PROVIDERS.map((provider) => ({ provider, connected: true, quota: "unknown" as const })),

@@ -76,7 +76,7 @@ if (!live)
 const user = await createUser({
   username: `codeact-eval-${Date.now()}`,
   password: "codeact-eval",
-  role: "member",
+  role: "dev",
 });
 const suite =
   opt("--suite") === "rca" ? rcaTasks((opt("--seeds") ?? "1").split(",").map(Number)) : undefined;

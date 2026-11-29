@@ -40,8 +40,8 @@ before(async () => {
   await seedTemplates();
   for (const [u, role] of [
     ["sr-admin", "admin"],
-    ["sr-alice", "member"],
-    ["sr-bob", "member"],
+    ["sr-alice", "dev"],
+    ["sr-bob", "dev"],
   ] as const)
     ids[u] = Number((await createUser({ username: u, password: `${u}-password`, role })).id);
   scope = await installationId();

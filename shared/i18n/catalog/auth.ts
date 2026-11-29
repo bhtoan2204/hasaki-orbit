@@ -37,8 +37,11 @@ export const authMessages: Record<"vi" | "en", Record<string, string>> = {
     "auth.usernameTaken": "Tên đăng nhập này đã được sử dụng.",
     "auth.saveFailed": "Không thể lưu thay đổi. Kiểm tra thông tin và thử lại.",
     "auth.usernameHint": "3–32 ký tự: chữ cái, số, dấu chấm, gạch dưới hoặc gạch ngang.",
-    "auth.adminHint": "Quản trị viên có thể quản lý người dùng và tài nguyên dùng chung.",
-    "auth.memberHint": "Thành viên làm việc với dữ liệu của mình và tài nguyên dùng chung.",
+    "auth.roleHint.admin": "Quản trị: mọi quyền, quản lý người dùng, cấu hình và quyền repository.",
+    "auth.roleHint.dev": "Dev: chạy workflow sửa code, push, PR, merge và công cụ QC/production.",
+    "auth.roleHint.tester":
+      "Tester: workflow chỉ đọc, bug hunt, công cụ QC và lỗi production; không sửa code.",
+    "auth.roleHint.ba": "BA: work item, chat, knowledge và workflow phân tích chỉ đọc.",
     "auth.resetWarning":
       "Xác nhận đặt mật khẩu mới cho tài khoản này. Các phiên đăng nhập hiện tại sẽ bị thu hồi.",
     "auth.deactivateWarning":
@@ -70,7 +73,9 @@ export const authMessages: Record<"vi" | "en", Record<string, string>> = {
     "auth.users": "Quản lý người dùng",
     "auth.role": "Vai trò",
     "auth.role.admin": "Quản trị",
-    "auth.role.member": "Thành viên",
+    "auth.role.dev": "Dev",
+    "auth.role.tester": "Tester",
+    "auth.role.ba": "BA",
     "auth.create": "Tạo người dùng",
     "auth.deactivate": "Ngưng hoạt động",
     "auth.activate": "Kích hoạt lại",
@@ -118,8 +123,12 @@ export const authMessages: Record<"vi" | "en", Record<string, string>> = {
     "auth.usernameTaken": "This username is already taken.",
     "auth.saveFailed": "Unable to save. Check the details and try again.",
     "auth.usernameHint": "3–32 characters: letters, numbers, dots, underscores or hyphens.",
-    "auth.adminHint": "Admins can manage users and shared resources.",
-    "auth.memberHint": "Members work with their own data and shared resources.",
+    "auth.roleHint.admin": "Admin: everything, plus users, settings and repository grants.",
+    "auth.roleHint.dev":
+      "Dev: workflows that change code, push, PR, merge, QC and production tools.",
+    "auth.roleHint.tester":
+      "Tester: read-only workflows, bug hunt, QC tools and production errors; no code changes.",
+    "auth.roleHint.ba": "BA: work items, chat, knowledge and read-only analysis workflows.",
     "auth.resetWarning":
       "Confirm a new password for this account. Existing sessions will be revoked.",
     "auth.deactivateWarning":
@@ -151,7 +160,9 @@ export const authMessages: Record<"vi" | "en", Record<string, string>> = {
     "auth.users": "User management",
     "auth.role": "Role",
     "auth.role.admin": "Admin",
-    "auth.role.member": "Member",
+    "auth.role.dev": "Dev",
+    "auth.role.tester": "Tester",
+    "auth.role.ba": "BA",
     "auth.create": "Create user",
     "auth.deactivate": "Deactivate",
     "auth.activate": "Activate",

@@ -63,7 +63,7 @@ before(async () => {
   await migrate();
   await seedTemplates();
   await createUser({ username: "lat", password: "latency-password", role: "admin" });
-  await createUser({ username: "lat2", password: "latency-password", role: "member" });
+  await createUser({ username: "lat2", password: "latency-password", role: "dev" });
   server = createServer(handle);
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const a = server.address();
@@ -207,7 +207,7 @@ test("events written inside a transaction are flushed once at COMMIT, in order, 
 });
 
 test("session cache never outlives logout or deactivation in this process", async () => {
-  await createUser({ username: "lat3", password: "latency-password", role: "member" });
+  await createUser({ username: "lat3", password: "latency-password", role: "dev" });
   const c = client();
   await c.login("lat3", "latency-password");
   assert.equal((await c.call("/api/auth/me")).status, 200);

@@ -38,7 +38,7 @@ const PROVIDERS = ["claude", "cursor", "codex", "copilot"] as const;
 
 before(async () => {
   await migrate();
-  const u = await createUser({ username: "run-ui", password: "run-ui-password", role: "member" });
+  const u = await createUser({ username: "run-ui", password: "run-ui-password", role: "dev" });
   ownerId = u.id;
   setSharedHealthProber(async () =>
     PROVIDERS.map((provider) => ({ provider, connected: true, quota: "unknown" as const })),

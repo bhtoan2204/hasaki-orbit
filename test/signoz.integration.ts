@@ -540,7 +540,7 @@ test("agent tools: evidence refs, untrusted telemetry, pagination, budgets, hidd
 
   const other = await one<{ id: number }>(
     pool,
-    "INSERT INTO users (username, password_hash, role) VALUES ('signoz-member-b', $1, 'member') RETURNING id",
+    "INSERT INTO users (username, password_hash, role) VALUES ('signoz-member-b', $1, 'dev') RETURNING id",
     [await hashPassword("pw-signoz-member-b")],
   );
   const runB = await run(Number(other!.id));

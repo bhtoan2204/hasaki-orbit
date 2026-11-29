@@ -66,7 +66,7 @@ before(async () => {
   await migrate();
   await registerInstance();
   ownerId = (
-    await createUser({ username: "pof-owner", password: "proof-of-fix-test", role: "member" })
+    await createUser({ username: "pof-owner", password: "proof-of-fix-test", role: "dev" })
   ).id;
   registerIntegrationAction("proof_of_fix", proofOfFixStep);
   registerExecutor("integration", integrationExecutor);

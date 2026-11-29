@@ -5,6 +5,7 @@ import { one, pool, q, withTx } from "../db/pool.ts";
 import { subscribe } from "../db/listener.ts";
 import { importLegacyAgentPatch } from "../agent/configurationStore.ts";
 import { HttpError } from "../http/error.ts";
+import { ASSIGNABLE_ROLES, CAPABILITIES, roleMatrix } from "../authz/roles.ts";
 import { clearOwned, own } from "./operatorState.ts";
 import { log } from "../logging.ts";
 import { loadNotifyWebhook, NOTIFY_WEBHOOK_REV } from "./notifyWebhook.ts";
@@ -126,6 +127,10 @@ const Patch = z
         sensitiveProviders: z.array(Provider).max(5).optional(),
       })
       .strict()
+      .optional(),
+    /** Role matrix cells that differ from the defaults (src/authz/roles.ts). The admin role is not editable. */
+    roles: z
+      .partialRecord(z.enum(ASSIGNABLE_ROLES), z.partialRecord(z.enum(CAPABILITIES), z.boolean()))
       .optional(),
     ...PolicyShape,
     /** Feature switches read at use: a change applies to the next run, turn or scan on every instance. */
@@ -341,6 +346,7 @@ function write(next: OperatorPatch) {
     "autoWorkflow",
     workFb.autoWorkflow ?? config.hasakiWork.autoWorkflow,
   );
+  config.roles = structuredClone(next.roles ?? {});
   writeFeatures(next, fb);
   applyPolicy(next);
 }
@@ -424,6 +430,7 @@ export function operatorView() {
         autoWorkflow: config.hasakiWork.autoWorkflow,
       },
       features: featureFlags(),
+      roles: roleMatrix(),
       ...policyView(),
     },
     /** Worker loops are created at process start. */

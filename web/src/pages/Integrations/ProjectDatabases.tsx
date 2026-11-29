@@ -29,6 +29,10 @@ export function ProjectDatabases(p: {
   const { data, reload } = useApi<DbInfo[]>("/api/integrations/databases");
   const [form, setForm] = useState<DbForm | null>(null);
   const [checking, setChecking] = useState<Set<string>>(new Set());
+  /** The signed-in user's own account on one database; nothing is shared between users. */
+  const [login, setLogin] = useState<{ key: string; username: string; password: string } | null>(
+    null,
+  );
   const list = data ?? [];
   const enabled = list.filter((d) => d.enabled !== false);
   const states = enabled.map((d) => dbState(d, checking));
@@ -58,7 +62,7 @@ export function ProjectDatabases(p: {
   // lights in the collapsed row are current before anyone opens it.
   const autoChecked = useRef(false);
   useEffect(() => {
-    if (!p.isAdmin || !data || autoChecked.current) return;
+    if (!data || autoChecked.current) return;
     autoChecked.current = true;
     const stale = data
       .filter((d) => d.enabled !== false && d.has_password)
@@ -67,7 +71,7 @@ export function ProjectDatabases(p: {
       )
       .map((d) => d.key);
     void test(stale);
-  }, [p.isAdmin, data, test]);
+  }, [data, test]);
   const set = (k: keyof DbForm, v: DbForm[keyof DbForm]) => {
     if (form) setForm({ ...form, [k]: v });
   };
@@ -134,6 +138,16 @@ export function ProjectDatabases(p: {
               state={dbState(d, checking)}
               isAdmin={p.isAdmin}
               onTest={() => void test([d.key])}
+              onLogin={() => setLogin({ key: d.key, username: "", password: "" })}
+              onLogout={async () => {
+                if (
+                  await act(
+                    () => api(`/api/integrations/databases/${d.key}/logout`, {}),
+                    t("ig.db.loginCleared"),
+                  )
+                )
+                  reload();
+              }}
               onEdit={() =>
                 setForm({
                   ...EMPTY_DB,
@@ -161,6 +175,56 @@ export function ProjectDatabases(p: {
               }}
             />
           ))}
+        </div>
+      )}
+      {login && (
+        <div className="ig-db-form">
+          <p className="small">
+            <b>{login.key}</b> · {t("ig.db.loginHint")}
+          </p>
+          <div className="ig-db-grid">
+            <Field label={t("ig.db.username")}>
+              <input
+                value={login.username}
+                autoComplete="off"
+                onChange={(e) => setLogin({ ...login, username: e.target.value.trim() })}
+              />
+            </Field>
+            <Field label={t("ig.db.password")}>
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={login.password}
+                onChange={(e) => setLogin({ ...login, password: e.target.value })}
+              />
+            </Field>
+          </div>
+          <div className="row">
+            <button
+              type="button"
+              className="sm"
+              disabled={!login.username || !login.password}
+              onClick={async () => {
+                const ok = await act(
+                  () =>
+                    api(`/api/integrations/databases/${login.key}/login`, {
+                      username: login.username,
+                      password: login.password,
+                    }),
+                  t("ig.db.loginSaved"),
+                );
+                if (!ok) return;
+                setLogin(null);
+                reload();
+                void test([login.key]);
+              }}
+            >
+              {t("common.save")}
+            </button>
+            <button type="button" className="sm ghost" onClick={() => setLogin(null)}>
+              {t("common.cancel")}
+            </button>
+          </div>
         </div>
       )}
       {p.isAdmin && !form && (

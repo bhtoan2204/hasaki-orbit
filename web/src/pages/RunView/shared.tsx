@@ -116,9 +116,10 @@ interface SchedulerState {
   light_workers: number;
   running: Array<{
     job_id: number;
-    run_id: number;
-    step_key: string;
-    step_name: string;
+    /** null for a job of another user's run: its place in the queue is shown, not what it is. */
+    run_id: number | null;
+    step_key: string | null;
+    step_name: string | null;
     running_seconds?: number | null;
   }>;
 }
@@ -241,11 +242,17 @@ export function QueueBanner({ run, tick }: { run: RunDetail; tick: number }) {
           workers: data.workers,
           light: data.light_workers,
         })}{" "}
-        {others.map((j) => (
-          <a key={j.job_id} href={`#/runs/${j.run_id}/${j.step_key}`} style={{ marginRight: 10 }}>
-            {t("common.runN", { id: j.run_id })} · {j.step_name} ({fmt(j.running_seconds ?? 0)})
-          </a>
-        ))}
+        {others.map((j) =>
+          j.run_id == null ? (
+            <span key={j.job_id} style={{ marginRight: 10 }}>
+              {t("rv.queueOtherUser")} ({fmt(j.running_seconds ?? 0)})
+            </span>
+          ) : (
+            <a key={j.job_id} href={`#/runs/${j.run_id}/${j.step_key}`} style={{ marginRight: 10 }}>
+              {t("common.runN", { id: j.run_id })} · {j.step_name} ({fmt(j.running_seconds ?? 0)})
+            </a>
+          ),
+        )}
         <span className="muted small">— {t("rv.queueHint")}</span>
       </span>
     </div>

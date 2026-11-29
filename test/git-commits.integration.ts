@@ -57,11 +57,11 @@ before(async () => {
     await createUser({
       username: `hist-me-${Date.now()}`,
       password: "history-pass",
-      role: "member",
+      role: "dev",
     })
   ).id;
   stranger = (
-    await createUser({ username: `hist-x-${Date.now()}`, password: "history-pass", role: "member" })
+    await createUser({ username: `hist-x-${Date.now()}`, password: "history-pass", role: "dev" })
   ).id;
   await putUserSecret(me, "bitbucket_user", TOAN.email);
 });

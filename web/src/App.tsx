@@ -39,7 +39,7 @@ import { AgentHealthBar } from "./agentProvider.tsx";
 import { AccountMenu, AccountPage } from "./pages/Account.tsx";
 import { Loading } from "./ui.tsx";
 import "./shell-account.css";
-import { Login, UsersPage, type SessionUser } from "./pages/Login.tsx";
+import { holds, Login, UsersPage, type SessionUser } from "./pages/Login.tsx";
 import { BRAND } from "./brand/brand.ts";
 import { BrandLogo } from "./brand/BrandLogo.tsx";
 import { GlobalChibiCompanion } from "./office/GlobalChibiCompanion.tsx";
@@ -162,6 +162,11 @@ const NAV: Array<{
     ],
   },
 ];
+/** Sections only some roles may open. */
+const NAV_CAPABILITY: Record<string, string> = {
+  "prod-errors": "observability",
+  insights: "insights",
+};
 const LABEL = {
   ...Object.fromEntries(NAV.flatMap((g) => g.items.map((i) => [i.key, i]))),
   users: { labelKey: "auth.users", icon: Users },
@@ -236,7 +241,7 @@ export function App() {
     return () => window.removeEventListener("proposals:changed", changed);
   }, [me]);
   useEffect(() => {
-    if (me?.role === "member" && hash.startsWith("/users")) location.hash = "/overview";
+    if (me && me.role !== "admin" && hash.startsWith("/users")) location.hash = "/overview";
   }, [me, hash]);
   useEffect(() => {
     setNavOpen(false);
@@ -301,7 +306,9 @@ export function App() {
 
   let page;
   let full = false;
-  const section = parts[0] ?? "overview";
+  const requested = parts[0] ?? "overview";
+  const section =
+    NAV_CAPABILITY[requested] && !holds(me, NAV_CAPABILITY[requested]) ? "overview" : requested;
   const waiting: Record<string, { n: number; labelKey: string }> = {
     questions: { n: openQuestions, labelKey: "nav.questionsWaiting" },
     knowledge: { n: pendingProposals, labelKey: "nav.proposalsPending" },
@@ -429,27 +436,29 @@ export function App() {
           {NAV.map((g) => (
             <div key={g.group}>
               <div className="sb-group">{t(`nav.group.${g.group}`)}</div>
-              {g.items.map(({ key, labelKey, icon: I }) => (
-                <a
-                  key={key}
-                  href={`#/${key}`}
-                  className={`sb-link${section === key || (key === "overview" && !LABEL[section]) ? " on" : ""}`}
-                  aria-label={t(labelKey)}
-                  data-tip={collapsed ? t(labelKey) : undefined}
-                  aria-current={section === key ? "page" : undefined}
-                >
-                  <I size={18} strokeWidth={1.9} />
-                  <span>{t(labelKey)}</span>
-                  {(waiting[key]?.n ?? 0) > 0 && (
-                    <span
-                      className="count"
-                      aria-label={t(waiting[key].labelKey, { n: waiting[key].n })}
-                    >
-                      {waiting[key].n}
-                    </span>
-                  )}
-                </a>
-              ))}
+              {g.items
+                .filter(({ key }) => !NAV_CAPABILITY[key] || holds(me, NAV_CAPABILITY[key]))
+                .map(({ key, labelKey, icon: I }) => (
+                  <a
+                    key={key}
+                    href={`#/${key}`}
+                    className={`sb-link${section === key || (key === "overview" && !LABEL[section]) ? " on" : ""}`}
+                    aria-label={t(labelKey)}
+                    data-tip={collapsed ? t(labelKey) : undefined}
+                    aria-current={section === key ? "page" : undefined}
+                  >
+                    <I size={18} strokeWidth={1.9} />
+                    <span>{t(labelKey)}</span>
+                    {(waiting[key]?.n ?? 0) > 0 && (
+                      <span
+                        className="count"
+                        aria-label={t(waiting[key].labelKey, { n: waiting[key].n })}
+                      >
+                        {waiting[key].n}
+                      </span>
+                    )}
+                  </a>
+                ))}
             </div>
           ))}
           {me.role === "admin" && (

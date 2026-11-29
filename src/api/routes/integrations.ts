@@ -112,9 +112,34 @@ export const integrationsRoutes: Route[] = [
     },
   ],
   // Telegram + Bitbucket credentials (saved in the platform instead of .env; secrets never returned)
-  ["GET", /^\/api\/integrations\/telegram$/, ({ actor }) => telegramStatus(actor.id, true)],
-  ["POST", /^\/api\/integrations\/telegram$/, ({ body }) => setTelegram(body)],
-  ["POST", /^\/api\/integrations\/telegram\/mode$/, ({ body }) => setTelegramMode(body.mode)],
+  // The bot is shared by the installation (approvals and answers travel through it): administrators only.
+  [
+    "GET",
+    /^\/api\/integrations\/telegram$/,
+    ({ actor }) => telegramStatus(actor.id, actor.role === "admin"),
+  ],
+  [
+    "POST",
+    /^\/api\/integrations\/telegram$/,
+    async ({ body, actor }) => {
+      requireAdmin(actor);
+      const status = await setTelegram(body);
+      await audit(actor.id, "integration.telegram.bot.set", "installation", "telegram");
+      return status;
+    },
+  ],
+  [
+    "POST",
+    /^\/api\/integrations\/telegram\/mode$/,
+    async ({ body, actor }) => {
+      requireAdmin(actor);
+      const status = await setTelegramMode(body.mode);
+      await audit(actor.id, "integration.telegram.mode", "installation", "telegram", {
+        mode: String(body.mode),
+      });
+      return status;
+    },
+  ],
   ["POST", /^\/api\/integrations\/telegram\/connect$/, ({ actor }) => createBinding(actor.id)],
   [
     "POST",
@@ -132,9 +157,22 @@ export const integrationsRoutes: Route[] = [
     ({ body, actor }) =>
       setTelegramDestination(actor.id, String(body.chatId ?? body.chat_id ?? "")),
   ],
-  ["POST", /^\/api\/integrations\/telegram\/chats$/, ({ body }) => telegramChats(body)],
+  [
+    "POST",
+    /^\/api\/integrations\/telegram\/chats$/,
+    ({ body, actor }) => (requireAdmin(actor), telegramChats(body)),
+  ],
   ["POST", /^\/api\/integrations\/telegram\/test$/, ({ actor }) => testTelegram(actor.id)],
-  ["POST", /^\/api\/integrations\/telegram\/clear$/, () => clearTelegram()],
+  [
+    "POST",
+    /^\/api\/integrations\/telegram\/clear$/,
+    async ({ actor }) => {
+      requireAdmin(actor);
+      const status = await clearTelegram();
+      await audit(actor.id, "integration.telegram.bot.clear", "installation", "telegram");
+      return status;
+    },
+  ],
   // Chat autonomy policies (chat/autonomy.ts): administrators manage global/repository/workflow scopes, every user
   // only their own owner scope. Revocation and pause are immediate.
   [

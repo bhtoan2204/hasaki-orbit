@@ -45,7 +45,7 @@ const names: Record<number, string> = {};
 before(async () => {
   await migrate();
   await seedTemplates();
-  const user = async (username: string, role: "member" | "admin" = "member") => {
+  const user = async (username: string, role: "dev" | "admin" = "dev") => {
     const u = await createUser({ username, password: `${username}-password`, role });
     names[u.id] = username;
     return u.id;

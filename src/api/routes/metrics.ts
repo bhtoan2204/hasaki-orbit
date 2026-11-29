@@ -19,7 +19,7 @@ const metricsSwr = new StaleWhileRevalidate<Awaited<ReturnType<typeof metricsSum
 
 export const metricsRoutes: Route[] = [
   // ------------------------------------------------------------ runs
-  ["GET", /^\/api\/scheduler$/, () => schedulerStatus()],
+  ["GET", /^\/api\/scheduler$/, ({ actor }) => schedulerStatus(actor.id)],
   [
     "GET",
     /^\/api\/agent-providers$/,

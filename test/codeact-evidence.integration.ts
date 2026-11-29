@@ -59,12 +59,12 @@ before(async () => {
   owner = await createUser({
     username: `evi-o-${stamp}`,
     password: "evidence-pass",
-    role: "member",
+    role: "dev",
   });
   stranger = await createUser({
     username: `evi-s-${stamp}`,
     password: "evidence-pass",
-    role: "member",
+    role: "dev",
   });
   admin = await createUser({
     username: `evi-a-${stamp}`,

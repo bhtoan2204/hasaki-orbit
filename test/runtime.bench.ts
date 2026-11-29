@@ -160,7 +160,7 @@ await definitions.create({
 const user = await createUser({
   username: `bench-${Date.now()}`,
   password: "bench-password-1",
-  role: "member",
+  role: "dev",
 });
 const actor = {
   id: user.id,

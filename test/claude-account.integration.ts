@@ -28,8 +28,7 @@ before(async () => {
       .id,
   );
   bob = Number(
-    (await createUser({ username: "claude-bob", password: "Bob-password-12345", role: "member" }))
-      .id,
+    (await createUser({ username: "claude-bob", password: "Bob-password-12345", role: "dev" })).id,
   );
   // The suites' fake-CLI login is off here: this file checks what a real installation does.
   setClaudeFixtureLoginForTests(false);

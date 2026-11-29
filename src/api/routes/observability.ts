@@ -10,8 +10,11 @@ import {
   splunkTestConnection,
 } from "../../integrations/splunk.ts";
 import {
+  clearDatabaseLogin,
   databasesForRun,
   deleteDatabase,
+  hasDatabaseLogin,
+  setDatabaseLogin,
   publicDatabases,
   saveDatabase,
   testDatabase,
@@ -65,6 +68,14 @@ function redactGroup<G extends IncidentGroupLinks>(
   return { ...rest, work_item_id: null, run_id: null, pull_requests: [] };
 }
 
+/** Administrators reach every database; anyone else the ones their repository access covers (else: not found). */
+async function reachableDatabase(actor: Actor, key: string) {
+  if (actor.role === "admin") return;
+  const mine = (await listAccessibleRepositories(actor.id)).map((m) => m.repository.name);
+  if (!(await databasesForRun(mine)).some((d) => d.key === key))
+    throw new HttpError(404, "database not found");
+}
+
 export const observabilityRoutes: Route[] = [
   // ------------------------------------------------------------ Argo CD (QC logs): pasted token, read-only
   // Project QC databases (read-only for agents): admins manage connections; a member sees the ones their access permits.
@@ -72,10 +83,13 @@ export const observabilityRoutes: Route[] = [
     "GET",
     /^\/api\/integrations\/databases$/,
     async ({ actor }) => {
-      if (actor.role === "admin") return publicDatabases();
+      if (actor.role === "admin") return publicDatabases(actor.id);
       const mine = (await listAccessibleRepositories(actor.id)).map((m) => m.repository.name);
       // Status without technical details (host, account, raw error): those stay with admins.
-      return (await databasesForRun(mine)).map((d) => ({
+      const reachable = await databasesForRun(mine);
+      const connected = await Promise.all(reachable.map((d) => hasDatabaseLogin(actor.id, d.key)));
+      return reachable.map((d, i) => ({
+        has_password: connected[i],
         key: d.key,
         project: d.project,
         environment: d.environment,
@@ -89,6 +103,22 @@ export const observabilityRoutes: Route[] = [
         last_error_kind: d.last_error_kind ?? null,
         last_latency_ms: d.last_latency_ms ?? null,
       }));
+    },
+  ],
+  // Every user connects with a database account of their own; the agent working for them uses that login.
+  [
+    "POST",
+    /^\/api\/integrations\/databases\/([a-z0-9_-]+)\/(login|logout)$/,
+    async ({ p, body, actor }) => {
+      await reachableDatabase(actor, p[0]);
+      if (p[1] === "login")
+        await setDatabaseLogin(actor.id, p[0], {
+          username: body.username,
+          password: body.password,
+        });
+      else await clearDatabaseLogin(actor.id, p[0]);
+      await audit(actor.id, `database.${p[1]}`, "project_database", p[0]);
+      return { ok: true, has_password: p[1] === "login" };
     },
   ],
   [
@@ -115,7 +145,7 @@ export const observabilityRoutes: Route[] = [
   [
     "POST",
     /^\/api\/integrations\/databases\/([a-z0-9_-]+)\/test$/,
-    async ({ p, actor }) => (requireAdmin(actor), testDatabase(p[0])),
+    async ({ p, actor }) => (await reachableDatabase(actor, p[0]), testDatabase(p[0])),
   ],
   [
     "POST",

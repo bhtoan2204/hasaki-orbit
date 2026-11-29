@@ -19,13 +19,14 @@ import { audit, auditTrail, requireAdmin } from "../../authz/access.ts";
 import { confirmPassword, requireRecentAuth } from "../../auth/reauth.ts";
 import { SENSITIVE_KEYS } from "../../platform/operatorPolicy.ts";
 import { notifyWebhookStatus, setNotifyWebhook } from "../../platform/notifyWebhook.ts";
-import { listUsers, createUser, setActive, setPassword } from "../../auth/users.ts";
+import { listUsers, createUser, setActive, setPassword, setRole } from "../../auth/users.ts";
 import { parseBody } from "../../http/validate.ts";
 import {
   CookieBody,
   CreateUserBody,
   PasswordBody,
   SetActiveBody,
+  SetRoleBody,
   TokenBody,
 } from "../../http/schemas.ts";
 import type { Route } from "./types.ts";
@@ -60,7 +61,12 @@ export const adminRoutes: Route[] = [
   [
     "POST",
     /^\/api\/users$/,
-    async ({ body, actor }) => (requireAdmin(actor), createUser(parseBody(CreateUserBody, body))),
+    async ({ body, actor }) => {
+      requireAdmin(actor);
+      const user = await createUser(parseBody(CreateUserBody, body));
+      await audit(actor.id, "user.create", "user", String(user.id), { role: user.role });
+      return user;
+    },
   ],
   [
     "POST",
@@ -68,8 +74,21 @@ export const adminRoutes: Route[] = [
     async ({ p, body, actor }) => (
       requireAdmin(actor),
       await setPassword(num(p[0]), parseBody(PasswordBody, body).password),
+      await audit(actor.id, "user.password.reset", "user", p[0]),
       { ok: true }
     ),
+  ],
+  [
+    "POST",
+    /^\/api\/users\/(\d+)\/role$/,
+    async ({ p, body, actor }) => {
+      requireAdmin(actor);
+      const { role } = parseBody(SetRoleBody, body);
+      if (num(p[0]) === actor.id) throw new HttpError(400, "you cannot change your own role");
+      const change = await setRole(num(p[0]), role);
+      await audit(actor.id, "user.role.change", "user", p[0], change);
+      return { ok: true, ...change };
+    },
   ],
   ["GET", /^\/api\/settings\/operator$/, ({ actor }) => (requireAdmin(actor), operatorView())],
   [
@@ -202,6 +221,7 @@ export const adminRoutes: Route[] = [
       if (num(p[0]) === actor.id && !active)
         throw new HttpError(400, "you cannot deactivate yourself");
       await setActive(num(p[0]), active);
+      await audit(actor.id, active ? "user.activate" : "user.deactivate", "user", p[0]);
       return { ok: true };
     },
   ],

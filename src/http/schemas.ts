@@ -14,8 +14,9 @@ export const PasswordBody = z.looseObject({ password: text(1024) });
 export const CreateUserBody = z.looseObject({
   username: text(200),
   password: text(1024),
-  role: z.enum(["admin", "member"]).default("member"),
+  role: z.enum(["admin", "dev", "tester", "ba"]).default("dev"),
 });
+export const SetRoleBody = z.looseObject({ role: z.enum(["admin", "dev", "tester", "ba"]) });
 export const SetActiveBody = z.looseObject({ active: z.boolean().default(true) });
 
 /** A pasted personal access token or session cookie. */

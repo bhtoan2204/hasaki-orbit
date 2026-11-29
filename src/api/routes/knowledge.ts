@@ -307,27 +307,20 @@ export const knowledgeRoutes: Route[] = [
       return unpinMemory(item.key, item.owner_id ?? null, c.actor.username);
     },
   ],
-  // Cross-task memory: a human promotes (or rejects) agent conclusions; nothing else makes them trusted.
+  // Cross-task memory: a human promotes (or rejects) agent conclusions; nothing else makes them trusted. A shared item
+  // (no owner) reaches every user's agent context, so only an administrator decides on it.
   [
     "POST",
-    /^\/api\/knowledge\/([a-z0-9_.-]+)\/approve$/,
-    async (c) =>
-      reviewMemory(
+    /^\/api\/knowledge\/([a-z0-9_.-]+)\/(approve|reject)$/,
+    async (c) => {
+      const item = await readableKnowledge(c, c.p[0]);
+      if (item.owner_id == null) requireAdmin(c.actor);
+      return reviewMemory(
         c.p[0],
-        "approve",
+        c.p[1] as "approve" | "reject",
         c.actor.username,
-        (await readableKnowledge(c, c.p[0])).owner_id ?? null,
-      ),
-  ],
-  [
-    "POST",
-    /^\/api\/knowledge\/([a-z0-9_.-]+)\/reject$/,
-    async (c) =>
-      reviewMemory(
-        c.p[0],
-        "reject",
-        c.actor.username,
-        (await readableKnowledge(c, c.p[0])).owner_id ?? null,
-      ),
+        item.owner_id ?? null,
+      );
+    },
   ],
 ];
