@@ -17,7 +17,7 @@ const lastWrite = new Map<string, { at: number; value: string }>();
 
 /**
  * Remember the limit state of a user's own Claude login. Best effort and never awaited by the session: a failed write
- * only leaves the Usage page with an older reading. The worker's shared login belongs to no user and is not recorded.
+ * only leaves the Usage page with an older reading. Only a user's own login is recorded.
  */
 export function noteClaudeRateLimit(auth: ClaudeAuth, info: ClaudeRateLimitInfo | undefined) {
   if (auth.source !== "user" || !info?.status) return;

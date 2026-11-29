@@ -199,7 +199,6 @@ export const igMessages: Record<"vi" | "en", Record<string, string>> = {
     "ig.bb.reviewersHint": "Tuỳ chọn. Dạng {xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}",
     "ig.bb.saved": "Đã lưu Bitbucket",
     "ig.claude.summaryOn": "Đã kết nối {when} · dùng subscription của bạn",
-    "ig.claude.summaryShared": "Đang dùng đăng nhập chung của máy chủ",
     "ig.claude.summaryOff": "Chưa kết nối · Claude chưa chạy được cho tài khoản này",
     "ig.claude.body":
       "Mỗi người kết nối Claude Code của chính mình. Run và chat của bạn chạy bằng token này và tính vào subscription của bạn, không dùng tài khoản của người khác.",
@@ -530,7 +529,6 @@ export const igMessages: Record<"vi" | "en", Record<string, string>> = {
     "ig.bb.reviewersHint": "Optional. Form {xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}",
     "ig.bb.saved": "Bitbucket saved",
     "ig.claude.summaryOn": "Connected {when} · runs on your subscription",
-    "ig.claude.summaryShared": "Using the server's shared login",
     "ig.claude.summaryOff": "Not connected · Claude cannot run for this account yet",
     "ig.claude.body":
       "Everyone connects their own Claude Code. Your runs and chats use this token and count against your subscription, never someone else's account.",

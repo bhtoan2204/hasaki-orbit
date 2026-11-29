@@ -23,7 +23,11 @@ import { loadArgoToken } from "./integrations/argocd.ts";
 import { loadSplunkCookie } from "./integrations/splunk.ts";
 import { loadKafkaCookie } from "./integrations/kafka.ts";
 import { loadAccountSettings } from "./integrations/accounts.ts";
-import { loadOperatorSettings } from "./platform/operatorSettings.ts";
+import {
+  loadOperatorSettings,
+  startOperatorSettingsReload,
+  stopOperatorSettingsReload,
+} from "./platform/operatorSettings.ts";
 import { loadVaultToken } from "./integrations/vault.ts";
 import { startProdErrorSchedule } from "./prodErrors/scan.ts";
 import { seedTemplates } from "./workflow/definitions.ts";
@@ -90,6 +94,8 @@ await startEventStream();
 // Other processes' writes to cached tables (knowledge, repositories, workflows) arrive here; caches are bypassed while
 // this listener is down.
 await startCacheInvalidation();
+// Settings saved on another instance take effect here without a restart.
+startOperatorSettingsReload();
 if (redisEnabled()) log.info("redis: shared session/read caches and live chat stream enabled");
 
 // Bind the port BEFORE starting workers: a second copy of the server (port already taken) must exit without having
@@ -175,6 +181,7 @@ async function shutdown(reason: string, code: number) {
   void stopEventStream(); // open SSE responses would otherwise keep server.close() waiting
   void stopChatStream();
   void closeRedis();
+  void stopOperatorSettingsReload();
   void stopCacheInvalidation(); // the last subscriber closes the shared LISTEN connection
   childGroups.killAll(); // detached command process groups (go test, ...) would otherwise outlive the server
   void stopSupervised(); // Go launchers clean up their cgroup (they also do by themselves when this process dies)

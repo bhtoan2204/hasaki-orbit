@@ -585,12 +585,6 @@ export interface Config {
     cursorTimeoutMs?: number;
     claudeBin?: string;
     /**
-     * CLAUDE_ALLOW_SHARED_LOGIN. Claude runs on the Claude Code token each user connects in Integrations. Only when this
-     * is true may a user without one (or work with no owner) run on the worker's own login. Off by default: nobody
-     * spends the operator's subscription.
-     */
-    claudeAllowSharedLogin?: boolean;
-    /**
      * CLAUDE_SUBPROCESS_ENV_SCRUB (default on): Claude Code strips credentials from the shells, hooks and MCP servers it
      * starts, so an agent's commands cannot read the user's token.
      */
@@ -1629,10 +1623,6 @@ function load(): Config {
     cfg.retrieval.internalToken = process.env.RETRIEVAL_INTERNAL_TOKEN;
   // One resolution of the Claude and Cursor executables (the environment wins over config.json, then the bundled CLI).
   if (process.env.CLAUDE_CODE_EXECUTABLE) cfg.agent.claudeBin = process.env.CLAUDE_CODE_EXECUTABLE;
-  cfg.agent.claudeAllowSharedLogin = flag(
-    "CLAUDE_ALLOW_SHARED_LOGIN",
-    cfg.agent.claudeAllowSharedLogin ?? false,
-  );
   cfg.agent.claudeSubprocessEnvScrub = flag(
     "CLAUDE_SUBPROCESS_ENV_SCRUB",
     cfg.agent.claudeSubprocessEnvScrub ?? true,

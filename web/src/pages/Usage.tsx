@@ -141,8 +141,7 @@ export function UsagePage() {
       <Panel title={t("usage.limits")} hint={t("usage.limitsHint")}>
         {claude && !claude.personal ? (
           <EmptyState title={t("usage.notConnected")}>
-            {t(claude.shared_allowed ? "usage.notConnectedShared" : "usage.notConnectedHint")}{" "}
-            <a href="#/integrations">{t("usage.connect")}</a>
+            {t("usage.notConnectedHint")} <a href="#/integrations">{t("usage.connect")}</a>
           </EmptyState>
         ) : limits.length ? (
           <ul className="usage-limits">

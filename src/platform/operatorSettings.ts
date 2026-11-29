@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { config, gitlabConfig, SSH_HOST_KEY } from "../config.ts";
 import { settings } from "../db.ts";
-import { one, q, withTx } from "../db/pool.ts";
+import { one, pool, q, withTx } from "../db/pool.ts";
+import { subscribe } from "../db/listener.ts";
 import { importLegacyAgentPatch } from "../agent/configurationStore.ts";
 import { HttpError } from "../http/error.ts";
 import { clearOwned, own } from "./operatorState.ts";
@@ -129,6 +130,16 @@ const Patch = z
       })
       .strict()
       .optional(),
+    /** Feature switches read at use: a change applies to the next run, turn or scan on every instance. */
+    features: z
+      .object({
+        codeAct: z.boolean().optional(),
+        lsp: z.boolean().optional(),
+        radar: z.boolean().optional(),
+        semanticRetrieval: z.boolean().optional(),
+      })
+      .strict()
+      .optional(),
     hasakiWork: z
       .object({
         pollMinutes: z
@@ -238,6 +249,7 @@ export function captureOperatorFallback(): OperatorPatch {
       autoPick: config.hasakiWork.autoPick,
       autoWorkflow: config.hasakiWork.autoWorkflow,
     },
+    features: featureFlags(),
   };
   return fallback;
 }
@@ -367,6 +379,26 @@ function write(next: OperatorPatch) {
     "autoWorkflow",
     workFb.autoWorkflow ?? config.hasakiWork.autoWorkflow,
   );
+  writeFeatures(next, fb);
+}
+
+const featureFlags = () => ({
+  codeAct: config.codeAct.enabled,
+  lsp: config.lsp.enabled,
+  radar: config.radar.enabled,
+  semanticRetrieval: config.retrieval.semantic.enabled,
+});
+
+function writeFeatures(next: OperatorPatch, fb: OperatorPatch) {
+  const base = fb.features ?? {};
+  config.codeAct.enabled = pick(next.features, "codeAct", base.codeAct ?? false);
+  config.lsp.enabled = pick(next.features, "lsp", base.lsp ?? false);
+  config.radar.enabled = pick(next.features, "radar", base.radar ?? false);
+  config.retrieval.semantic.enabled = pick(
+    next.features,
+    "semanticRetrieval",
+    base.semanticRetrieval ?? false,
+  );
 }
 
 export function applyOperator(next: OperatorPatch) {
@@ -428,6 +460,7 @@ export function operatorView() {
         autoPick: config.hasakiWork.autoPick,
         autoWorkflow: config.hasakiWork.autoWorkflow,
       },
+      features: featureFlags(),
     },
     /** Worker loops are created at process start. */
     restart: ["scheduler.workers", "scheduler.lightWorkers"],
@@ -462,15 +495,32 @@ export async function loadOperatorSettings() {
   }
 }
 
-export async function saveOperatorSettings(raw: unknown) {
-  const next = parse(raw ?? {});
-  // GitLab instances are managed on Integrations; a Settings page save that omits them must not drop them.
-  if (!Object.prototype.hasOwnProperty.call(next, "gitlabInstances") && saved.gitlabInstances)
-    next.gitlabInstances = saved.gitlabInstances;
-  const flags = next.enabledProviders;
-  if (flags && PROVIDERS.every((p) => flags[p] === false))
-    throw new HttpError(400, "At least one agent provider must stay on");
-  await withTx(async (db) => {
+type VersionAction = "update" | "clear" | "rollback";
+export interface SettingsChange {
+  version: number;
+  /** Top-level keys whose saved value changed, with the value before and after (policy only: no credentials). */
+  changed: Record<string, { from: unknown; to: unknown }>;
+}
+
+function changedKeys(before: Record<string, unknown>, after: Record<string, unknown>) {
+  const changed: SettingsChange["changed"] = {};
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)]))
+    if (JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+      changed[key] = { from: before[key] ?? null, to: after[key] ?? null };
+  return changed;
+}
+
+/**
+ * Makes `next` the saved settings: the row, a new history version and the agent-configuration import in one
+ * transaction, then this process's `config`. Other instances apply it when the settings_changed notification arrives.
+ */
+async function persist(
+  next: OperatorPatch,
+  action: VersionAction,
+  actorId: number | null,
+  note = "",
+): Promise<SettingsChange> {
+  const change = await withTx(async (db) => {
     const previous = await one<{ value: string }>(
       db,
       "SELECT value FROM settings WHERE key=$1 FOR UPDATE",
@@ -491,24 +541,121 @@ export async function saveOperatorSettings(raw: unknown) {
       if (Object.hasOwn(next, key) && JSON.stringify(next[key]) !== JSON.stringify(old[key]))
         patch[key] = next[key];
     if (Object.keys(patch).length) await importLegacyAgentPatch(db, patch);
+    const value = Object.keys(next).length ? JSON.stringify(next) : "";
     await q(
       db,
       "INSERT INTO settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-      [KEY, JSON.stringify(next)],
+      [KEY, value],
     );
+    const row = await one<{ version: number }>(
+      db,
+      `INSERT INTO settings_versions (key, version, value, action, note, actor_id)
+       VALUES ($1, (SELECT COALESCE(max(version), 0) + 1 FROM settings_versions WHERE key = $1), $2, $3, $4, $5)
+       RETURNING version`,
+      [KEY, value || "{}", action, note, actorId],
+    );
+    return {
+      version: Number(row!.version),
+      changed: changedKeys(old, next as Record<string, unknown>),
+    };
   });
   write(next);
-  return operatorView();
+  return change;
 }
 
-export async function clearOperatorSettings() {
+export async function saveOperatorSettings(raw: unknown, actorId: number | null = null) {
+  const next = parse(raw ?? {});
+  // GitLab instances are managed on Integrations; a Settings page save that omits them must not drop them.
+  if (!Object.prototype.hasOwnProperty.call(next, "gitlabInstances") && saved.gitlabInstances)
+    next.gitlabInstances = saved.gitlabInstances;
+  const flags = next.enabledProviders;
+  if (flags && PROVIDERS.every((p) => flags[p] === false))
+    throw new HttpError(400, "At least one agent provider must stay on");
+  const change = await persist(next, "update", actorId);
+  return { ...operatorView(), change };
+}
+
+export async function clearOperatorSettings(actorId: number | null = null) {
   // Restoring Settings defaults leaves the GitLab instances added on Integrations in place.
   const keep: OperatorPatch = saved.gitlabInstances
     ? { gitlabInstances: saved.gitlabInstances }
     : {};
-  await settings.set(KEY, Object.keys(keep).length ? JSON.stringify(keep) : "");
-  write(keep);
-  return operatorView();
+  const change = await persist(keep, "clear", actorId);
+  return { ...operatorView(), change };
+}
+
+/** Saved versions, newest first, with who saved each and which keys it changed against the one before it. */
+export async function operatorHistory(limit = 30) {
+  const size = Math.max(1, Math.min(200, Math.floor(limit) || 30));
+  // One extra row: the version before the oldest one shown, to say what that one changed.
+  const rows = await q<{
+    version: number;
+    value: string;
+    action: VersionAction;
+    note: string;
+    actor: string | null;
+    created_at: Date;
+  }>(
+    pool,
+    `SELECT v.version, v.value, v.action, v.note, u.username AS actor, v.created_at
+       FROM settings_versions v LEFT JOIN users u ON u.id = v.actor_id
+      WHERE v.key = $1 ORDER BY v.version DESC LIMIT $2`,
+    [KEY, size + 1],
+  );
+  const read = (value: string | undefined) => {
+    try {
+      return value ? (JSON.parse(value) as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  };
+  return rows.slice(0, size).map((r, i) => ({
+    version: Number(r.version),
+    action: r.action,
+    note: r.note,
+    actor: r.actor,
+    created_at: r.created_at,
+    changed: Object.keys(changedKeys(read(rows[i + 1]?.value), read(r.value))),
+    current: i === 0,
+  }));
+}
+
+/**
+ * Makes an earlier version current again, as a NEW version (history is never rewritten). The stored value is
+ * validated against today's rules: a version written before a rule changed is refused, not applied half-way.
+ */
+export async function rollbackOperatorSettings(version: number, actorId: number | null = null) {
+  const row = await one<{ value: string }>(
+    pool,
+    "SELECT value FROM settings_versions WHERE key = $1 AND version = $2",
+    [KEY, version],
+  );
+  if (!row) throw new HttpError(404, "settings version not found");
+  const next = parse(JSON.parse(row.value || "{}"));
+  const flags = next.enabledProviders;
+  if (flags && PROVIDERS.every((p) => flags[p] === false))
+    throw new HttpError(400, "At least one agent provider must stay on");
+  const change = await persist(next, "rollback", actorId, `from version ${version}`);
+  return { ...operatorView(), change };
+}
+
+let stopReload: (() => Promise<void>) | null = null;
+/**
+ * Apply settings saved by another instance without a restart: reload when the settings_changed notification names
+ * this row, and once more after the listener reconnects (a notification sent meanwhile was lost).
+ */
+export function startOperatorSettingsReload() {
+  if (stopReload) return;
+  const reload = () =>
+    void loadOperatorSettings().catch((e) =>
+      log.warn(`operator settings reload failed: ${(e as Error).message}`),
+    );
+  stopReload = subscribe("settings_changed", (key) => key === KEY && reload(), reload);
+}
+export async function stopOperatorSettingsReload() {
+  const stop = stopReload;
+  stopReload = null;
+  await stop?.();
 }
 
 /** "http://gitlab.example.com:8443/group/" → "gitlab.example.com". Git and the API always use HTTPS on that host. */

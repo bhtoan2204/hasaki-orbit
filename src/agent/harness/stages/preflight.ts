@@ -151,7 +151,7 @@ export async function preflightStage(s: LifecycleState): Promise<ExecResult | vo
       details: { failure_code: "GUARANTEE_UNMET", guarantees, isolation: runtime },
     };
   // Claude runs on the run owner's own Claude Code token. Without one the step stops here, before any process starts:
-  // the worker's login is used only where the operator allows it (agent.claudeAllowSharedLogin).
+  // there is no shared login to fall back to.
   const claudeLogin = provider === "claude" ? await claudeAuth() : null;
   if (claudeLogin?.source === "none")
     return {
@@ -163,7 +163,7 @@ export async function preflightStage(s: LifecycleState): Promise<ExecResult | vo
         provider_error: { code: "AUTHENTICATION", message: CLAUDE_NOT_CONNECTED },
       },
     };
-  if (enforce && claudeLogin?.source === "worker" && !config.agentEnv.claudeOauthToken)
+  if (enforce && claudeLogin?.source === "fixture" && !config.agentEnv.claudeOauthToken)
     return {
       kind: "failed",
       retryable: false,

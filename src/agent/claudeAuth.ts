@@ -7,7 +7,8 @@ import { agentEnvironment } from "./environment.ts";
 /**
  * Whose Claude subscription a piece of work spends. Every user connects their own Claude Code token (from
  * `claude setup-token`); it is stored encrypted in user_secrets and handed only to the Claude CLI process that runs
- * that user's work. The worker's own login is used only when the operator allows it (agent.claudeAllowSharedLogin).
+ * that user's work. There is no shared login: the server's own Claude account is never used for anyone's work, and a
+ * user who has not connected a token cannot run Claude.
  */
 export const CLAUDE_TOKEN_KIND = "claude_oauth_token";
 
@@ -38,24 +39,34 @@ export function parseClaudeToken(raw: unknown): string {
 
 export type ClaudeAuth =
   | { source: "user"; userId: number; token: string }
-  /** The worker's own login: its CLAUDE_CODE_OAUTH_TOKEN, or `claude /login` on the host. */
-  | { source: "worker" }
+  /** Test suites only (PLATFORM_TEST): the fake CLI/SDK the tests install, which needs no stored token. */
+  | { source: "fixture" }
   | { source: "none" };
+
+/**
+ * The automated suites drive Claude through a fake CLI/SDK and store no token. Only under PLATFORM_TEST, and never in
+ * a production process, a missing token resolves to that fixture instead of a refusal.
+ */
+let fixtureLogin = config.test.platformTest === "1" && config.system.nodeEnv !== "production";
+export function setClaudeFixtureLoginForTests(on: boolean) {
+  if (config.test.platformTest !== "1") throw new Error("Claude fixture login is test-only");
+  fixtureLogin = on;
+}
 
 /** The login the current execution owner's Claude work runs on. Never another user's token. */
 export async function claudeAuth(userId: number | null = currentUserId()): Promise<ClaudeAuth> {
   const token = userId ? await getUserSecret(userId, CLAUDE_TOKEN_KIND) : null;
   if (token && userId) return { source: "user", userId, token };
-  return config.agent.claudeAllowSharedLogin ? { source: "worker" } : { source: "none" };
+  return fixtureLogin ? { source: "fixture" } : { source: "none" };
 }
 
 /**
- * The environment of a Claude CLI process for a resolved login. A user's token replaces the worker's; with no login the
- * worker's token is removed too, so a process started anyway has nothing to authenticate with.
+ * The environment of a Claude CLI process for a resolved login. The server's own CLAUDE_CODE_OAUTH_TOKEN never reaches
+ * it: a user's token replaces it, and with no login it is removed, so a process started anyway cannot authenticate.
  */
 export function claudeEnvironmentFor(auth: ClaudeAuth, base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env = agentEnvironment(base, "claude");
-  if (auth.source !== "worker") delete env.CLAUDE_CODE_OAUTH_TOKEN;
+  if (auth.source !== "fixture") delete env.CLAUDE_CODE_OAUTH_TOKEN;
   if (auth.source === "user") env.CLAUDE_CODE_OAUTH_TOKEN = auth.token;
   if (config.agent.claudeSubprocessEnvScrub !== false) env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = "1";
   return env;
@@ -106,12 +117,10 @@ export async function claudeStatus(userId: number) {
     "SELECT updated_at FROM user_secrets WHERE user_id = $1 AND kind = $2",
     [userId, CLAUDE_TOKEN_KIND],
   );
-  const shared = !!config.agent.claudeAllowSharedLogin;
   return {
-    configured: !!row || shared,
+    configured: !!row,
     personal: !!row,
-    source: row ? "user" : shared ? "shared" : "none",
-    shared_allowed: shared,
+    source: row ? "user" : "none",
     connected_at: row?.updated_at ?? null,
   };
 }

@@ -16,7 +16,7 @@ test("only a Claude Code subscription token is accepted; an API key is refused",
   assert.throws(() => parseClaudeToken(`${USER_TOKEN} extra`), /setup-token/);
 });
 
-test("a user's token replaces the worker's; with no login the worker's token is not passed either", () => {
+test("the server's own token never reaches a user's Claude process, with or without their login", () => {
   const base = { PATH: "/bin", CLAUDE_CODE_OAUTH_TOKEN: WORKER_TOKEN, ANTHROPIC_API_KEY: "sk-x" };
   const own = claudeEnvironmentFor({ source: "user", userId: 7, token: USER_TOKEN }, base);
   assert.equal(own.CLAUDE_CODE_OAUTH_TOKEN, USER_TOKEN);
@@ -24,7 +24,7 @@ test("a user's token replaces the worker's; with no login the worker's token is 
   assert.equal(own.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, "1");
   assert.equal(claudeEnvironmentFor({ source: "none" }, base).CLAUDE_CODE_OAUTH_TOKEN, undefined);
   assert.equal(
-    claudeEnvironmentFor({ source: "worker" }, base).CLAUDE_CODE_OAUTH_TOKEN,
+    claudeEnvironmentFor({ source: "fixture" }, base).CLAUDE_CODE_OAUTH_TOKEN,
     WORKER_TOKEN,
   );
 });

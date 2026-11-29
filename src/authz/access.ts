@@ -22,6 +22,18 @@ export async function audit(
   );
 }
 
+/** The audit trail, newest first (administrators only: the caller checks). Details are policy values, never secrets. */
+export function auditTrail(filter: { before: number; actionPrefix: string; limit: number }) {
+  return q(
+    pool,
+    `SELECT a.id, a.action, a.resource_type, a.resource_id, a.detail, a.created_at, u.username AS actor
+       FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
+      WHERE ($1 = 0 OR a.id < $1) AND ($2 = '' OR a.action LIKE $2 || '%')
+      ORDER BY a.id DESC LIMIT $3`,
+    [filter.before, filter.actionPrefix, filter.limit],
+  );
+}
+
 /** Private rows with a null owner stay hidden, including from admins, until claim-legacy. */
 export async function requireOwner(
   actor: Actor,

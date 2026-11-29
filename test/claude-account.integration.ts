@@ -1,6 +1,5 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { config } from "../src/config.ts";
 import { pool, q, one } from "../src/db/pool.ts";
 import { migrate } from "../src/db/migrate.ts";
 import { createUser } from "../src/auth/users.ts";
@@ -11,6 +10,7 @@ import {
   claudeAuth,
   claudeEnvironment,
   claudeStatus,
+  setClaudeFixtureLoginForTests,
   clearClaudeToken,
   setClaudeToken,
 } from "../src/agent/claudeAuth.ts";
@@ -18,7 +18,6 @@ import { accountUsage, noteClaudeRateLimit } from "../src/agent/claudeUsage.ts";
 import { probePreflightCapability } from "../src/agent/providerProbes.ts";
 
 const TOKEN_A = "sk-ant-oat01-" + "a".repeat(48);
-const shared = config.agent.claudeAllowSharedLogin;
 let alice: number;
 let bob: number;
 
@@ -32,10 +31,11 @@ before(async () => {
     (await createUser({ username: "claude-bob", password: "Bob-password-12345", role: "member" }))
       .id,
   );
-  config.agent.claudeAllowSharedLogin = false;
+  // The suites' fake-CLI login is off here: this file checks what a real installation does.
+  setClaudeFixtureLoginForTests(false);
 });
 after(async () => {
-  config.agent.claudeAllowSharedLogin = shared;
+  setClaudeFixtureLoginForTests(true);
   await pool.end();
 });
 
@@ -81,16 +81,16 @@ test("each user's Claude work runs on their own token; a user without one is ref
   }
 });
 
-test("the worker's login is used only when the operator allows it", async () => {
-  config.agent.claudeAllowSharedLogin = true;
+test("there is no shared login: the server's own Claude account is never offered, whatever its environment holds", async () => {
+  process.env.CLAUDE_CODE_OAUTH_TOKEN = "sk-ant-oat01-" + "w".repeat(48);
   try {
-    assert.deepEqual(await as(bob, () => claudeAuth()), { source: "worker" });
-    assert.equal((await claudeStatus(bob)).source, "shared");
+    assert.deepEqual(await as(bob, () => claudeAuth()), { source: "none" });
+    const status = await claudeStatus(bob);
+    assert.deepEqual([status.configured, status.personal, status.source], [false, false, "none"]);
     assert.equal((await as(alice, () => claudeAuth())).source, "user");
   } finally {
-    config.agent.claudeAllowSharedLogin = false;
+    delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
   }
-  assert.equal((await claudeStatus(bob)).configured, false);
 });
 
 test("usage is the caller's own; limits come from their own Claude login; an administrator can see everyone", async () => {
@@ -128,7 +128,7 @@ test("usage is the caller's own; limits come from their own Claude login; an adm
       resetsAt: 1_900_000_000,
     },
   );
-  noteClaudeRateLimit({ source: "worker" }, { status: "rejected", rateLimitType: "seven_day" });
+  noteClaudeRateLimit({ source: "fixture" }, { status: "rejected", rateLimitType: "seven_day" });
   for (let i = 0; i < 50; i++) {
     if (await one(pool, "SELECT 1 FROM claude_rate_limits WHERE user_id = $1", [alice])) break;
     await new Promise((r) => setTimeout(r, 20));

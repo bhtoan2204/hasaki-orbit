@@ -8,8 +8,7 @@ import { Row, Steps } from "./shared.tsx";
 export type ClaudeStatus = {
   configured: boolean;
   personal: boolean;
-  source: "user" | "shared" | "none";
-  shared_allowed: boolean;
+  source: "user" | "none";
   connected_at: string | null;
 };
 
@@ -36,14 +35,12 @@ export function ClaudeAccount(p: { open: boolean; onToggle: (id: string) => void
       id="claude"
       icon={Bot}
       title="Claude Code"
-      health={!st ? "loading" : st.personal ? "ok" : st.source === "shared" ? "partial" : "off"}
+      health={!st ? "loading" : st.personal ? "ok" : "off"}
       {...p}
       summary={
         st?.personal
           ? t("ig.claude.summaryOn", { when: ago(st.connected_at) })
-          : st?.source === "shared"
-            ? t("ig.claude.summaryShared")
-            : t("ig.claude.summaryOff")
+          : t("ig.claude.summaryOff")
       }
     >
       <p className="muted small">{t("ig.claude.body")}</p>

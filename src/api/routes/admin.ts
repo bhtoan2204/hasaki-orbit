@@ -10,10 +10,12 @@ import { HttpError } from "../../http/error.ts";
 import { positiveId as num } from "../../http/params.ts";
 import {
   clearOperatorSettings,
+  operatorHistory,
   operatorView,
+  rollbackOperatorSettings,
   saveOperatorSettings,
 } from "../../platform/operatorSettings.ts";
-import { audit, requireAdmin } from "../../authz/access.ts";
+import { audit, auditTrail, requireAdmin } from "../../authz/access.ts";
 import { listUsers, createUser, setActive, setPassword } from "../../auth/users.ts";
 import { parseBody } from "../../http/validate.ts";
 import {
@@ -101,8 +103,9 @@ export const adminRoutes: Route[] = [
     /^\/api\/settings\/operator$/,
     async ({ body, actor }) => {
       requireAdmin(actor);
-      const view = await saveOperatorSettings(body ?? {});
-      await audit(actor.id, "settings.operator.update", "settings", "operator", body ?? {});
+      const view = await saveOperatorSettings(body ?? {}, actor.id);
+      // What changed, before and after (policy values only), instead of the whole request body.
+      await audit(actor.id, "settings.operator.update", "settings", "operator", view.change);
       return view;
     },
   ],
@@ -111,9 +114,49 @@ export const adminRoutes: Route[] = [
     /^\/api\/settings\/operator\/clear$/,
     async ({ actor }) => {
       requireAdmin(actor);
-      const view = await clearOperatorSettings();
-      await audit(actor.id, "settings.operator.clear", "settings", "operator");
+      const view = await clearOperatorSettings(actor.id);
+      await audit(actor.id, "settings.operator.clear", "settings", "operator", view.change);
       return view;
+    },
+  ],
+  [
+    "GET",
+    /^\/api\/settings\/operator\/history$/,
+    ({ actor, url }) => (
+      requireAdmin(actor),
+      operatorHistory(Number(url.searchParams.get("limit") ?? 30))
+    ),
+  ],
+  [
+    "POST",
+    /^\/api\/settings\/operator\/rollback$/,
+    async ({ actor, body }) => {
+      requireAdmin(actor);
+      const version = Number(body.version);
+      if (!Number.isSafeInteger(version) || version < 1)
+        throw new HttpError(400, "version is required");
+      const view = await rollbackOperatorSettings(version, actor.id);
+      await audit(actor.id, "settings.operator.rollback", "settings", "operator", {
+        from_version: version,
+        ...view.change,
+      });
+      return view;
+    },
+  ],
+  // Who changed what: the audit trail, newest first. Administrators only; values recorded are policy, never secrets.
+  [
+    "GET",
+    /^\/api\/admin\/audit$/,
+    async ({ actor, url }) => {
+      requireAdmin(actor);
+      const limit = Math.max(1, Math.min(200, Number(url.searchParams.get("limit") ?? 50) || 50));
+      const before = Number(url.searchParams.get("before") ?? 0);
+      const prefix = String(url.searchParams.get("action") ?? "").replace(/[^a-z0-9_.]/gi, "");
+      return auditTrail({
+        before: Number.isSafeInteger(before) && before > 0 ? before : 0,
+        actionPrefix: prefix,
+        limit,
+      });
     },
   ],
   [

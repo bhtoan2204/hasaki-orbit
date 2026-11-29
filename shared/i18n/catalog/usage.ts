@@ -40,10 +40,6 @@ const copy: Record<string, [string, string]> = {
     "Claude chưa chạy được cho tài khoản này cho đến khi bạn kết nối token của mình.",
     "Claude cannot run for this account until you connect your own token.",
   ],
-  "usage.notConnectedShared": [
-    "Việc của bạn đang chạy bằng đăng nhập chung của máy chủ, nên không có hạn mức riêng để hiển thị.",
-    "Your work runs on the server's shared login, so there are no limits of your own to show.",
-  ],
   "usage.connect": ["Kết nối trong Integrations", "Connect in Integrations"],
   "usage.noLimits": ["Chưa có số liệu hạn mức", "No limit reading yet"],
   "usage.noLimitsHint": [

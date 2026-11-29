@@ -9,6 +9,7 @@ import {
   Server,
   Settings2,
   ShieldCheck,
+  ToggleRight,
   Link2,
   Plus,
   Trash2,
@@ -19,6 +20,7 @@ import {
 import { api, useApi } from "../api.ts";
 import { dialog } from "../dialog/index.ts";
 import { AgentSettings } from "./AgentSettings.tsx";
+import { AuditTrail, SettingsHistory } from "./SettingsHistory.tsx";
 import { EmptyState, ErrorBox, Field, Loading, PageHeader } from "../ui.tsx";
 import { useI18n } from "../i18n/index.tsx";
 import "./Settings.css";
@@ -49,11 +51,22 @@ type Form = {
   scheduler: { workers: number; lightWorkers: number };
   routing: { sensitiveProviders: string[] };
   hasakiWork: { pollMinutes: number; autoPick: boolean; autoWorkflow: string };
+  features: Record<FeatureId, boolean>;
 };
+const FEATURES = ["codeAct", "lsp", "radar", "semanticRetrieval"] as const;
+type FeatureId = (typeof FEATURES)[number];
 type View = { effective: Form; saved: Partial<Record<keyof Form, unknown>> };
 
 type SectionId =
-  "agents" | "models" | "providers" | "integration" | "budget" | "scheduler" | "routing" | "work";
+  | "agents"
+  | "models"
+  | "providers"
+  | "integration"
+  | "budget"
+  | "scheduler"
+  | "routing"
+  | "features"
+  | "work";
 const SECTIONS: Array<{ id: SectionId; icon: LucideIcon; keys: Array<keyof Form> }> = [
   { id: "agents", icon: Bot, keys: [] },
   { id: "budget", icon: Wallet, keys: ["costBudget"] },
@@ -64,6 +77,7 @@ const SECTIONS: Array<{ id: SectionId; icon: LucideIcon; keys: Array<keyof Form>
     icon: Link2,
     keys: ["fileBaseUrl", "relatedProjects", "bitbucketAccess", "signozAllowedHosts"],
   },
+  { id: "features", icon: ToggleRight, keys: ["features"] },
   { id: "work", icon: Inbox, keys: ["hasakiWork"] },
 ];
 
@@ -85,6 +99,7 @@ function fromEffective(e: Form): Form {
     enabledProviders: { ...e.enabledProviders },
     routing: { sensitiveProviders: [...e.routing.sensitiveProviders] },
     hasakiWork: { ...e.hasakiWork },
+    features: { ...e.features },
   };
 }
 
@@ -609,6 +624,26 @@ export function SettingsPage() {
             )}
 
             {section(
+              "features",
+              <>
+                <p className="muted small">{t("set.features.hint")}</p>
+                <div className="grid3 set-grid">
+                  {FEATURES.map((id) => (
+                    <label className="field" key={id} title={t(`set.feature.${id}.hint`)}>
+                      <span>{t(`set.feature.${id}`)}</span>
+                      {toggle(
+                        form.features[id],
+                        (on) => set({ features: { ...form.features, [id]: on } }),
+                        form.features[id] ? t("set.on") : t("set.off"),
+                      )}
+                      <span className="muted small">{t(`set.feature.${id}.hint`)}</span>
+                    </label>
+                  ))}
+                </div>
+              </>,
+            )}
+
+            {section(
               "work",
               <div className="grid3 set-grid">
                 <Field label={t("set.poll")}>
@@ -646,6 +681,9 @@ export function SettingsPage() {
           </div>
         </div>
       </div>
+
+      <SettingsHistory revision={data} onRolledBack={(view) => setData(view as View)} />
+      <AuditTrail revision={data} />
 
       <div
         className={`set-savebar${dirty || note ? " is-visible" : ""}`}
