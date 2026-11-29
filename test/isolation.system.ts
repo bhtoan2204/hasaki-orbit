@@ -304,24 +304,6 @@ test("address policy: private, loopback, link-local/metadata, CGNAT and IPv6 loc
     assert.equal(blockedAddress(ip), false, ip);
 });
 
-test("performance: sandbox setup overhead on a no-op command (p50/p95, deterministic fixture)", async (t) => {
-  if (skip) return t.skip(skip);
-  const times: number[] = [];
-  for (let i = 0; i < 15; i++) {
-    const t0 = performance.now();
-    const r = await sandboxed("true");
-    assert.equal(r.code, 0);
-    times.push(performance.now() - t0);
-  }
-  times.sort((a, b) => a - b);
-  const p = (q: number) =>
-    Math.round(times[Math.min(times.length - 1, Math.floor(q * times.length))]);
-  console.log(
-    `isolation-overhead ${JSON.stringify({ runs: times.length, p50_ms: p(0.5), p95_ms: p(0.95) })}`,
-  );
-  assert.ok(existsSync(worktree));
-});
-
 import { guaranteeCheck } from "../src/agent/providerCapabilities.ts";
 import { prepareAgentSandbox } from "../src/agent/isolation.ts";
 import { startBroker } from "../src/agent/broker/server.ts";

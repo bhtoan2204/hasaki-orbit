@@ -1,9 +1,12 @@
 name: coverage
 
+# Line floors are checked on every push by the `coverage` job of ci.yml, from the test shards' own reports. Branch
+# floors cannot be merged across shards (see scripts/coverage-check.ts), so they are checked here, on one complete run:
+# weekly and on demand, not on every push (the run takes about nine minutes and repeats the whole suite).
 on:
-  push:
-    branches: [main]
-  pull_request:
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
 
 concurrency:
   group: coverage-${{ github.workflow }}-${{ github.ref }}
@@ -18,8 +21,8 @@ env:
   RIPGREP_VERSION: 15.1.0
   RIPGREP_SHA256: 1c9297be4a084eea7ecaedf93eb03d058d6faae29bbc57ecdaf5063921491599
 
-# Separate from the test shards in ci.yml: runs unit and integration tests once, in one process tree, with V8 coverage,
-# and checks the floors in scripts/coverage-thresholds.json (src/auth, src/authz, src/workflow only).
+# Runs unit, system and integration tests once, in one process tree, with V8 coverage, and checks every floor in
+# scripts/coverage-thresholds.json (src/auth, src/authz, src/workflow only), branches included.
 jobs:
   coverage:
     runs-on: ubuntu-latest
@@ -65,7 +68,7 @@ jobs:
           mkdir -p .coverage
           npm run test:coverage
       - name: Coverage floors
-        run: npm run coverage:check
+        run: npm run coverage:check -- .coverage/lcov.info
       - if: always()
         uses: actions/upload-artifact@v4
         with:

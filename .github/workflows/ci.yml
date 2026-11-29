@@ -67,7 +67,19 @@ jobs:
   # invariants; timings are measured but not asserted.
   browser:
     runs-on: ubuntu-latest
-    name: browser smoke
+    strategy:
+      fail-fast: false
+      matrix:
+        # The suites are independent (each starts its own server and database): three jobs side by side instead of
+        # one after another. Run Detail with partial telemetry needs no database; the others are database-backed.
+        include:
+          - suite: chat
+            scripts: smoke:run-view smoke:chat smoke:csp
+          - suite: run-detail
+            scripts: smoke:run-detail smoke:live-updates
+          - suite: ui-quality
+            scripts: smoke:ui-quality
+    name: browser smoke (${{ matrix.suite }})
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -109,19 +121,10 @@ jobs:
           sudo apt-get install -y postgresql-17
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
       - run: npm run build
-      # Run Detail with partial telemetry (no database), then the database-backed suites.
-      - run: npm run smoke:run-view
-      - name: Chat SSE lifecycle, reconnection and replay
-        run: npm run smoke:chat
-      - name: Run Detail and DAG rendering, inspector navigation
-        run: npm run smoke:run-detail
-      - name: Workflow live updates (cursor replay, polling fallback, tabs)
-        run: npm run smoke:live-updates
-      - name: Responsive layout (1920 → 320 px), keyboard focus
-        run: npm run smoke:ui-quality
-      # The other browser tests bypass the CSP (Playwright's string evaluation needs 'unsafe-eval'); this one does not.
-      - name: UI under its Content-Security-Policy
-        run: npm run smoke:csp
+      # smoke:csp is the one browser test that does not bypass the Content-Security-Policy (Playwright's string
+      # evaluation needs 'unsafe-eval' in the others).
+      - name: ${{ matrix.scripts }}
+        run: for script in ${{ matrix.scripts }}; do npm run "$script"; done
 
   # platform-go: vet + unit, contract and extractor parity tests, and the production build (CGO: the tree-sitter
   # grammars are C). Cross-language suites (test/*-go.integration.ts) run in the test job and fail without Go.
@@ -191,9 +194,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Each shard runs a third of `npm run test:all`: unit files, then integration files on one shared cluster.
-        shard: [1, 2, 3]
-    name: test (${{ matrix.shard }}/3)
+        # Each shard runs a quarter of `npm run test:all`: unit and system files, then integration files on one shared cluster.
+        shard: [1, 2, 3, 4]
+    name: test (${{ matrix.shard }}/4)
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -244,17 +247,49 @@ jobs:
           bwrap --die-with-parent --unshare-pid --ro-bind / / --dev /dev --proc /proc true
       # Each failing test also becomes a GitHub annotation (test/reporters/github-annotations.mjs): visible on the run
       # page and through the public API without access to the job log.
-      - name: npm test (unit, shard ${{ matrix.shard }}/3)
+      # Coverage of src/auth, src/authz and src/workflow is collected here (one lcov file per shard and suite) and
+      # checked once by the `coverage` job below: the suite is not run a second time for coverage alone.
+      - run: mkdir -p .coverage
+      - name: npm test (unit, shard ${{ matrix.shard }}/4)
         run: >-
           node --disable-warning=ExperimentalWarning --import ./test/env.ts --test
+          --experimental-test-coverage
+          --test-coverage-include=src/auth/** --test-coverage-include=src/authz/** --test-coverage-include=src/workflow/**
           --test-reporter=tap --test-reporter-destination=stdout
           --test-reporter=./test/reporters/github-annotations.mjs --test-reporter-destination=stdout
-          --test-shard=${{ matrix.shard }}/3 test/*.test.ts
+          --test-reporter=lcov --test-reporter-destination=.coverage/unit-${{ matrix.shard }}.info
+          --test-shard=${{ matrix.shard }}/4 test/*.test.ts test/*.system.ts
       # Every file has its own database on the shared cluster. On 4 CPUs one shard measured 227 s at concurrency 1,
       # 121 s at 2 and 75 s at 4 (same 435 tests); 2 keeps headroom for a 2-vCPU runner.
-      - name: npm run test:integration (shard ${{ matrix.shard }}/3)
+      - name: npm run test:integration (shard ${{ matrix.shard }}/4)
         run: >-
           node --disable-warning=ExperimentalWarning test/run-integration.ts --test-concurrency=4
+          --experimental-test-coverage
+          --test-coverage-include=src/auth/** --test-coverage-include=src/authz/** --test-coverage-include=src/workflow/**
           --test-reporter=tap --test-reporter-destination=stdout
           --test-reporter=./test/reporters/github-annotations.mjs --test-reporter-destination=stdout
-          --test-shard=${{ matrix.shard }}/3 test/*.integration.ts
+          --test-reporter=lcov --test-reporter-destination=.coverage/integration-${{ matrix.shard }}.info
+          --test-shard=${{ matrix.shard }}/4 test/*.integration.ts
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.shard }}
+          path: .coverage/*.info
+          if-no-files-found: error
+
+  # Line floors in scripts/coverage-thresholds.json (src/auth, src/authz, src/workflow), on the merged reports of the
+  # shards. Branch floors need one complete run: .github/workflows/coverage.yml checks them on a schedule.
+  coverage:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*
+          path: .coverage
+          merge-multiple: true
+      - run: node --disable-warning=ExperimentalWarning scripts/coverage-check.ts --lines-only .coverage

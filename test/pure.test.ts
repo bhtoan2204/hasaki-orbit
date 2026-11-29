@@ -280,7 +280,7 @@ test("tool policy: dangerous shell denied everywhere, analysis shell allowlisted
   assert.ok(decideBash("go test ./internal/...", coding).allow);
   assert.ok(decideBash("git log --oneline | head -5 && grep -rn Foo .", analysis).allow);
   // go test executes repository code with the step's network and credentials: analysis/review steps run it only
-  // through the platform run_tests tool (analysis-tests.test.ts), never directly.
+  // through the platform run_tests tool (analysis-tests.system.ts), never directly.
   for (const cmd of [
     "go test ./...",
     "go test ./internal/transaction/... -count=1 -run TestIPN",

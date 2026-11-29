@@ -387,6 +387,44 @@ test("a private row with no owner is visible to nobody, administrators included;
   assert.equal(shared.owner_id, null);
 });
 
+test("the audit trail is for administrators: newest first, filtered by action, paged by id", async () => {
+  const member = client();
+  const admin = client();
+  await member.login("memberb", "member-b-password");
+  await admin.login("admin", "admin-password");
+  assert.equal((await member.call("/api/admin/audit")).status, 403);
+  const adminId = (await one<{ id: number }>(
+    pool,
+    "SELECT id FROM users WHERE username = 'admin'",
+  ))!.id;
+  for (const action of ["settings.operator.update", "settings.operator.rollback", "user.touch"])
+    await q(
+      pool,
+      "INSERT INTO audit_log (actor_id, action, resource_type, resource_id, detail) VALUES ($1, $2, 'settings', 'operator', '{\"version\": 1}')",
+      [adminId, action],
+    );
+  const all = await admin.call("/api/admin/audit?limit=200");
+  assert.equal(all.status, 200);
+  const ids = all.body.map((r: { id: number }) => Number(r.id));
+  assert.deepEqual(
+    ids,
+    [...ids].sort((a, b) => b - a),
+    "newest first",
+  );
+  assert.equal(all.body[0].actor, "admin");
+  const settingsOnly = await admin.call("/api/admin/audit?action=settings.&limit=2");
+  assert.deepEqual(
+    settingsOnly.body.map((r: { action: string }) => r.action),
+    ["settings.operator.rollback", "settings.operator.update"],
+  );
+  const older = await admin.call(
+    `/api/admin/audit?action=settings.&before=${settingsOnly.body[0].id}`,
+  );
+  assert.ok(
+    older.body.every((r: { id: number }) => Number(r.id) < Number(settingsOnly.body[0].id)),
+  );
+});
+
 test("a resumed run keeps the owner stored on the row", async () => {
   const a = (await one<{ id: number }>(pool, "SELECT id FROM users WHERE username = 'membera'"))!;
   const run = await startRun({
