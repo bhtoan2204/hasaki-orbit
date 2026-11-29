@@ -39,7 +39,7 @@ const baseMessages: Record<UiLocale, Record<string, string>> = {
     "set.claudeModel": "Model Claude",
     "set.claudeModelHint": "Để trống để dùng mặc định của Claude Code.",
     "set.maxTurns": "Số lượt tối đa mỗi bước",
-    "set.modelRouting": "Model Claude theo profile và loại bước",
+    "set.modelRouting": "Model của {provider} theo profile và loại bước",
     "set.modelRoutingHint":
       'Ưu tiên: model đặt trên bước → profile của run → dòng "Mọi profile" → Model Claude ở trên → mặc định Claude Code. Để trống ô để kế thừa.',
     "set.routingProfile": "Profile",
@@ -337,7 +337,7 @@ const baseMessages: Record<UiLocale, Record<string, string>> = {
     "set.claudeModel": "Claude model",
     "set.claudeModelHint": "Empty uses the Claude Code default.",
     "set.maxTurns": "Max turns per step",
-    "set.modelRouting": "Claude model by profile and step type",
+    "set.modelRouting": "{provider} model by profile and step type",
     "set.modelRoutingHint":
       'Order: model set on the step → the run\'s profile → the "Any profile" row → Claude model above → Claude Code default. Leave a cell empty to inherit.',
     "set.routingProfile": "Profile",

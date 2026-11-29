@@ -317,14 +317,6 @@ export function AgentSettings() {
           ) : (
             <span className="set-flag is-saved">{t("set.flagSaved")}</span>
           )}
-          {dirty && (
-            <Button variant="secondary" size="sm" disabled={busy} onClick={discard}>
-              <RotateCcw size={13} aria-hidden /> {t("set.discard")}
-            </Button>
-          )}
-          <Button variant="secondary" size="sm" loading={busy} onClick={() => void save()}>
-            {t("set.saveProvider")}
-          </Button>
         </div>
       </header>
 
@@ -450,7 +442,7 @@ export function AgentSettings() {
 
         <div className="agent-profiles-section">
           <div className="agent-subhead">
-            <h4>{t("set.modelRouting")}</h4>
+            <h4>{t("set.modelRouting", { provider })}</h4>
             <p className="muted small agent-profiles-guide">{t("set.modelRoutingLead")}</p>
           </div>
 
@@ -705,7 +697,7 @@ export function AgentSettings() {
         {dirty && (
           <div className="agent-head-actions">
             <Button variant="secondary" size="sm" disabled={busy} onClick={discard}>
-              {t("set.discard")}
+              <RotateCcw size={13} aria-hidden /> {t("set.discard")}
             </Button>
             <Button size="sm" loading={busy} onClick={() => void save()}>
               {t("common.save")}
