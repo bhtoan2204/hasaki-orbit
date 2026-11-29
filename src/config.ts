@@ -316,7 +316,16 @@ export interface Config {
    * only its workers execute them. PLATFORM_INSTANCE overrides; otherwise persisted under dataDir.
    */
   instanceId: string;
-  instance: { heartbeatSeconds: number; offlineSeconds: number };
+  instance: {
+    heartbeatSeconds: number;
+    offlineSeconds: number;
+    /**
+     * PLATFORM_ROLE: what this node does in the topology. "all" (default): API, UI and workflow execution in one
+     * process. "api": serves the API and UI only; the runs it creates are assigned to an online worker. "worker":
+     * executes runs (scheduler, sandboxes, verification) and the background schedules.
+     */
+    role: InstanceRole;
+  };
   /**
    * Engineering analytics dashboards (src/api/analytics). "go" reads them through platform-go
    * (hasaki-orbit-worker/internal/analytics, ADR 0003); "typescript" is the in-process implementation and the fallback.
@@ -1005,7 +1014,7 @@ const defaults: Config = {
   reposRoot: join(homedir(), "src"),
   dataDir: join(homedir(), ".claude-task-platform"),
   instanceId: "",
-  instance: { heartbeatSeconds: 15, offlineSeconds: 60 },
+  instance: { heartbeatSeconds: 15, offlineSeconds: 60, role: "all" },
   repositories: {},
   baseBranch: "release/prod",
   projects: {
@@ -1246,6 +1255,9 @@ const defaults: Config = {
 
 /** Whether the instance id was given (environment or config) instead of derived from the host name. */
 export const instanceIdentity = { explicit: false };
+
+export const INSTANCE_ROLES = ["all", "api", "worker"] as const;
+export type InstanceRole = (typeof INSTANCE_ROLES)[number];
 
 const TRUE = new Set(["1", "true", "yes", "on"]);
 const FALSE = new Set(["0", "false", "no", "off"]);
@@ -1525,6 +1537,10 @@ function readInstanceAndDatabaseEnv(cfg: Config) {
     cfg.instance.heartbeatSeconds,
   );
   cfg.instance.offlineSeconds = positiveInt("instance.offlineSeconds", cfg.instance.offlineSeconds);
+  const role = process.env.PLATFORM_ROLE?.trim() || cfg.instance.role || "all";
+  if (!INSTANCE_ROLES.includes(role as InstanceRole))
+    throw new Error(`PLATFORM_ROLE must be one of ${INSTANCE_ROLES.join(", ")}`);
+  cfg.instance.role = role as InstanceRole;
   if (cfg.instance.offlineSeconds <= cfg.instance.heartbeatSeconds * 2)
     throw new Error("instance.offlineSeconds must exceed twice heartbeatSeconds");
   for (const key of ["workers", "leaseSeconds", "heartbeatSeconds", "pollMs"] as const)

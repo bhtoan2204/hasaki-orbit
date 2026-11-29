@@ -120,8 +120,8 @@ export function registerReconcileTask(name: string, task: () => Promise<unknown>
  * Idle workers sleep up to `pollMs`, and wake early when this process commits a job that may be claimable
  * (JOBS_RUNNABLE): a step finishing on the light lane, the first job of a new run or a sibling branch no longer waits
  * for the next poll. One idle worker of each lane kind wakes per signal; a worker that claims a job wakes the next idle
- * one of its kind (parallel branches fan out), one that finds nothing goes back to sleep. The poll remains the fallback
- * for other instances' writes.
+ * one of its kind (parallel branches fan out), one that finds nothing goes back to sleep. Jobs committed by an "api"
+ * instance arrive through NOTIFY (workflow/jobSignals.ts); the poll remains the fallback when a notification is lost.
  */
 type LaneKind = "general" | "light";
 const idleWorkers: Record<LaneKind, Array<() => void>> = { general: [], light: [] };
@@ -151,6 +151,11 @@ onCommittedWrite((tables) => {
   runnableSignals++;
   wakeIdle();
 });
+/** Another instance committed a job this one may run (workflow/jobSignals.ts): same wake-up as a local commit. */
+export function wakeForRemoteJobs() {
+  runnableSignals++;
+  wakeIdle();
+}
 function idleWait(kind: LaneKind, ms: number, seen: number) {
   if (runnableSignals !== seen) return Promise.resolve();
   return new Promise<void>((resolve) => {

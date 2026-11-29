@@ -49,6 +49,13 @@ npm run admin:bootstrap -- --username alice
 npm start                             # runs ensure-bwrap.sh, builds UI (vite build), runs migrations + seeds, then http://localhost:4545
 ```
 
+Several nodes can share one database. `PLATFORM_ROLE` (in `.env`, next to `PLATFORM_INSTANCE`) says what a node does:
+`all` (default) serves the API and UI and executes runs; `api` serves the API and UI only and assigns each new run to
+the online worker with the fewest unfinished runs (creating a run fails with a clear error while no worker is online);
+`worker` executes runs and owns the scheduler's periodic work, the Telegram transport and the polling schedules. A run
+stays on the node it was assigned to: its worktrees are on that machine. Chat turns still run on the node that
+receives them.
+
 The Go service (`platform-go`: semantic retrieval, analytics, code intelligence, knowledge and production error scans)
 is a separate repository, `hasaki-orbit-worker`, and a separate process. `npm start` neither builds nor starts it;
 until it runs, those features answer "unavailable" and retrieval stays lexical.

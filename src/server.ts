@@ -13,7 +13,8 @@ import { createServer } from "node:http";
 import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { config } from "./config.ts";
-import { startInstanceHeartbeat } from "./instances.ts";
+import { executesRuns, startInstanceHeartbeat } from "./instances.ts";
+import { startJobSignals, stopJobSignals } from "./workflow/jobSignals.ts";
 import { validateLocalConfiguration } from "./startupValidation.ts";
 import { handle } from "./http/app.ts";
 import { migrate } from "./db/migrate.ts";
@@ -157,12 +158,20 @@ registerReconcileTask("login_attempts", async () => {
   loginAttemptsPrunedAt = Date.now();
   for (let batch = 0; batch < 20; batch++) if ((await pruneLoginAttempts()) < 5000) break;
 });
-const scheduler = startScheduler();
-const telegram = startTelegramTransport();
+// PLATFORM_ROLE=api: this node serves the API and UI only. Runs it creates are assigned to a worker instance
+// (instances.ts), which also owns the scheduler's periodic work, the Telegram transport and the polling schedules.
+const executes = executesRuns();
+if (!executes)
+  log.info(
+    "role api: no scheduler, Telegram transport or polling here; runs go to a worker instance",
+  );
+const scheduler = executes ? startScheduler() : null;
+const telegram = executes ? startTelegramTransport() : null;
+await startJobSignals();
 // platform-go is a separate service (hasaki-orbit-worker): this server neither builds nor starts it. The process
 // launcher is that repository's build too; without it supervision stays in this process, unless isolation is enforced
 // (then supervised starts fail closed, as they did before).
-if (config.supervision.engine === "go" && !existsSync(supervisorBinary())) {
+if (executes && config.supervision.engine === "go" && !existsSync(supervisorBinary())) {
   const hint = "run make build in hasaki-orbit-worker or set PLATFORM_SUPERVISE_BIN";
   if (config.isolation.mode === "enforce")
     log.error(`process launcher ${supervisorBinary()} is missing: ${hint}`);
@@ -174,15 +183,17 @@ if (config.supervision.engine === "go" && !existsSync(supervisorBinary())) {
   }
 }
 // Probed off the launch path so the first supervised start does not wait for systemd-run.
-if (config.supervision.engine === "go") void delegatedScopeAvailable();
-if (config.codeIntelligence.enabled)
+if (executes && config.supervision.engine === "go") void delegatedScopeAvailable();
+if (executes && config.codeIntelligence.enabled)
   background("code intelligence startup", async () => {
     for (const repo of await repositories.list())
       if (repo.provider !== "benchmark" && repo.enabled && repo.allowed_actions.includes("read"))
         await enqueueCodeIndex(repo.name).catch(() => {});
   });
-startPolling();
-startProdErrorSchedule();
+if (executes) {
+  startPolling();
+  startProdErrorSchedule();
+}
 void recoverInstanceTurns().catch((e) => log.error("chat turn recovery:", (e as Error).message));
 
 // Graceful shutdown reconciles interrupted steps without consuming retries. A second Ctrl+C exits immediately.
@@ -201,14 +212,15 @@ async function shutdown(reason: string, code: number) {
   void stopChatStream();
   void closeRedis();
   void stopOperatorSettingsReload();
+  void stopJobSignals();
   void stopCacheInvalidation(); // the last subscriber closes the shared LISTEN connection
   childGroups.killAll(); // detached command process groups (go test, ...) would otherwise outlive the server
   void stopSupervised(); // Go launchers clean up their cgroup (they also do by themselves when this process dies)
   // Releasing needs a few database round trips per step (slow over VPN): allow time, but never hang forever.
   setTimeout(() => process.exit(code), 30_000).unref();
   try {
-    await telegram.stop();
-    await scheduler.drain(reason);
+    await telegram?.stop();
+    await scheduler?.drain(reason);
     await settleBackground();
   } catch (e) {
     log.error("shutdown:", (e as Error).message);

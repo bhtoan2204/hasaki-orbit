@@ -78,7 +78,7 @@ export async function registerInstance(id = config.instanceId, session = instanc
           "Local dataDir has workspaces owned by another or unassigned instance identity. Verify the original ID and set PLATFORM_INSTANCE explicitly; ownership cannot be inferred safely.",
         );
     }
-    const me = { host: hostname(), pid: process.pid };
+    const me = { host: hostname(), pid: process.pid, role: config.instance.role };
     let row = await one(
       c,
       `INSERT INTO platform_instances (instance_id, session_id, metadata) VALUES ($1, $2, $4)
@@ -122,6 +122,39 @@ export async function registerInstance(id = config.instanceId, session = instanc
       [id],
     );
   });
+}
+
+/** Whether this node executes workflow runs (scheduler, sandboxes, background schedules): every role but "api". */
+export const executesRuns = () => config.instance.role !== "api";
+
+export class NoWorkerOnlineError extends Error {
+  constructor() {
+    super(
+      "No execution worker is online. Start an instance with PLATFORM_ROLE=worker (or all) against this database, then try again.",
+    );
+    this.name = "NoWorkerOnlineError";
+  }
+}
+
+/**
+ * The instance that will execute a new run. A node that executes runs keeps its own (its worktrees are local). An
+ * "api" node hands the run to a live worker: the one with the fewest unfinished runs, so several workers share the
+ * load. A run stays with the instance chosen here for its whole life.
+ */
+export async function assignWorkerInstance(db: Db = pool): Promise<string> {
+  if (executesRuns()) return config.instanceId;
+  const row = await one<{ instance_id: string }>(
+    db,
+    `SELECT i.instance_id FROM platform_instances i
+      WHERE i.stopped_at IS NULL AND i.last_seen_at >= now() - make_interval(secs => $1)
+        AND coalesce(i.metadata->>'role', 'all') IN ('worker', 'all')
+      ORDER BY (SELECT count(*) FROM workflow_runs r WHERE r.worker_instance = i.instance_id
+                  AND r.status NOT IN ('COMPLETED', 'FAILED', 'CANCELED')), i.instance_id
+      LIMIT 1`,
+    [config.instance.offlineSeconds],
+  );
+  if (!row) throw new NoWorkerOnlineError();
+  return row.instance_id;
 }
 
 /** Unregistered CLI/test workers remain compatible; registered servers must hold their process session. */
