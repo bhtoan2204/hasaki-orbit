@@ -1,5 +1,5 @@
 # Secret scanning (.github/workflows/security.yml). Extends the default ruleset; only what is listed here is exempt.
-title = "hasaki-orbit gitleaks"
+title = "hasaki-orbit-core gitleaks"
 
 [extend]
 useDefault = true

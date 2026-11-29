@@ -32,7 +32,7 @@ export const PROBE_STATEMENT_TIMEOUT_MS = 15_000;
 
 const SHA40_RE = /^[0-9a-f]{40}$/;
 const SELF_REPO_NAME_RE =
-  /^(?:hasaki-agentic-engineering-platform|claude-task-platform|hasaki-orbit)$/i;
+  /^(?:hasaki-agentic-engineering-platform|claude-task-platform|hasaki-orbit|hasaki-orbit-core)$/i;
 
 /** Builtin workflow integration actions that run locally without calling external systems. */
 const INTERNAL_INTEGRATION_ACTIONS = new Set([
