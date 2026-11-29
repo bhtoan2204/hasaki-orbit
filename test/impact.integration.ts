@@ -379,12 +379,101 @@ test("coverage is explicit: runtime-keyed counterparts, dynamic changed sites, c
 
   // Fully analysable change of a kind nobody resolves at runtime, with no counterpart: the strongest negative answer is
   // still only "no static dependency found".
-  const route = await analyzeImpact(userId, {
+  const healthRoute = {
     repository: "imp-pay",
     diff: diff("src/health.ts", [], ["router.get('/v1/health', health);"]),
-  });
+  };
+  // One registered repository is not readable by this user: it was not checked, so the analysis is not complete,
+  // and the unread repository is counted without being named.
+  const unread = await analyzeImpact(userId, healthRoute);
+  assert.equal(unread.analysis.status, "partial");
+  assert.equal(unread.conclusion, "unknown");
+  assert.equal(unread.coverage.complete, false);
+  assert.deepEqual(
+    [
+      unread.coverage.repositories.scanned,
+      unread.coverage.repositories.total,
+      unread.coverage.repositories.not_readable,
+    ],
+    [5, 6, 1],
+  );
+  assert.ok(!JSON.stringify(unread.coverage).includes("imp-private"));
+  await q(pool, "UPDATE repositories SET shared_access='pull_request' WHERE name='imp-private'");
+  const route = await analyzeImpact(userId, healthRoute);
   assert.equal(route.analysis.status, "complete", route.analysis.limitations.join("; "));
+  assert.equal(route.coverage.complete, true);
+  assert.deepEqual(
+    [route.coverage.repositories.scanned, route.coverage.repositories.total],
+    [6, 6],
+  );
   assert.equal(route.conclusion, "no_static_dependency_found");
   assert.notEqual(route.conclusion, "no_impact");
   assert.match(route.conclusion_note, /not excluded/);
+});
+
+test("repository coverage: unsupported languages, partly read repositories and how each dependency was established are stated", async () => {
+  const { mergeCoverage } = await import("../src/impact/step.ts");
+  const make = async (name: string, files: Record<string, string>) => {
+    const root = join(config.reposRoot, name);
+    mkdirSync(root, { recursive: true });
+    git(root, "init", "-q", "-b", config.baseBranch);
+    for (const [f, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, f)), { recursive: true });
+      writeFileSync(join(root, f), content);
+    }
+    commitAll(root, "base");
+    await repositories.upsert(name, { projects: ["Impact"], default_branch: config.baseBranch });
+    await indexRepository(name);
+  };
+  // A PHP service that consumes the topic: no recogniser reads PHP, so its dependency is invisible.
+  await make("imp-php", {
+    "consumer.php": "<?php $consumer->subscribe(['order.shipped']);\n",
+    "vendor/lib/ignored.php": "<?php\n",
+  });
+  // Mostly Go, with a Ruby script nobody reads.
+  await make("imp-mixed", {
+    "main.go": "package main\n\nfunc main() {}\n",
+    "scripts/replay.rb": "consumer.subscribe('order.shipped')\n",
+  });
+  const r = await analyzeImpact(userId, {
+    repository: "imp-oms",
+    diff: diff(
+      "src/ship.ts",
+      ["  await producer.send({ topic: 'order.shipped', messages });"],
+      ["  await producer.send({ topic: 'order.shipped.v2', messages });"],
+    ),
+  });
+  const c = r.coverage;
+  assert.equal(c.complete, false);
+  assert.notEqual(r.analysis.status, "complete");
+  assert.deepEqual(
+    c.repositories.unsupported.map((u) => [u.repo, u.languages]),
+    [["imp-php", ["PHP"]]],
+  );
+  assert.deepEqual(c.repositories.partly_read, [
+    { repo: "imp-mixed", unsupported_files: 1, languages: ["Ruby"] },
+  ]);
+  assert.equal(c.repositories.total, 8);
+  assert.equal(c.repositories.scanned, 7, "the PHP repository is registered but not scanned");
+  assert.ok(!c.repositories.scanned_names.includes("imp-php"));
+  assert.ok(c.languages.supported.includes("Go") && !c.languages.supported.includes("PHP"));
+  assert.ok(r.analysis.limitations.some((l) => /imp-php: PHP/.test(l)));
+  assert.ok(r.analysis.limitations.some((l) => /imp-mixed \(1 file\(s\) in Ruby\)/.test(l)));
+  // Every dependency says how it was established, and the totals add up.
+  assert.ok(r.impacts.length > 0);
+  for (const i of r.impacts)
+    assert.equal(i.resolution, i.confidence === "static" ? "literal_key" : "inferred_key");
+  assert.equal(c.dependencies.resolved + c.dependencies.heuristic, r.impacts.length);
+  assert.ok(c.dependencies.resolved >= 1, "the Kafka consumers of the literal topic");
+  assert.match(c.method, /not compiler-resolved/);
+
+  // A step over several source repositories: scanned only when every analysis scanned it, unchecked when any did not.
+  const merged = mergeCoverage([
+    r as unknown as Record<string, unknown>,
+    { repository: "imp-pay", error: "boom" },
+  ])!;
+  assert.equal(merged.complete, false);
+  assert.equal(merged.failed_sources, 1);
+  assert.equal(merged.repositories.scanned, 7);
+  assert.equal(mergeCoverage([{ repository: "x", empty_diff: true }]), null);
 });

@@ -10,7 +10,9 @@ import {
   SOURCE_PATHSPECS,
   dynamicSites,
   extractLine,
+  languageProfile,
   parseGrep,
+  type LanguageProfile,
 } from "./contracts.ts";
 
 const exec = promisify(execFile);
@@ -49,6 +51,8 @@ export interface Freshness {
   reason?: string;
   /** Runtime-keyed contract sites per kind at the indexed commit (cannot be joined). */
   dynamic_sites?: Record<string, number>;
+  /** Source files by language at the indexed commit; null until the repository was indexed. */
+  languages?: LanguageProfile | null;
 }
 
 export async function freshnessOf(name: string): Promise<Freshness> {
@@ -57,7 +61,16 @@ export async function freshnessOf(name: string): Promise<Freshness> {
     commit: string;
     extractor: string;
     dynamic_sites: Record<string, number>;
-  }>(pool, "SELECT commit, extractor, dynamic_sites FROM impact_index_state WHERE repo=$1", [name]);
+    languages: Partial<LanguageProfile>;
+  }>(
+    pool,
+    "SELECT commit, extractor, dynamic_sites, languages FROM impact_index_state WHERE repo=$1",
+    [name],
+  );
+  const languages =
+    state?.languages?.supported && state.languages.unsupported
+      ? (state.languages as LanguageProfile)
+      : null;
   if (!path)
     return {
       repo: name,
@@ -67,6 +80,7 @@ export async function freshnessOf(name: string): Promise<Freshness> {
       available: false,
       reason: "no local checkout",
       dynamic_sites: state?.dynamic_sites ?? {},
+      languages,
     };
   const current = await baseCommit(path, await repositoryBaseBranch(name));
   return {
@@ -76,6 +90,7 @@ export async function freshnessOf(name: string): Promise<Freshness> {
     stale: !state || state.commit !== current || state.extractor !== EXTRACTOR_VERSION,
     available: !!current,
     dynamic_sites: state?.dynamic_sites ?? {},
+    languages,
   };
 }
 
@@ -144,6 +159,11 @@ async function extract(name: string, opts: { force?: boolean }): Promise<IndexRe
     for (const d of dynamicSites(m.file, m.line, m.text, m.context))
       dynamic[d.kind] = (dynamic[d.kind] ?? 0) + 1;
   const files = new Set(contracts.map((c) => c.file)).size;
+  const tree = await exec("git", ["-C", path, "ls-tree", "-r", "--name-only", "-z", rev], {
+    timeout: GIT_TIMEOUT_MS,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const languages = languageProfile(tree.stdout.split("\0"));
   const written = await withTx(async (db) => {
     // Serialise writers of this repository across instances; a writer that lost the race sees the state already
     // at this commit and leaves it (no interleaved DELETE/INSERT, no duplicate rows).
@@ -167,8 +187,8 @@ async function extract(name: string, opts: { force?: boolean }): Promise<IndexRe
     }
     await q(
       db,
-      `INSERT INTO impact_index_state(repo,commit,extractor,contracts,files,duration_ms,dynamic_sites) VALUES($1,$2,$3,$4,$5,$6,$7)
-       ON CONFLICT(repo) DO UPDATE SET commit=$2,extractor=$3,contracts=$4,files=$5,duration_ms=$6,dynamic_sites=$7,indexed_at=now()`,
+      `INSERT INTO impact_index_state(repo,commit,extractor,contracts,files,duration_ms,dynamic_sites,languages) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT(repo) DO UPDATE SET commit=$2,extractor=$3,contracts=$4,files=$5,duration_ms=$6,dynamic_sites=$7,languages=$8,indexed_at=now()`,
       [
         name,
         rev,
@@ -177,6 +197,7 @@ async function extract(name: string, opts: { force?: boolean }): Promise<IndexRe
         files,
         Date.now() - t0,
         JSON.stringify(dynamic),
+        JSON.stringify(languages),
       ],
     );
     return true;

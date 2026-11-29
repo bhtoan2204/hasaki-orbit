@@ -3,12 +3,13 @@ import { promisify } from "node:util";
 import { pool, q } from "../db/pool.ts";
 import { HttpError } from "../http/error.ts";
 import { listAccessibleRepositories } from "../repos/access.ts";
-import { repositoryBaseBranch } from "../repos/service.ts";
+import { repositories, repositoryBaseBranch } from "../repos/service.ts";
 import {
   CONFIG_FILE,
   dynamicSites,
   extractLine,
   MAX_LINE,
+  SUPPORTED_LANGUAGES,
   SUPPORTED_SOURCE,
   UNSUPPORTED_SOURCE,
   type Contract,
@@ -384,6 +385,12 @@ export async function analyzeImpact(actorId: number, req: ImpactRequest) {
     key: string;
     relation: string;
     confidence: "static" | "inferred";
+    /**
+     * How the link was established. None is compiler-resolved: literal_key = the same literal key extracted on both
+     * sides at pinned commits; inferred_key = a side whose key comes from a naming convention or a built string;
+     * identifier_text_match = the identifier's text occurs in the other repository.
+     */
+    resolution: "literal_key" | "inferred_key" | "identifier_text_match";
     evidence: Array<{ file: string; line: number; commit: string; snippet: string; side: string }>;
     breaking: string[];
   }> = [];
@@ -417,17 +424,17 @@ export async function analyzeImpact(actorId: number, req: ImpactRequest) {
           (b.kind === s.kind && b.key === s.key) ||
           (b.kind !== s.kind && b.kind !== "state_transition" && source && b.file === source.file),
       );
+      // A link is static only when both ends are literal extractions.
+      const literal =
+        matching.every((m) => m.confidence === "static") &&
+        (!source || ("confidence" in source && source.confidence === "static"));
       impacts.push({
         repo,
         kind: s.kind,
         key: s.key,
         relation: `${req.repository} ${s.role ?? "uses"} → ${repo} ${matching[0].role}${s.kind === "db_table" && matching[0].access ? ` (${matching[0].access})` : ""}`,
-        // A link is static only when both ends are literal extractions.
-        confidence:
-          matching.every((m) => m.confidence === "static") &&
-          (!source || ("confidence" in source && source.confidence === "static"))
-            ? "static"
-            : "inferred",
+        confidence: literal ? "static" : "inferred",
+        resolution: literal ? "literal_key" : "inferred_key",
         evidence: [
           ...(source
             ? [
@@ -469,6 +476,7 @@ export async function analyzeImpact(actorId: number, req: ImpactRequest) {
           key: id,
           relation: `${repo} references ${id}`,
           confidence: "inferred",
+          resolution: "identifier_text_match",
           evidence: uses.map((u) => ({ ...u, side: repo })),
           breaking: breaking.filter((b) => b.key === id).map((b) => b.reason),
         });
@@ -548,8 +556,93 @@ export async function analyzeImpact(actorId: number, req: ImpactRequest) {
     );
   if (!diff && files.length)
     limitations.push("only file names were given: removed or renamed contracts cannot be detected");
+  // ---- coverage: which repositories were actually checked, and how each dependency was established
+  const registered = (await repositories.list()).length;
+  const sourceCount = (side: Record<string, number> | undefined) =>
+    Object.values(side ?? {}).reduce((a, b) => a + b, 0);
+  const usable = fresh.filter((f) => f.available && !f.stale);
+  const unsupportedRepos = usable
+    .filter((f) => f.languages && sourceCount(f.languages.supported) === 0)
+    .map((f) => ({
+      repo: f.repo,
+      languages: Object.keys(f.languages!.unsupported),
+      reason: sourceCount(f.languages!.unsupported)
+        ? "no source in a supported language"
+        : "no source files",
+    }));
+  const partlyRead = usable
+    .filter(
+      (f) =>
+        f.languages &&
+        sourceCount(f.languages.supported) > 0 &&
+        sourceCount(f.languages.unsupported) > 0,
+    )
+    .map((f) => ({
+      repo: f.repo,
+      unsupported_files: sourceCount(f.languages!.unsupported),
+      languages: Object.keys(f.languages!.unsupported),
+    }));
+  const scanned = usable
+    .filter((f) => !unsupportedRepos.some((u) => u.repo === f.repo))
+    .map((f) => f.repo);
+  const notReadable = Math.max(0, registered - all.length);
+  const outOfScope = all.length - readable.length;
+  if (notReadable)
+    limitations.push(
+      `${notReadable} of ${registered} registered repositories are not readable by this user and were not checked`,
+    );
+  if (outOfScope)
+    limitations.push(
+      `${outOfScope} readable repositories are outside this run's scope and were not checked`,
+    );
+  if (unsupportedRepos.length)
+    limitations.push(
+      `not analysable (${unsupportedRepos
+        .slice(0, 8)
+        .map((u) => `${u.repo}: ${u.languages.join(", ") || u.reason}`)
+        .join("; ")})`,
+    );
+  if (partlyRead.length)
+    limitations.push(
+      `partly read: ${partlyRead
+        .slice(0, 8)
+        .map((p) => `${p.repo} (${p.unsupported_files} file(s) in ${p.languages.join(", ")})`)
+        .join("; ")}`,
+    );
+  const resolved = impacts.filter((i) => i.confidence === "static").length;
+  const coverage = {
+    repositories: {
+      total: registered,
+      scanned: scanned.length,
+      scanned_names: scanned,
+      stale: fresh.filter((f) => f.available && f.stale).map((f) => f.repo),
+      unavailable: fresh
+        .filter((f) => !f.available)
+        .map((f) => ({ repo: f.repo, reason: f.reason ?? "unavailable" })),
+      unsupported: unsupportedRepos,
+      partly_read: partlyRead,
+      /** Counts only: the names of repositories a user cannot read are not theirs to see. */
+      not_readable: notReadable,
+      out_of_scope: outOfScope,
+    },
+    languages: { supported: SUPPORTED_LANGUAGES },
+    dependencies: {
+      /** The same literal key on both sides at pinned commits. */
+      resolved,
+      /** Naming conventions, built strings, identifier text matches: need confirmation. */
+      heuristic: impacts.length - resolved,
+    },
+    method:
+      "literal contract keys matched by pattern extraction at each repository's pinned base commit; not compiler-resolved symbol references",
+    complete: false,
+  };
   const nothingAnalysable =
     !analysable.length && !(req.contracts?.length || req.symbols?.length) && files.length > 0;
+  coverage.complete =
+    scanned.length === registered &&
+    !partlyRead.length &&
+    !limitations.length &&
+    !nothingAnalysable;
   const status: "complete" | "partial" | "stale" | "unsupported" = nothingAnalysable
     ? "unsupported"
     : staleRepos.length
@@ -600,6 +693,7 @@ export async function analyzeImpact(actorId: number, req: ImpactRequest) {
         unsupported,
       },
     },
+    coverage,
     conclusion,
     conclusion_note:
       conclusion === "impact_found"

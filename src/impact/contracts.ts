@@ -8,7 +8,7 @@
  * Keys computed at runtime (config, env, concatenation) are NOT guessed: such sites produce no contract.
  */
 
-export const EXTRACTOR_VERSION = "contracts-regex-3";
+export const EXTRACTOR_VERSION = "contracts-regex-4";
 /** Longest line the recognisers look at (longer ones are generated or minified). */
 export const MAX_LINE = 4096;
 const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -414,6 +414,74 @@ export const CONFIG_FILE =
 /** Source in a language no recogniser handles. */
 export const UNSUPPORTED_SOURCE =
   /\.(?:rb|php|cs|scala|rs|swift|c|cc|cpp|h|hpp|ex|exs|lua|dart|vue|svelte|groovy|m|mm|pl|sh)$/i;
+
+const LANGUAGE_BY_EXTENSION: Record<string, string> = {
+  go: "Go",
+  ts: "TypeScript",
+  tsx: "TypeScript",
+  js: "JavaScript",
+  mjs: "JavaScript",
+  cjs: "JavaScript",
+  py: "Python",
+  java: "Java",
+  kt: "Kotlin",
+  proto: "Protobuf",
+  sql: "SQL",
+  rb: "Ruby",
+  php: "PHP",
+  cs: "C#",
+  scala: "Scala",
+  rs: "Rust",
+  swift: "Swift",
+  c: "C/C++",
+  cc: "C/C++",
+  cpp: "C/C++",
+  h: "C/C++",
+  hpp: "C/C++",
+  ex: "Elixir",
+  exs: "Elixir",
+  lua: "Lua",
+  dart: "Dart",
+  vue: "Vue",
+  svelte: "Svelte",
+  groovy: "Groovy",
+  m: "Objective-C",
+  mm: "Objective-C",
+  pl: "Perl",
+  sh: "Shell",
+};
+/** Languages the recognisers read. Everything else is counted, reported and never searched. */
+export const SUPPORTED_LANGUAGES = [
+  ...new Set(
+    Object.entries(LANGUAGE_BY_EXTENSION)
+      .filter(([ext]) => SUPPORTED_SOURCE.test(`x.${ext}`))
+      .map(([, language]) => language),
+  ),
+];
+
+export interface LanguageProfile {
+  /** Source files per language the recognisers read. */
+  supported: Record<string, number>;
+  /** Source files per language no recogniser handles: contracts there are invisible to the analysis. */
+  unsupported: Record<string, number>;
+}
+
+/** Source files of a repository by language (vendored and generated trees excluded, like the extraction itself). */
+export function languageProfile(paths: Iterable<string>): LanguageProfile {
+  const profile: LanguageProfile = { supported: {}, unsupported: {} };
+  for (const path of paths) {
+    if (/(^|\/)(node_modules|vendor|dist)\//.test(path) || path.endsWith(".min.js")) continue;
+    const language = LANGUAGE_BY_EXTENSION[path.slice(path.lastIndexOf(".") + 1).toLowerCase()];
+    if (!language) continue;
+    const side = SUPPORTED_SOURCE.test(path)
+      ? profile.supported
+      : UNSUPPORTED_SOURCE.test(path)
+        ? profile.unsupported
+        : null;
+    if (side) side[language] = (side[language] ?? 0) + 1;
+  }
+  return profile;
+}
 
 /** Grep trigger: lines that may hold a contract (the recognisers above decide). One extended regex for git grep. */
 export const GREP_PATTERN = [

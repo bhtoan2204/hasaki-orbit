@@ -70,6 +70,63 @@ export function blastRadiusOf(results: Array<Record<string, unknown>>) {
 }
 
 /**
+ * One coverage statement for a step that analysed several source repositories: a repository counts as scanned only
+ * when every analysis scanned it, and as unchecked when any analysis could not check it.
+ */
+export function mergeCoverage(results: Array<Record<string, unknown>>) {
+  type Coverage = {
+    repositories: {
+      total: number;
+      scanned_names: string[];
+      stale: string[];
+      unavailable: Array<{ repo: string; reason: string }>;
+      unsupported: Array<{ repo: string; languages: string[]; reason: string }>;
+      partly_read: Array<{ repo: string; unsupported_files: number; languages: string[] }>;
+      not_readable: number;
+      out_of_scope: number;
+    };
+    languages: { supported: string[] };
+    dependencies: { resolved: number; heuristic: number };
+    method: string;
+    complete: boolean;
+  };
+  const all = results.map((r) => r.coverage as Coverage | undefined).filter((c) => !!c);
+  if (!all.length) return null;
+  const byRepo = <T extends { repo: string }>(rows: T[]) => [
+    ...new Map(rows.map((r) => [r.repo, r])).values(),
+  ];
+  const stale = [...new Set(all.flatMap((c) => c.repositories.stale))];
+  const unavailable = byRepo(all.flatMap((c) => c.repositories.unavailable));
+  const unsupported = byRepo(all.flatMap((c) => c.repositories.unsupported));
+  const scanned = all
+    .map((c) => new Set(c.repositories.scanned_names))
+    .reduce((a, b) => new Set([...a].filter((x) => b.has(x))));
+  const failed = results.filter((r) => r.error).length;
+  return {
+    repositories: {
+      total: Math.max(...all.map((c) => c.repositories.total)),
+      scanned: scanned.size,
+      scanned_names: [...scanned],
+      stale,
+      unavailable,
+      unsupported,
+      partly_read: byRepo(all.flatMap((c) => c.repositories.partly_read)),
+      not_readable: Math.max(...all.map((c) => c.repositories.not_readable)),
+      out_of_scope: Math.max(...all.map((c) => c.repositories.out_of_scope)),
+    },
+    languages: all[0].languages,
+    dependencies: {
+      resolved: all.reduce((n, c) => n + c.dependencies.resolved, 0),
+      heuristic: all.reduce((n, c) => n + c.dependencies.heuristic, 0),
+    },
+    method: all[0].method,
+    /** Sources whose analysis failed outright: nothing is known about their impact. */
+    failed_sources: failed,
+    complete: failed === 0 && all.every((c) => c.complete),
+  };
+}
+
+/**
  * The worktree's change against its merge base with the base branch: committed AND uncommitted edits, plus new
  * untracked files (as additions). Read-only: nothing is staged or written in the worktree.
  */
@@ -175,9 +232,14 @@ export async function impactAnalysisStep(ctx: ImpactContext): Promise<ExecResult
             : String((r.analysis as { status?: string } | undefined)?.status ?? "unknown"),
       ]),
     );
+    const coverage = mergeCoverage(results);
     await ctx.log(
       "system",
-      `impact analysis: ${impacts.length} cross-repository dependency(ies), ${breaking.length} breaking change(s)${results.some((r) => r.empty_diff) ? ", empty diff in some repositories" : ""}${
+      `impact analysis: ${impacts.length} cross-repository dependency(ies), ${breaking.length} breaking change(s)${
+        coverage
+          ? `; coverage ${coverage.repositories.scanned}/${coverage.repositories.total} repositories, ${coverage.dependencies.resolved} resolved, ${coverage.dependencies.heuristic} heuristic`
+          : ""
+      }${results.some((r) => r.empty_diff) ? ", empty diff in some repositories" : ""}${
         partial
           ? ` (INCOMPLETE — ${Object.entries(statuses)
               .map(([k, v]) => `${k}: ${v}`)
@@ -202,6 +264,7 @@ export async function impactAnalysisStep(ctx: ImpactContext): Promise<ExecResult
         breaking_changes: breaking.length,
         partial,
         statuses,
+        coverage,
       },
     };
   } catch (e) {

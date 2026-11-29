@@ -59,6 +59,7 @@ import { QuestionsForm } from "./StepInspector/QuestionsForm.tsx";
 import { ReexecuteDialog } from "./StepInspector/ReexecuteDialog.tsx";
 import { TestFailurePanel } from "./StepInspector/TestFailurePanel.tsx";
 import { VerdictCard } from "./StepInspector/VerdictCard.tsx";
+import { ImpactCoverage, type ImpactCoverageData } from "./StepInspector/ImpactCoverage.tsx";
 import { VerificationCard } from "./StepInspector/VerificationCard.tsx";
 import {
   AttemptPayload,
@@ -183,6 +184,10 @@ export function StepInspector({
     : attempt?.error?.details?.verdict
       ? attempt.error.details
       : null;
+  const impactCoverage =
+    ((attempt?.output as { coverage?: ImpactCoverageData } | undefined)?.coverage?.repositories &&
+      (attempt?.output as { coverage: ImpactCoverageData }).coverage) ||
+    null;
   const TypeIcon = stepTypeIcon(step.type);
 
   const tabs: Array<[Tab, React.ReactNode]> = [
@@ -472,6 +477,7 @@ export function StepInspector({
           <div>
             {verification && <VerificationCard v={verification} />}
             {verdict && <VerdictCard v={verdict} />}
+            {impactCoverage && <ImpactCoverage c={impactCoverage} />}
             {attempt?.error?.failure && <FailureCard f={attempt.error.failure} />}
             {step.type === "command" && (
               <TestFailurePanel
