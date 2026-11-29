@@ -127,6 +127,21 @@ export function validateAgentOptions(a: StepAgentConfig, provider = a.provider) 
 }
 
 /** Resolve once at claim time; the persisted result is the execution authority. */
+/**
+ * The override a provider handoff (manual or health switch) stores on the step. It names the provider and model only:
+ * an effort kept from an earlier override, or forced to null here, would stop the new provider's own profile, default
+ * or derived effort from applying.
+ */
+export function handoffOverride(
+  existing: unknown,
+  provider: string,
+  model: string | null,
+): Record<string, unknown> {
+  const rest = { ...((existing ?? {}) as Record<string, unknown>) };
+  delete rest.reasoning_effort;
+  return { ...rest, provider, model };
+}
+
 export function resolveStepAgent(
   run: {
     agent_provider?: string | null;

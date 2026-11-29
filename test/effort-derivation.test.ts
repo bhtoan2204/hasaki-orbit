@@ -203,7 +203,7 @@ import {
   resolveAgentValues,
   type AgentConfiguration,
 } from "../src/agent/configuration.ts";
-import { resolveStepAgent } from "../src/agent/stepAgent.ts";
+import { handoffOverride, resolveStepAgent } from "../src/agent/stepAgent.ts";
 
 describe("AgentConfiguration effort_derivation schema (commit 2)", () => {
   test("accepts optional effort_derivation while keeping version 1", () => {
@@ -457,5 +457,59 @@ describe("probeModelEfforts (commit 4)", () => {
       if (previous === undefined) delete process.env.CODEX_BIN;
       else process.env.CODEX_BIN = previous;
     }
+  });
+});
+
+describe("provider handoff leaves the effort to the new provider (PR2)", () => {
+  const step = {
+    type: "coding_agent",
+    config: { agent: { provider: "claude", model: "claude-test", reasoning_effort: "max" } },
+  };
+
+  test("the stored override names provider and model only, dropping an earlier effort", () => {
+    assert.deepEqual(handoffOverride(null, "codex", null), { provider: "codex", model: null });
+    assert.deepEqual(
+      handoffOverride(
+        { provider: "claude", reasoning_effort: null, timeout_ms: 1000 },
+        "codex",
+        "gpt-test",
+      ),
+      { provider: "codex", model: "gpt-test", timeout_ms: 1000 },
+    );
+  });
+
+  test("with derivation on, the new provider gets a derived effort, not the old step's and not a forced null", () => {
+    const run = {
+      agent_provider: "claude",
+      profile: "DEEP",
+      agent_configuration: configWithDerivation("auto"),
+    };
+    const resolved = resolveStepAgent(run, {
+      ...step,
+      agent_override: handoffOverride({ reasoning_effort: null }, "codex", null),
+    })!;
+    assert.equal(resolved.provider, "codex");
+    assert.equal(resolved.reasoning_effort, "high");
+    assert.match(resolved.field_sources!.reasoning_effort!, /^auto: profile DEEP\/coding_agent/);
+    // Cursor has no effort control: nothing is derived and nothing throws.
+    const cursor = resolveStepAgent(run, {
+      ...step,
+      agent_override: handoffOverride(null, "cursor", null),
+    })!;
+    assert.equal(cursor.reasoning_effort, undefined);
+  });
+
+  test("with derivation off, the new provider's own default applies and the old step's effort does not leak", () => {
+    const doc = configWithDerivation(undefined);
+    const run = { agent_provider: "claude", profile: "DEEP", agent_configuration: doc };
+    const override = handoffOverride(null, "codex", null);
+    assert.equal(
+      resolveStepAgent(run, { ...step, agent_override: override })!.reasoning_effort,
+      undefined,
+    );
+    doc.providers.codex.defaults.reasoning_effort = "low";
+    const resolved = resolveStepAgent(run, { ...step, agent_override: override })!;
+    assert.equal(resolved.reasoning_effort, "low");
+    assert.notEqual(resolved.field_sources!.reasoning_effort, "step");
   });
 });

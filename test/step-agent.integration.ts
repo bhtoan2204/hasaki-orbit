@@ -140,6 +140,7 @@ test("provider precedence, provider-specific model routing and nullable defaults
   assert.equal(overridden.provider, "codex");
   assert.equal(overridden.model, "gpt-test");
   assert.notEqual(overridden.reasoning_effort, "high");
+  assert.notEqual(overridden.field_sources?.reasoning_effort, "step");
   assert.equal(resolveStepAgent({}, agent("legacy"))?.provider, "claude");
   const original = config.agent.defaultProvider;
   try {

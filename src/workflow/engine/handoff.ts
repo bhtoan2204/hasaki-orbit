@@ -27,6 +27,7 @@ import {
 import { providerCapabilities } from "../../agent/providerCapabilities.ts";
 import {
   fallbackPolicy,
+  handoffOverride,
   resolveStepAgent,
   StepAgentOverrideConfig,
 } from "../../agent/stepAgent.ts";
@@ -495,12 +496,7 @@ export async function resumeProviderHandoff(
   if (!step) throw new EngineError("Step not found", 404);
   const candidate = resolveStepAgent(run, {
     ...step,
-    agent_override: {
-      ...((step.agent_override ?? {}) as object),
-      provider: input.provider,
-      model: input.model ?? null,
-      reasoning_effort: null,
-    },
+    agent_override: handoffOverride(step.agent_override, input.provider, input.model ?? null),
   })!;
   const ready = await handoffReadiness(candidate);
   if (!ready.ok) throw new EngineError(ready.error ?? "Provider readiness is unconfirmed", 409);
@@ -732,12 +728,8 @@ async function assertAutomaticResume(
 /** Settings may have changed while readiness was probed; open human questions block the confirmation. */
 async function assertAgentUnchanged(x: ResumeContext): Promise<object> {
   const { c, input, locked, s, candidate } = x;
-  const override = {
-    ...((s.agent_override ?? {}) as object),
-    provider: input.provider,
-    model: input.model ?? null,
-    reasoning_effort: null,
-  };
+  // The same object resumeProviderHandoff resolved its candidate from.
+  const override = handoffOverride(s.agent_override, input.provider, input.model ?? null);
   // Re-resolve inside the lock: settings may have changed while readiness was probed.
   const effective = resolveStepAgent(locked, { ...s, agent_override: override });
   if (JSON.stringify(effective) !== JSON.stringify(candidate))
@@ -952,7 +944,7 @@ export async function providerHandoffOptions(runId: number, key: string) {
       try {
         const candidate = resolveStepAgent(run, {
           ...step,
-          agent_override: { provider, model: null, reasoning_effort: null },
+          agent_override: { provider, model: null },
         })!;
         return {
           provider,

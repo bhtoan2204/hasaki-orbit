@@ -574,6 +574,9 @@ export function AgentSettings() {
                                 <b>
                                   {effective.values.reasoning_effort ?? t("set.cliDefaultOnly")}
                                 </b>
+                                {effective.sources.reasoning_effort?.startsWith("auto:") && (
+                                  <span className="muted"> · {t("set.effortAuto")}</span>
+                                )}
                               </span>
                             )}
                             <span

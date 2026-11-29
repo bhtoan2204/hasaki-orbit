@@ -24,7 +24,12 @@ import {
   sharedAgentHealth,
 } from "../../agent/health.ts";
 import { count } from "../../runtimeMetrics.ts";
-import { fallbackPolicy, resolveStepAgent, effectiveStepConfig } from "../../agent/stepAgent.ts";
+import {
+  fallbackPolicy,
+  handoffOverride,
+  resolveStepAgent,
+  effectiveStepConfig,
+} from "../../agent/stepAgent.ts";
 import { probeModelEfforts } from "../../agent/providerProbes.ts";
 import type { ModelEffortsConstraint } from "../../agent/effortDerivation.ts";
 import { normalizeProviderFailure, safeDiagnostics } from "../../agent/telemetry.ts";
@@ -140,12 +145,7 @@ async function previewModelEfforts(
       type: preview.type,
       config: preview.config ?? {},
       agent_override: healthSwitch
-        ? {
-            ...((preview.agent_override ?? {}) as object),
-            provider: healthSwitch.to,
-            model: null,
-            reasoning_effort: null,
-          }
+        ? handoffOverride(preview.agent_override, healthSwitch.to, null)
         : preview.agent_override,
     };
     const effective = resolveStepAgent(
@@ -411,12 +411,7 @@ async function applyHealthSwitch(
       current?.provider === healthSwitch.from &&
       policy.providers.includes(healthSwitch.to)
     ) {
-      const override = {
-        ...((step.agent_override ?? {}) as object),
-        provider: healthSwitch.to,
-        model: null,
-        reasoning_effort: null,
-      };
+      const override = handoffOverride(step.agent_override, healthSwitch.to, null);
       await q(c, "UPDATE workflow_steps SET agent_override=$2 WHERE id=$1", [
         step.id,
         json(override),

@@ -35,6 +35,7 @@ import {
 import { registerExecutor, type ExecutionContext } from "../src/workflow/executors/registry.ts";
 import { integrationExecutor } from "../src/workflow/executors/builtin.ts";
 import { setHandoffReadinessForTests } from "../src/agent/handoff.ts";
+import { resolveStepAgent } from "../src/agent/stepAgent.ts";
 import { clearProviderHealthForTests } from "../src/agent/health.ts";
 import { repositories } from "../src/repos/service.ts";
 import { decryptSecret } from "../src/auth/crypto.ts";
@@ -929,9 +930,32 @@ test("quota exhaustion continues on the next healthy provider without waiting fo
   assert.equal(h.status, "RESUMED", h.blocked_reason ?? h.status);
   assert.equal(h.failure_category, "QUOTA_EXHAUSTED");
   assert.equal(h.target_provider, "codex");
-  assert.partialDeepStrictEqual((await getRun(r.id)).steps[0].agent_override, {
-    provider: "codex",
-  });
+  const override = (await getRun(r.id)).steps[0].agent_override as Record<string, unknown>;
+  assert.partialDeepStrictEqual(override, { provider: "codex" });
+  // No forced null: the effort is left to the new provider's profile, default or derived level.
+  assert.equal("reasoning_effort" in override, false);
+});
+
+test("after a health switch the new provider's effort is derived when derivation is on", async () => {
+  const previous = config.agent.effortDerivation.enabled;
+  config.agent.effortDerivation.enabled = true;
+  try {
+    const r = await run("claude", { auto_health: true, providers: ["claude", "codex", "cursor"] });
+    await quota();
+    await once();
+    const row = await one(pool, "SELECT * FROM workflow_runs WHERE id=$1", [r.id]);
+    const step = await one(pool, "SELECT * FROM workflow_steps WHERE run_id=$1", [r.id]);
+    assert.equal(row.agent_configuration.effort_derivation?.mode, "auto");
+    const effective = resolveStepAgent(row, step)!;
+    assert.equal(effective.provider, "codex");
+    assert.equal(effective.reasoning_effort, "medium");
+    assert.match(
+      effective.field_sources!.reasoning_effort!,
+      /^auto: profile STANDARD\/coding_agent/,
+    );
+  } finally {
+    config.agent.effortDerivation.enabled = previous;
+  }
 });
 
 test("handoff rechecks its accepted workspace at dispatch and requires reconciliation on drift", async () => {

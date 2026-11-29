@@ -9,6 +9,7 @@ export const setMessages: Record<"vi" | "en", Record<string, string>> = {
     "set.agentSubtitle":
       "Giá trị đã lưu áp dụng cho run mới. Run đang chạy giữ nguyên snapshot cấu hình. Quản lý xác thực tài khoản trong {link}.",
     "set.cliDefaultOnly": "Chỉ mặc định CLI",
+    "set.effortAuto": "tự động theo profile",
     "set.customLabel": "Tuỳ chỉnh: {value}",
     "set.effortUnavailable": "{effort} (đã lưu; không khả dụng cho model này)",
     "set.field.maxConcurrent": "số lượt chạy đồng thời tối đa",
@@ -22,7 +23,7 @@ export const setMessages: Record<"vi" | "en", Record<string, string>> = {
     "set.inheritUnsupported": "Kế thừa (không hỗ trợ)",
     "set.modelDiscovery": "Khám phá model:",
     "set.modelRoutingLead":
-      "Ô trống sẽ kế thừa từ cấp cấu hình tiếp theo (Profile → Mọi profile → Mặc định provider → Mặc định tài khoản/CLI). Rê chuột lên hàng hoặc nhãn để xem nguồn đã phân giải.",
+      "Ô trống sẽ kế thừa từ cấp cấu hình tiếp theo (Profile → Mọi profile → Mặc định provider → Mặc định tài khoản/CLI). Khi bật tự suy effort, ô effort để trống ở mọi cấp sẽ nhận mức theo profile và vai trò (tối đa high) trước khi rơi về mặc định tài khoản/CLI; chọn «Mặc định tài khoản» để tắt cho ô đó. Rê chuột lên hàng hoặc nhãn để xem nguồn đã phân giải.",
     "set.modelUnsupported": "CLI này không hỗ trợ chọn model. Model {model} đã lưu vẫn được giữ.",
     "set.providerDefaults": "Mặc định của provider",
     "set.providerDefaultsHint": "Cấu hình cơ bản khi profile hoặc bước không chỉ định ghi đè.",
@@ -155,6 +156,7 @@ export const setMessages: Record<"vi" | "en", Record<string, string>> = {
     "set.agentSubtitle":
       "Saved values apply to new runs. Active runs retain their configuration snapshot. Manage account authentication in {link}.",
     "set.cliDefaultOnly": "CLI default only",
+    "set.effortAuto": "auto by profile",
     "set.customLabel": "Custom: {value}",
     "set.effortUnavailable": "{effort} (saved; unavailable for this model)",
     "set.field.maxConcurrent": "maximum concurrent executions",
@@ -168,7 +170,7 @@ export const setMessages: Record<"vi" | "en", Record<string, string>> = {
     "set.inheritUnsupported": "Inherit (unsupported)",
     "set.modelDiscovery": "Model discovery:",
     "set.modelRoutingLead":
-      "Empty fields inherit from the next configuration level (Profile → Any Profile → Provider Default → Account/CLI Default). Hover any row or pill to inspect resolved sources.",
+      "Empty fields inherit from the next configuration level (Profile → Any Profile → Provider Default → Account/CLI Default). With effort derivation on, an effort left empty at every level gets a level from the profile and role (high at most) before falling back to the account/CLI default; choose 'Account default' to turn that off for a field. Hover any row or pill to inspect resolved sources.",
     "set.modelUnsupported":
       "Model selection is unsupported by this CLI. Saved model {model} is retained.",
     "set.providerDefaults": "Provider defaults",
