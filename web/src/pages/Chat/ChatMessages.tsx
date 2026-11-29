@@ -2,6 +2,7 @@ import { memo } from "react";
 import { Copy, RefreshCw, Workflow, FileSearch, AlertTriangle } from "lucide-react";
 import { Markdown, ago } from "../../ui.tsx";
 import { Reasoning } from "./Reasoning.tsx";
+import { expandToolCitations } from "./toolCitations.ts";
 import {
   type ChatActions,
   DocChips,
@@ -70,7 +71,7 @@ export const ChatMessages = memo(function ChatMessages({
                 <Reasoning trace={turn.trace} summary={traceSummary(turn, t)} tools={tools} />
               )}
               {m.role === "assistant" ? (
-                <Markdown text={m.content} />
+                <Markdown text={expandToolCitations(m.content, tools)} />
               ) : (
                 <div style={{ whiteSpace: "pre-wrap" }}>{m.content}</div>
               )}

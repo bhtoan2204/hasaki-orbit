@@ -125,6 +125,14 @@ export const refOf = (
 });
 
 /**
+ * Whether the words of a message point at an item: one of them is in its title or description, or several are in its
+ * text. A single common word somewhere in a long text ("request", "order") is not a reason to suggest the item.
+ */
+const SEVERAL_CONTENT_TERMS = 3;
+export const namedByRequest = (matched: { title: number; description: number; content: number }) =>
+  matched.title + matched.description > 0 || matched.content >= SEVERAL_CONTENT_TERMS;
+
+/**
  * Knowledge for a turn, before any tool runs: relevant applicable items through the workflow disclosure planner.
  * Enforced policies and relevant business rules are inline (mandatory), other relevant items are an index line.
  */
@@ -139,7 +147,7 @@ export async function knowledgeForTurn(scope: ChatKnowledgeScope) {
       k.enforced ||
       k.category === "security_policy" ||
       semantic?.has(k.key) ||
-      scoreKnowledge(k, scope.text, "agent").score > 0,
+      namedByRequest(scoreKnowledge(k, scope.text, "agent").matched),
   );
   const plan = planKnowledge(relevant, {
     requestText: scope.text,

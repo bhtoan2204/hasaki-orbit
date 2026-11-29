@@ -154,6 +154,7 @@ export type ToolCall = {
   turn_id: number;
   seq: number;
   tool: string;
+  arguments?: unknown;
   status: string;
   duration_ms: number | null;
   result?: unknown;

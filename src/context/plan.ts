@@ -140,8 +140,13 @@ export function scoreKnowledge(
   k: ScorableKnowledge,
   requestText: string,
   stepType: string,
-): { score: number; why: string } {
+): {
+  score: number;
+  why: string;
+  matched: { title: number; description: number; content: number };
+} {
   const want = requestTerms(requestText);
+  const matched = { title: 0, description: 0, content: 0 };
   const desc = String(metadataOf(k).description ?? "");
   const fields: Array<[string, string[], number]> = [
     ["title", termsOf(k.title + " " + k.key.replace(/[._-]/g, " ")), 3],
@@ -152,6 +157,7 @@ export function scoreKnowledge(
   const hits: string[] = [];
   for (const [name, toks, w] of fields) {
     const h = [...new Set(toks.filter((t) => want.has(t)))];
+    matched[name as keyof typeof matched] = h.length;
     if (h.length) {
       score += w * h.length;
       hits.push(`${name}: ${h.slice(0, 5).join(", ")}`);
@@ -167,7 +173,11 @@ export function scoreKnowledge(
       score = Math.max(0, score - 5);
     }
   }
-  return { score: Math.round(score * 100) / 100, why: hits.join("; ") || "no keyword overlap" };
+  return {
+    score: Math.round(score * 100) / 100,
+    why: hits.join("; ") || "no keyword overlap",
+    matched,
+  };
 }
 
 export function planKnowledge(
