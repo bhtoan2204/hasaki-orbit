@@ -74,6 +74,12 @@ try {
   process.exit(1);
 }
 
+// A signal that arrives while the server is still starting must end the process. Without this, a module that only
+// cleans up on SIGTERM (workChrome.ts) is the sole listener until the full shutdown below is installed, the signal is
+// swallowed and the server keeps running. Once startup is done the handler becomes the graceful shutdown.
+let onSignal: (signal: "SIGINT" | "SIGTERM") => void = () => process.exit(0);
+for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => onSignal(sig));
+
 const applied = await migrate();
 if (applied.length) log.info(`migrations applied: ${applied.join(", ")}`);
 const instanceHeartbeat = await startInstanceHeartbeat({
@@ -217,7 +223,7 @@ async function shutdown(reason: string, code: number) {
   }
   process.exit(code);
 }
-for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => void shutdown(sig, 0));
+onSignal = (sig) => void shutdown(sig, 0);
 
 // A stray rejected promise (typically a database timeout in fire-and-forget code) must not kill the server and
 // every step running in it. Log it with a timestamp so it can be traced.
