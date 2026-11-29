@@ -35,8 +35,6 @@ export const CAPABILITIES = [
   "ops.write",
   /** Create and change workflow definitions. */
   "workflows.edit",
-  /** The Insights dashboards. */
-  "insights",
   /** Approve or reject the approval steps of one's own runs (an administrator may always decide for someone). */
   "runs.approve",
 ] as const;
@@ -91,7 +89,6 @@ const DENIED: Record<Capability, string> = {
   observability: "use production errors, Splunk or SigNoz",
   "ops.write": "run operations that change ArgoCD, Vault or Kafka",
   "workflows.edit": "change workflow definitions",
-  insights: "open Insights",
   "runs.approve": "approve or reject steps",
 };
 export const denied = (role: Role, capability: Capability) =>

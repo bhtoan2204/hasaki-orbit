@@ -107,7 +107,6 @@ const ROLE_CAPABILITIES = [
   "observability",
   "ops.write",
   "workflows.edit",
-  "insights",
   "runs.approve",
 ] as const;
 const FEATURES = ["codeAct", "lsp", "radar", "semanticRetrieval", "effortDerivation"] as const;

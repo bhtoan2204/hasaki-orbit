@@ -218,6 +218,9 @@ test("personal credentials are owner-scoped and shared fallback follows policy",
   config.bitbucket.user = "shared@example.com";
   config.bitbucket.token = "shared-token";
   try {
+    // A server account in the configuration is not used for anyone unless the installation opts in explicitly.
+    assert.equal(await asB(resolveBitbucket), null);
+    config.bitbucket.allowSharedCredentials = true;
     assert.equal((await asB(resolveBitbucket))?.token, "shared-token");
     config.bitbucket.allowSharedCredentials = false;
     assert.equal(await asB(resolveBitbucket), null);
@@ -227,7 +230,7 @@ test("personal credentials are owner-scoped and shared fallback follows policy",
   } finally {
     config.bitbucket.user = "";
     config.bitbucket.token = "";
-    delete config.bitbucket.allowSharedCredentials;
+    config.bitbucket.allowSharedCredentials = false;
   }
 });
 

@@ -45,7 +45,6 @@ export const setMessages: Record<"vi" | "en", Record<string, string>> = {
     "set.cap.observability": "Lỗi production, Splunk, SigNoz",
     "set.cap.ops.write": "Thao tác thay đổi: ArgoCD restart, Vault ghi, Kafka publish",
     "set.cap.workflows.edit": "Sửa định nghĩa workflow",
-    "set.cap.insights": "Insights",
     "set.cap.runs.approve": "Tự approve / reject bước của run mình",
     "set.features.hint":
       "Bật/tắt có hiệu lực cho lượt chạy tiếp theo trên mọi instance, không cần khởi động lại.",
@@ -210,7 +209,6 @@ export const setMessages: Record<"vi" | "en", Record<string, string>> = {
     "set.cap.observability": "Production errors, Splunk, SigNoz",
     "set.cap.ops.write": "Changing operations: ArgoCD restart, Vault write, Kafka publish",
     "set.cap.workflows.edit": "Change workflow definitions",
-    "set.cap.insights": "Insights",
     "set.cap.runs.approve": "Approve / reject steps of one's own runs",
     "set.features.hint": "A switch applies to the next run on every instance, without a restart.",
     "set.feature.codeAct": "CodeAct",

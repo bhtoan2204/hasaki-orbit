@@ -165,7 +165,6 @@ const NAV: Array<{
 /** Sections only some roles may open. */
 const NAV_CAPABILITY: Record<string, string> = {
   "prod-errors": "observability",
-  insights: "insights",
 };
 const LABEL = {
   ...Object.fromEntries(NAV.flatMap((g) => g.items.map((i) => [i.key, i]))),

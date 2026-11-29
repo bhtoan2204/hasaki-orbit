@@ -7,7 +7,6 @@ import type { Capability } from "./roles.ts";
 const TABLE: Array<[path: RegExp, methods: "any" | "write", capability: Capability]> = [
   [/^\/api\/prod-errors(\/|$)/, "any", "observability"],
   [/^\/api\/bug-hunts(\/|$)/, "any", "qc.tools"],
-  [/^\/api\/analytics(\/|$)/, "any", "insights"],
   [/^\/api\/workflows$/, "write", "workflows.edit"],
   [/^\/api\/workflows\/[^/]+\/(clone|promote|draft|publish|archive)$/, "write", "workflows.edit"],
   [/^\/api\/pull-requests\/\d+\/(merge|close)$/, "write", "pr.merge"],
