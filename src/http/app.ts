@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { isTransientDbError, pool } from "../db/pool.ts";
+import { redisState } from "../redis.ts";
 import { execution } from "../auth/execution.ts";
 import { loadPersonalIntegrations } from "../integrations/loadPersonal.ts";
 import { routesFor } from "../api/routes.ts";
@@ -295,7 +296,20 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
         ),
       );
     }
+    // Liveness: the process answers. Readiness: it can serve requests (database reachable); Redis is optional and
+    // only reported. Container health checks and startup ordering use /api/ready.
     if (key === "GET /api/health") return send(res, 200, { ok: true });
+    if (key === "GET /api/ready") {
+      const database = await Promise.race([
+        pool.query("SELECT 1").then(() => true),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 2000).unref()),
+      ]).catch(() => false);
+      return send(res, database ? 200 : 503, {
+        ok: database,
+        database: database ? "ok" : "unavailable",
+        redis: redisState(),
+      });
+    }
     if (key === "GET /api/ui-messages") {
       res.writeHead(200, {
         "Content-Type": "application/json; charset=utf-8",

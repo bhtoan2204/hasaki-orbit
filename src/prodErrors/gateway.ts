@@ -323,7 +323,8 @@ export async function handleInternal(req: IncomingMessage, res: ServerResponse, 
     res.writeHead(r.status, { "Content-Type": "application/json; charset=utf-8", ...r.headers });
     res.end(JSON.stringify(r.body));
   };
-  if (!loopback(req)) return (send(fail(403, "forbidden", "internal API is loopback only")), true);
+  if (!loopback(req) && !config.server.internalApiAllowNonLoopback)
+    return (send(fail(403, "forbidden", "internal API is loopback only")), true);
   if (!authorized(req))
     return (send(fail(401, "unauthorized", "missing or invalid bearer token")), true);
   const m = /^\/internal\/v1\/prod-errors\/scans\/(\d+)\/([a-z-]+)$/.exec(url.pathname);

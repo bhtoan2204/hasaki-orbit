@@ -136,6 +136,10 @@ test("Knowledge sorts visible filtered results by update date before pagination"
 test("anonymous callers cannot use protected APIs, downloads or the event stream", async () => {
   const anon = client();
   assert.equal((await anon.call("/api/health")).status, 200);
+  // Readiness needs no session either (container health checks) and reports only fixed states.
+  const ready = await fetch(base + "/api/ready");
+  assert.equal(ready.status, 200);
+  assert.deepEqual(await ready.json(), { ok: true, database: "ok", redis: "off" });
   assert.equal((await anon.call("/api/ui-messages")).status, 200);
   assert.equal((await anon.call("/api/work-items")).status, 401);
   assert.equal((await anon.call("/api/runs")).status, 401);

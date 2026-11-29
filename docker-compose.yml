@@ -1,3 +1,22 @@
+# Two ways to use this file.
+#
+#   docker compose up -d                  infrastructure only (PostgreSQL, Redis, Ollama) on loopback ports; the server
+#                                         runs on the host with `npm start` and supervises platform-go itself.
+#   docker compose --profile app up -d    the whole platform in containers: app (API + UI + workers) and platform-go
+#                                         as its own service. Needs AUTH_SECRET and RETRIEVAL_INTERNAL_TOKEN in .env.
+#
+# Health and start order (every long-running service has a health check; dependents wait for "healthy"):
+#   postgres, redis ─► app (migrates the database, then opens its port) ─► platform-go (refuses an unmigrated schema)
+#   ollama ─► ollama-init (pulls the embedding model once) ; platform-go only needs ollama to be up.
+# The app does not wait for platform-go: without it retrieval stays lexical and the Go-backed features answer
+# "unavailable" until it is back.
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 20s
+
 services:
   postgres:
     image: docker.io/pgvector/pgvector:0.8.2-pg17
@@ -10,6 +29,34 @@ services:
       - "127.0.0.1:55432:5432"
     volumes:
       - platform-pg:/var/lib/postgresql/data
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "pg_isready -U platform -d platform"]
+    restart: unless-stopped
+
+  # Cache and live chat stream only: nothing is stored only here, so no persistence, and the oldest entries are evicted
+  # when memory runs out. The platform falls back to PostgreSQL whenever Redis is unreachable.
+  redis:
+    image: docker.io/library/redis:7.4-alpine
+    container_name: hasaki-orbit-redis
+    command:
+      [
+        "redis-server",
+        "--save",
+        "",
+        "--appendonly",
+        "no",
+        "--maxmemory",
+        "256mb",
+        "--maxmemory-policy",
+        "allkeys-lru",
+      ]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "redis-cli", "ping"]
+      start_period: 5s
     restart: unless-stopped
 
   ollama:
@@ -25,10 +72,8 @@ services:
       # The model registry is reached through a TLS-inspecting proxy: trust the host's CA bundle.
       - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
     healthcheck:
+      <<: *healthcheck
       test: ["CMD", "ollama", "list"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
     restart: unless-stopped
 
   ollama-init:
@@ -42,6 +87,80 @@ services:
     entrypoint: ["ollama", "pull", "bge-m3"]
     restart: "no"
 
+  app:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hasaki-orbit-app
+    container_name: hasaki-orbit-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://platform:platform@postgres:5432/platform
+      REDIS_URL: redis://redis:6379/0
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+      # platform-go is its own service: the server calls it by name and does not start a copy of its own.
+      RETRIEVAL_SEMANTIC_URL: http://platform-go:4646
+      RETRIEVAL_SEMANTIC_ENABLED: ${RETRIEVAL_SEMANTIC_ENABLED:-true}
+      RETRIEVAL_INTERNAL_TOKEN: ${RETRIEVAL_INTERNAL_TOKEN:?set RETRIEVAL_INTERNAL_TOKEN (32+ characters) in .env}
+      # platform-go calls back from its own container; the bearer token above still guards /internal/.
+      INTERNAL_API_ALLOW_NONLOOPBACK: "true"
+    ports:
+      - "127.0.0.1:4545:4545"
+    volumes:
+      # Repositories, worktrees and the data directory. platform-go mounts the same volume at the same path.
+      - platform-data:/data
+    # Ready = the server answers and reaches its database. Declared here as well as in the Dockerfile: Podman ignores
+    # an image's HEALTHCHECK, and the start order below depends on it.
+    healthcheck:
+      <<: *healthcheck
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4545/api/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      start_period: 60s
+    restart: unless-stopped
+
+  platform-go:
+    profiles: ["app"]
+    build:
+      context: ./go
+      dockerfile: Dockerfile
+    image: hasaki-orbit-platform-go
+    container_name: hasaki-orbit-platform-go
+    depends_on:
+      # The schema is created by the app's migrations; platform-go exits on an older one.
+      app:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    # Same uid as the app, so it can read what the app writes to the shared volume.
+    user: "1000:1000"
+    environment:
+      DATABASE_URL: postgres://platform:platform@postgres:5432/platform
+      DATABASE_POOL_MAX: "4"
+      RETRIEVAL_INTERNAL_TOKEN: ${RETRIEVAL_INTERNAL_TOKEN:?set RETRIEVAL_INTERNAL_TOKEN (32+ characters) in .env}
+      PROD_ERRORS_ENGINE: go
+      PLATFORM_INTERNAL_URL: http://app:4545
+      PLATFORM_TRUSTED_ROOTS: /data/repos:/data/platform
+      EMBEDDING_URL: http://ollama:11434
+      EMBEDDING_REMOTE_AUTHORIZED: "true"
+      HOME: /tmp
+      GIT_OPTIONAL_LOCKS: "0"
+    volumes:
+      - platform-data:/data:ro
+    # Ready = database reachable and schema current (/readyz). Not published: only the app calls it.
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "/platform-go", "healthcheck"]
+    restart: unless-stopped
+
 volumes:
   platform-pg:
   platform-ollama:
+  platform-data:

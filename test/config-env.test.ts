@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,37 +9,51 @@ import { childEnv } from "../src/platform/childEnv.ts";
 const CONFIG = join(import.meta.dirname, "..", "src", "config.ts");
 
 /** Loads src/config.ts in a fresh process with exactly this environment and returns what `expr` evaluates to. */
-function load(env: Record<string, string>, expr: string, live = false) {
+function invocation(env: Record<string, string>, expr: string, live = false) {
   const dir = mkdtempSync(join(tmpdir(), "config-env-"));
   const file = join(dir, "config.json");
   writeFileSync(
     file,
     JSON.stringify({ dataDir: join(dir, "data"), reposRoot: join(dir, "repos") }),
   );
-  const run = spawnSync(
-    process.execPath,
-    [
+  return {
+    args: [
       "--disable-warning=ExperimentalWarning",
       "--input-type=module",
       "-e",
       `const { config } = await import(${JSON.stringify(CONFIG)}); console.log(JSON.stringify(${expr}));`,
     ],
-    {
-      encoding: "utf8",
-      env: {
-        PATH: process.env.PATH ?? "",
-        HOME: dir,
-        DATABASE_URL: "postgres://u:p@localhost/db",
-        PLATFORM_CONFIG: file,
-        ...(live ? {} : { PLATFORM_TEST: "1" }),
-        ...env,
-      },
+    env: {
+      PATH: process.env.PATH ?? "",
+      HOME: dir,
+      DATABASE_URL: "postgres://u:p@localhost/db",
+      PLATFORM_CONFIG: file,
+      ...(live ? {} : { PLATFORM_TEST: "1" }),
+      ...env,
     },
-  );
+  };
+}
+function load(env: Record<string, string>, expr: string, live = false) {
+  const i = invocation(env, expr, live);
+  const run = spawnSync(process.execPath, i.args, { encoding: "utf8", env: i.env });
   return { status: run.status, out: run.stdout.trim(), err: run.stderr };
 }
+/** The same load without blocking: a matrix of cases starts a process each and they run side by side. */
+function loadAsync(env: Record<string, string>, expr: string) {
+  const i = invocation(env, expr);
+  return new Promise<{ status: number | null; out: string; err: string }>((resolve, reject) => {
+    const child = spawn(process.execPath, i.args, { env: i.env });
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (err += d));
+    child.on("error", reject);
+    child.on("close", (status) => resolve({ status, out: out.trim(), err }));
+  });
+}
 
-test("boolean flags accept 1/true/yes/on and 0/false/no/off in any case", () => {
+test("boolean flags accept 1/true/yes/on and 0/false/no/off in any case", async () => {
+  const cases: Array<{ name: string; path: string; value: string; expected: string }> = [];
   for (const [name, path] of [
     ["CODEACT_ENABLED", "config.codeAct.enabled"],
     ["LSP_ENABLED", "config.lsp.enabled"],
@@ -47,11 +61,23 @@ test("boolean flags accept 1/true/yes/on and 0/false/no/off in any case", () => 
     ["RETRIEVAL_SEMANTIC_ENABLED", "config.retrieval.semantic.enabled"],
     ["EFFORT_DERIVATION_ENABLED", "config.agent.effortDerivation.enabled"],
   ] as const) {
-    for (const yes of ["1", "true", "TRUE", "Yes", "on"])
-      assert.equal(load({ [name]: yes }, path).out, "true", `${name}=${yes}`);
-    for (const no of ["0", "false", "No", "OFF"])
-      assert.equal(load({ [name]: no }, path).out, "false", `${name}=${no}`);
+    for (const value of ["1", "true", "TRUE", "Yes", "on"])
+      cases.push({ name, path, value, expected: "true" });
+    for (const value of ["0", "false", "No", "OFF"])
+      cases.push({ name, path, value, expected: "false" });
   }
+  // 45 fresh processes: a few at a time instead of one after another.
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: 8 }, async () => {
+      for (let c = cases[next++]; c; c = cases[next++])
+        assert.equal(
+          (await loadAsync({ [c.name]: c.value }, c.path)).out,
+          c.expected,
+          `${c.name}=${c.value}`,
+        );
+    }),
+  );
 });
 
 test("EFFORT_DERIVATION_ENABLED defaults to false when unset", () => {

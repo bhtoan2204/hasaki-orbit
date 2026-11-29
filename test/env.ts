@@ -4,6 +4,7 @@
  * created at import time). DATABASE_URL names a socket that does not exist: unit tests never reach a database.
  */
 import { spawnSync } from "node:child_process";
+import { enableCompileCache } from "node:module";
 import {
   accessSync,
   constants,
@@ -22,6 +23,10 @@ import { join } from "node:path";
 // cluster lives there (test/pg-cluster.ts) and the orphan sweep scans it, whatever TMPDIR is redirected to below.
 process.env.CTP_SYSTEM_TMPDIR ||= tmpdir();
 const systemTmp = process.env.CTP_SYSTEM_TMPDIR;
+// Every test file is its own process and loads a few hundred platform modules (type stripping + compilation, ~1 s of
+// CPU). V8's on-disk compile cache, shared by all runs, takes about a fifth off that; a stale or unwritable cache is
+// ignored by Node. This preload runs before the test file's imports, so they are all covered.
+enableCompileCache(join(systemTmp, "ctp-compile-cache"));
 export const root = mkdtempSync(join(systemTmp, "ctp-test-"));
 mkdirSync(join(root, "repos"));
 writeFileSync(join(root, ".owner-pid"), String(process.pid));

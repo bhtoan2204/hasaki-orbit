@@ -1,0 +1,21 @@
+# Build context for the root Dockerfile (the platform server). go/ has its own context.
+.git
+.github
+.agents
+.claude
+.superpowers
+.vscode
+.eval
+.env
+.env.*
+!.env.example
+node_modules
+web/dist
+web/node_modules
+go/bin
+docs
+test
+architecture
+certs
+*.log
+.coverage

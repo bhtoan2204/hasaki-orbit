@@ -35,7 +35,7 @@ Run one instance per developer, or one centrally hosted backend and worker. Inst
 `HOST=0.0.0.0` exposes that one installation. The default listen address stays loopback.
 
 ```bash
-docker compose up -d                  # PostgreSQL 17 on 127.0.0.1:55432
+docker compose up -d                  # PostgreSQL 17 on 127.0.0.1:55432, Redis on :6379 (optional: set REDIS_URL), Ollama
 npm install
 cp .env.example .env                  # Set AUTH_SECRET (random string); configure optional secrets
 # Configuration comes from .env and the Settings page. src/config.ts maps every variable to a named field of `config`; a JSON file is read only when PLATFORM_CONFIG points to one (test/benchmark fixtures)
@@ -55,6 +55,22 @@ Bootstrap leaves an existing account’s password and role unchanged. Creation a
 There is no public signup and no bootstrap HTTP route. `--claim-legacy` assigns existing ownerless private rows
 (work items, runs, inbox) to that admin in one transaction. Seeded skills, rules and workflow
 templates stay shared (`owner_id` NULL). Unassigned private rows stay invisible until they are claimed.
+
+### Everything in containers
+
+`docker compose --profile app up -d --build` runs the whole platform: `app` (API, UI, workers; root `Dockerfile`) and
+`platform-go` as its own service (`go/Dockerfile`), next to PostgreSQL, Redis and Ollama. Set `AUTH_SECRET` and
+`RETRIEVAL_INTERNAL_TOKEN` (32+ characters) in `.env` first. Without the profile only the infrastructure starts and
+the server runs on the host as above.
+
+- Start order follows health: `postgres`, `redis` → `app` (migrates, then answers `GET /api/ready`) → `platform-go`
+  (`platform-go healthcheck` → `/readyz`). The app does not wait for platform-go.
+- The two services talk by name on the compose network: the app sets `INTERNAL_API_ALLOW_NONLOOPBACK=true` for
+  platform-go's callbacks and platform-go accepts a non-loopback `PLATFORM_INTERNAL_URL`; both still require the
+  bearer token. Repositories and the data directory live on the `platform-data` volume (`/data`), mounted read-only
+  into platform-go.
+- The app image has git, bubblewrap and ripgrep, not the toolchains your repositories need for their own tests:
+  extend it for those. Agent isolation `enforce` needs a systemd user session and is not available in this image.
 
 ## Access
 

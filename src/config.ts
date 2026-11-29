@@ -199,6 +199,12 @@ export interface Config {
     sessionMaxAgeHours?: string;
     /** SESSION_CACHE_MS */
     sessionCacheMs?: string;
+    /**
+     * INTERNAL_API_ALLOW_NONLOOPBACK. platform-go's gateway (/internal/) answers loopback callers only. Set true when
+     * platform-go runs as its own container and calls by service name; the bearer token (RETRIEVAL_INTERNAL_TOKEN) is
+     * required either way. Keep the server's port off public networks when this is on.
+     */
+    internalApiAllowNonLoopback?: boolean;
   };
   system: {
     /** HOME */
@@ -1693,6 +1699,7 @@ function load(): Config {
   cfg.hasakiWorkBrowser.chromeProfile = process.env.HASAKI_WORK_CHROME_PROFILE;
   cfg.hasakiWorkBrowser.existingChromeUser = process.env.HASAKI_WORK_EXISTING_CHROME_USER;
   cfg.server.host = process.env.HOST;
+  cfg.server.internalApiAllowNonLoopback = flag("INTERNAL_API_ALLOW_NONLOOPBACK", false);
   cfg.server.compression = process.env.HTTP_COMPRESSION;
   cfg.server.cookieSecure = process.env.COOKIE_SECURE;
   cfg.server.sessionMaxAgeHours = process.env.SESSION_MAX_AGE_HOURS;
