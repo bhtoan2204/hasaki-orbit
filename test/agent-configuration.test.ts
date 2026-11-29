@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { config } from "../src/config.ts";
 import { providerDraftPatch } from "../web/src/agentConfiguration.ts";
 import { previewAgentValues } from "../src/agent/configuration.ts";
+import { parseStoredAgentConfiguration } from "../src/agent/configuration.ts";
 import { providerControlState } from "../src/agent/providerCapabilities.ts";
 
 test("profile-only saves retain environment defaults while explicit edits pin only their fields", () => {
@@ -521,5 +522,40 @@ test("canceled auxiliary calls never invoke a provider", async () => {
         { claude: runner, codex: runner, cursor: runner, copilot: runner },
       ),
     { name: "AbortError" },
+  );
+});
+
+test("a stored document whose default provider is off is still read, and saving one is still refused", () => {
+  const document = environmentAgentConfiguration();
+  document.default_provider = "claude";
+  // What was found in a database: every provider off, the default still Claude.
+  const allOff = structuredClone(document);
+  for (const provider of Object.values(allOff.providers)) provider.enabled = false;
+  assert.throws(() => parseAgentConfiguration(allOff), /Default agent provider must be enabled/);
+  const read = parseStoredAgentConfiguration(allOff);
+  assert.equal(read.default_provider, "claude");
+  assert.equal(read.providers.claude.enabled, true, "the default is treated as on");
+  assert.equal(read.providers.codex.enabled, false, "the others stay as stored");
+
+  // Another provider is on: it becomes the default instead.
+  const codexOnly = structuredClone(allOff);
+  codexOnly.providers.codex.enabled = true;
+  const moved = parseStoredAgentConfiguration(codexOnly);
+  assert.equal(moved.default_provider, "codex");
+  assert.equal(moved.providers.claude.enabled, false);
+
+  // A healthy document is read unchanged.
+  assert.deepEqual(parseStoredAgentConfiguration(document), parseAgentConfiguration(document));
+
+  // The path that used to store it: a settings patch naming only the last provider still on.
+  const oneLeft = structuredClone(document);
+  for (const name of ["cursor", "codex", "copilot"] as const)
+    oneLeft.providers[name].enabled = false;
+  assert.throws(
+    () =>
+      parseAgentConfiguration(
+        convertLegacyConfiguration(oneLeft, { enabledProviders: { claude: false } }),
+      ),
+    /Default agent provider must be enabled/,
   );
 });

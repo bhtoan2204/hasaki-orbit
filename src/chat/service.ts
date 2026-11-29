@@ -517,13 +517,24 @@ export const chat = {
     return { ok: true, status: "canceled", already: false };
   },
 
-  async regenerate(actor: Actor, turnId: number) {
+  /**
+   * Run a finished turn's message again as a new turn. `provider_strategy: "auto"` lets the platform choose the
+   * provider instead of repeating the one the turn used ("retry with another provider").
+   */
+  async regenerate(actor: Actor, turnId: number, body: unknown = {}) {
+    const options = parse(
+      z.object({ provider_strategy: z.literal("auto").optional() }).strict(),
+      body ?? {},
+    );
+    const auto = options.provider_strategy === "auto";
     const previous = await chatRepository.getOwnedTurn(turnId, actor.id);
     if (!previous) throw new HttpError(404, "not found");
     if (["queued", "running"].includes(previous.status))
       throw new HttpError(409, "cannot regenerate an active turn");
     const userMessage = await chatRepository.messageOfTurn(turnId, "user");
     if (!userMessage) throw new HttpError(400, "turn has no user message");
+    // The provider choice belongs to the conversation: the retry and the turns after it use the automatic one.
+    if (auto) await chat.update(actor, previous.conversation_id, { provider_strategy: "auto" });
 
     const created = await withTx(async (c) => {
       await chatRepository.lockConversation(previous.conversation_id, actor.id, c);
@@ -536,10 +547,10 @@ export const chat = {
           ownerId: actor.id,
           clientMessageId: `regen:${turnId}:${randomUUID()}`,
           mode: previous.mode,
-          provider: previous.provider,
-          model: previous.model,
-          reasoningEffort: previous.reasoning_effort,
-          providerStrategy: previous.provider_strategy,
+          provider: auto ? null : previous.provider,
+          model: auto ? null : previous.model,
+          reasoningEffort: auto ? null : previous.reasoning_effort,
+          providerStrategy: auto ? "auto" : previous.provider_strategy,
           regenerates: turnId,
         },
         c,

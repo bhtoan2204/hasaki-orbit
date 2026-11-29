@@ -20,14 +20,69 @@ async function workItemWithAttachments(c: Ctx, id: number) {
     w.payload && typeof w.payload === "object" && "note_files" in w.payload
       ? w.payload.note_files
       : undefined;
-  const base = config.fileBaseUrl.replace(/\/$/, "");
-  const attachments =
-    base && Array.isArray(files)
-      ? files
-          .filter((f): f is string => typeof f === "string" && !!f)
-          .map((f) => ({ name: f.split("/").pop()!, url: `${base}/${f.replace(/^\//, "")}` }))
-      : [];
+  // Served through this server (workItemAttachment below): the file host is another origin, which the UI's
+  // Content-Security-Policy does not load images from, and the browser has no session there.
+  const attachments = attachmentPaths(files).map((f, index) => ({
+    name: f.split("/").pop()!,
+    url: `/api/work-items/${id}/attachments/${index}`,
+  }));
   return { ...w, attachments };
+}
+
+/** The work item's files that can be fetched: relative paths below the configured file host, nothing else. */
+function attachmentPaths(files: unknown): string[] {
+  if (!config.fileBaseUrl || !Array.isArray(files)) return [];
+  return files.filter(
+    (f): f is string =>
+      typeof f === "string" && !!f && !/^[a-z][a-z0-9+.-]*:|^\/\/|\\|(^|\/)\.\.(\/|$)/i.test(f),
+  );
+}
+
+const INLINE_IMAGES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+};
+const ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024;
+
+/**
+ * One file of a work item, fetched from the file host for the item's owner. Images of a known type are returned as
+ * that type; anything else is a download, never rendered in the platform's origin.
+ */
+export async function workItemAttachment(
+  actor: Ctx["actor"],
+  id: number,
+  index: number,
+  supportAll: boolean,
+) {
+  const w = await workItems.detail(id, (item) =>
+    requireOwner(actor, item.owner_id, supportAll, "work_item", String(id)),
+  );
+  const files =
+    w?.payload && typeof w.payload === "object" && "note_files" in w.payload
+      ? w.payload.note_files
+      : undefined;
+  const path = attachmentPaths(files)[index];
+  if (!w || !path) throw new HttpError(404, "not found");
+  const name = path.split("/").pop()!;
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${config.fileBaseUrl.replace(/\/$/, "")}/${path.replace(/^\//, "")}`, {
+      redirect: "error",
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (e) {
+    throw new HttpError(502, `the file host did not answer: ${(e as Error).message}`);
+  }
+  if (!upstream.ok) throw new HttpError(upstream.status === 404 ? 404 : 502, "file not available");
+  if (Number(upstream.headers.get("content-length") ?? 0) > ATTACHMENT_MAX_BYTES)
+    throw new HttpError(413, "file too large");
+  const content = Buffer.from(await upstream.arrayBuffer());
+  if (content.length > ATTACHMENT_MAX_BYTES) throw new HttpError(413, "file too large");
+  const image = INLINE_IMAGES[name.split(".").pop()?.toLowerCase() ?? ""];
+  return { name, content, mediaType: image ?? "application/octet-stream", inline: !!image };
 }
 
 export const workItemRoutes: Route[] = [

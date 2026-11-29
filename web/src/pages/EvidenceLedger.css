@@ -1,0 +1,128 @@
+/* Evidence ledger: a reading table. The statement is text, not a call to action; status carries the colour. */
+.led-table {
+  table-layout: fixed;
+  min-width: 760px;
+}
+
+.led-table th:nth-child(1) {
+  width: 46%;
+}
+
+.led-table th:nth-child(2) {
+  width: 26%;
+}
+
+.led-table th:nth-child(3) {
+  width: 116px;
+}
+
+.led-table th:nth-child(4) {
+  width: 84px;
+}
+
+.led-table td {
+  overflow-wrap: anywhere;
+}
+
+.led-row.is-open td {
+  border-bottom-color: transparent;
+  background: var(--surface-2);
+}
+
+button.link-button.led-statement {
+  color: var(--ink);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+button.link-button.led-statement:hover {
+  color: var(--brand-700);
+}
+
+.led-meta {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.led-file {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.led-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink-2);
+  background: var(--surface-3);
+}
+
+.led-status.is-verified {
+  color: var(--st-ok);
+  background: color-mix(in srgb, var(--st-ok) 12%, transparent);
+}
+
+.led-status.is-reproduced {
+  color: var(--brand-700);
+  background: var(--brand-50);
+}
+
+.led-status.is-rejected {
+  color: var(--st-err);
+  background: color-mix(in srgb, var(--st-err) 12%, transparent);
+}
+
+.led-status.is-inconclusive {
+  color: var(--st-wait);
+  background: color-mix(in srgb, var(--st-wait) 14%, transparent);
+}
+
+.led-checks {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.35em;
+  white-space: nowrap;
+}
+
+.led-detail > td {
+  padding: 4px 14px 16px;
+  background: var(--surface-2);
+}
+
+.led-basis {
+  margin: 0 0 var(--sp-3);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.led-detail .kv {
+  margin-bottom: var(--sp-3);
+}
+
+.led-checks-table {
+  margin-bottom: var(--sp-3);
+  box-shadow: none;
+}
+
+.led-checks-table th {
+  width: 200px;
+  text-transform: none;
+  letter-spacing: 0;
+  background: transparent;
+}
+
+.led-adjudications {
+  margin: 0 0 var(--sp-3);
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.led-decide {
+  gap: var(--sp-2);
+}

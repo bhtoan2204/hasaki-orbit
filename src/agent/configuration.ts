@@ -140,6 +140,22 @@ export function parseAgentConfiguration(raw: unknown): AgentConfiguration {
   return document;
 }
 
+/**
+ * The stored document, as it is read. Saving never accepts a disabled default provider, but a document that already
+ * holds one (written before that rule covered every path) must not make the platform unusable: nothing could load
+ * the configuration, not even the page that repairs it. The default moves to an enabled provider; when none is
+ * enabled, the default provider is treated as on. The next save stores the repaired document.
+ */
+export function parseStoredAgentConfiguration(raw: unknown): AgentConfiguration {
+  const document = AgentConfiguration.parse(raw);
+  if (!document.providers[document.default_provider].enabled) {
+    const enabled = AGENT_PROVIDERS.find((provider) => document.providers[provider].enabled);
+    if (enabled) document.default_provider = enabled;
+    else document.providers[document.default_provider].enabled = true;
+  }
+  return parseAgentConfiguration(document);
+}
+
 /** Whether an environment variable named in the table below currently supplies a value (read from config.agentEnv). */
 function suppliedByEnvironment(name: string): boolean {
   const e = config.agentEnv;

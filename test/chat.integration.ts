@@ -178,6 +178,21 @@ test("chat: one active turn; cancel stops; regenerate supersedes", async () => {
   // but listMessages still returns it with superseded=true.
   const superseded = after.messages.filter((m) => m.superseded);
   assert.ok(live.some((m) => m.content.includes("regenerate")));
+
+  // "Retry with another provider": the new turn leaves the choice to the platform instead of repeating the provider.
+  const again = await chat.regenerate(a, regen.turn.id, { provider_strategy: "auto" });
+  await runTurn(again.turn.id);
+  await waitForTurn(c.id, owner.id);
+  const row = await one<{
+    provider_strategy: string;
+    requested_provider: string | null;
+    status: string;
+  }>(pool, "SELECT provider_strategy, requested_provider, status FROM chat_turns WHERE id = $1", [
+    again.turn.id,
+  ]);
+  assert.equal(row!.provider_strategy, "auto");
+  assert.equal(row!.status, "completed");
+  await assert.rejects(() => chat.regenerate(a, again.turn.id, { provider: "codex" }), HttpError);
   assert.ok(superseded.length >= 1 || live.length >= 1);
 });
 

@@ -455,6 +455,29 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
       });
       return res.end(a.content);
     }
+    const itemFile =
+      method === "GET" && url.pathname.match(/^\/api\/work-items\/(\d+)\/attachments\/(\d+)$/);
+    if (itemFile) {
+      const { workItemAttachment } = await import("../api/routes/work-items.ts");
+      const file = await execution.run({ userId: actor.id, kind: "user" }, () =>
+        workItemAttachment(
+          actor,
+          positiveId(itemFile[1]),
+          Number(itemFile[2]),
+          wantsSupport(actor, url.searchParams.get("scope")),
+        ),
+      );
+      const filename = file.name.replace(/[^\w.\- ]/g, "_");
+      res.writeHead(200, {
+        "Content-Type": file.mediaType,
+        "Content-Length": file.content.length,
+        "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Content-Disposition": `${file.inline ? "inline" : "attachment"}; filename="${filename}"`,
+      });
+      return res.end(file.content);
+    }
     const raw = method === "GET" && url.pathname.match(/^\/api\/artifacts\/(\d+)\/raw$/);
     if (raw) {
       const { requireArtifact } = await import("../authz/access.ts");

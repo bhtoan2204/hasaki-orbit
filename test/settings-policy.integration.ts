@@ -20,6 +20,7 @@ import {
   saveOperatorSettings,
 } from "../src/platform/operatorSettings.ts";
 import { SENSITIVE_KEYS } from "../src/platform/operatorPolicy.ts";
+import { loadAgentConfiguration } from "../src/agent/configurationStore.ts";
 import {
   loadNotifyWebhook,
   notifyWebhookStatus,
@@ -177,4 +178,34 @@ test("the last active administrator cannot be deactivated, by anyone", async () 
   ]);
   assert.equal(still[0].active, true);
   assert.ok(other.id);
+});
+
+test("providers cannot be switched off one save at a time until none is left, and a stored all-off document still loads", async () => {
+  await loadAgentConfiguration();
+  await saveOperatorSettings(
+    { enabledProviders: { cursor: false, codex: false, copilot: false } },
+    admin.id,
+  );
+  // Only Claude (the default) is still on: a save naming just that one used to pass the "not all four" check.
+  await assert.rejects(
+    saveOperatorSettings({ enabledProviders: { claude: false } }, admin.id),
+    (e: unknown) => e instanceof HttpError && e.status === 400,
+  );
+  const kept = await loadAgentConfiguration();
+  assert.equal(kept.providers.claude.enabled, true, "the refused save changed nothing");
+
+  // A database that already holds the broken document (every provider off) must still be readable.
+  const row = (
+    await q<{ value: string }>(pool, "SELECT value FROM settings WHERE key = 'agent_configuration'")
+  )[0];
+  const stored = JSON.parse(row.value);
+  for (const provider of Object.values(stored.providers) as Array<{ enabled: boolean }>)
+    provider.enabled = false;
+  await q(pool, "UPDATE settings SET value = $1 WHERE key = 'agent_configuration'", [
+    JSON.stringify(stored),
+  ]);
+  const read = await loadAgentConfiguration();
+  assert.equal(read.providers[read.default_provider].enabled, true);
+  await q(pool, "UPDATE settings SET value = $1 WHERE key = 'agent_configuration'", [row.value]);
+  await clearOperatorSettings(admin.id);
 });

@@ -604,11 +604,16 @@ export function ChatPage({ conversationId }: { conversationId?: number }) {
     }
   };
 
-  const retryTurn = async (turn: Turn) => {
+  /** Retry of a failed turn: the same message runs again as a new turn (it used to only refill the input box). */
+  const retryTurn = async (turn: Turn, otherProvider = false) => {
     if (!activeId) return;
-    const user = detail?.messages.find((m) => m.turn_id === turn.id && m.role === "user");
-    if (!user) return;
-    setDraft(user.content);
+    const sent = await act(() =>
+      api(
+        `/api/chat/turns/${turn.id}/regenerate`,
+        otherProvider ? { provider_strategy: "auto" } : {},
+      ),
+    );
+    if (sent) await loadDetail(activeId);
   };
 
   const copyText = async (text: string) => {
@@ -816,7 +821,7 @@ export function ChatPage({ conversationId }: { conversationId?: number }) {
       retry: (turn) => void latest.current.retryTurn(turn),
       retryOther: (turn) => {
         latest.current.setProvider("auto");
-        void latest.current.retryTurn(turn);
+        void latest.current.retryTurn(turn, true);
       },
       refreshHealth: () => void latest.current.providers.reloadFresh(),
     }),

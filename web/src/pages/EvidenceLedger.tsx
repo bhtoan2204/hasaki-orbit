@@ -3,6 +3,7 @@ import { ScrollText } from "lucide-react";
 import { api, useApi } from "../api.ts";
 import { act, ago, ErrorBox, Loading, PageHeader } from "../ui.tsx";
 import { useI18n } from "../i18n/index.tsx";
+import "./EvidenceLedger.css";
 
 /** Evidence & provenance ledger (src/evidence/ledger.ts): what agents reported, and what actually backs it. */
 type CheckResult = "passed" | "failed" | "not_checked";
@@ -92,7 +93,7 @@ export function EvidenceLedgerPage() {
             <p className="muted">{t("led.empty")}</p>
           ) : (
             <div className="table-wrap">
-              <table>
+              <table className="led-table">
                 <thead>
                   <tr>
                     <th scope="col">{t("led.finding")}</th>
@@ -146,45 +147,55 @@ function EntryRows(p: { e: Entry; open: boolean; onToggle: () => void; onChanged
         : `:${e.line_start}`;
   return (
     <>
-      <tr>
+      <tr className={p.open ? "led-row is-open" : "led-row"}>
         <td>
-          <button type="button" className="link" onClick={p.onToggle} aria-expanded={p.open}>
+          <button
+            type="button"
+            className="link-button led-statement"
+            onClick={p.onToggle}
+            aria-expanded={p.open}
+          >
             {e.statement}
           </button>
-          <div className="muted small">
-            {t(`led.source.${e.source}`)} · {e.category}
+          <div className="led-meta">
+            {t(`led.source.${e.source}`)} · {e.category.replaceAll("_", " ").toLowerCase()}
           </div>
         </td>
-        <td className="mono small">
-          {e.repository}
-          {e.commit ? `@${e.commit.slice(0, 10)}` : ` (${t("led.noCommit")})`}
-          <div>
+        <td className="led-where">
+          <div className="led-file">
             {e.file}
             {lines}
           </div>
+          <div className="led-meta">
+            {e.repository}
+            {e.commit ? ` @ ${e.commit.slice(0, 8)}` : ` (${t("led.noCommit")})`}
+          </div>
         </td>
         <td>
-          <span className="pill" title={e.basis}>
+          <span className={`led-status is-${e.status}`} title={e.basis}>
             {t(`led.status.${e.status}`)}
           </span>
         </td>
-        <td className="mono" aria-label={e.checks.map((c) => `${c.name}: ${c.result}`).join(", ")}>
+        <td
+          className="led-checks"
+          aria-label={e.checks.map((c) => `${c.name}: ${c.result}`).join(", ")}
+        >
           {e.checks.map((c) => (
             <span
               key={c.name}
               title={`${t(`led.check.${c.name}`)}: ${t(`led.result.${c.result}`)} — ${c.detail}`}
-              style={{ color: TONE[c.result], marginRight: 6 }}
+              style={{ color: TONE[c.result] }}
             >
               {MARK[c.result]}
             </span>
           ))}
         </td>
-        <td className="small">{t("common.ago", { when: ago(e.reported_at) })}</td>
+        <td className="led-meta">{t("common.ago", { when: ago(e.reported_at) })}</td>
       </tr>
       {p.open && (
-        <tr>
+        <tr className="led-detail">
           <td colSpan={5}>
-            <p className="small">{e.basis}</p>
+            <p className="led-basis">{e.basis}</p>
             <div className="kv small">
               <span>{t("led.agent")}</span>
               <span>
@@ -219,7 +230,7 @@ function EntryRows(p: { e: Entry; open: boolean; onToggle: () => void; onChanged
                 </>
               )}
             </div>
-            <table>
+            <table className="led-checks-table">
               <tbody>
                 {e.checks.map((c) => (
                   <tr key={c.name}>
@@ -235,7 +246,7 @@ function EntryRows(p: { e: Entry; open: boolean; onToggle: () => void; onChanged
               </tbody>
             </table>
             {e.adjudications.length > 0 && (
-              <ul className="small">
+              <ul className="led-adjudications">
                 {e.adjudications.map((a) => (
                   <li key={a.at + a.decision}>
                     {a.by} · {t(`led.decision.${a.decision}`)} · {a.reason}
@@ -243,7 +254,7 @@ function EntryRows(p: { e: Entry; open: boolean; onToggle: () => void; onChanged
                 ))}
               </ul>
             )}
-            <div className="row">
+            <div className="row led-decide">
               <input
                 className="grow"
                 value={reason}

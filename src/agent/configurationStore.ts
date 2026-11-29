@@ -4,6 +4,7 @@ import { HttpError } from "../http/error.ts";
 import { AGENT_PROVIDERS, parseAgentProvider, type AgentProvider } from "./provider.ts";
 import {
   convertLegacyConfiguration,
+  parseStoredAgentConfiguration,
   environmentAgentConfiguration,
   parseAgentConfiguration,
   patchProviderConfiguration,
@@ -37,8 +38,14 @@ export async function importLegacyAgentPatch(db: Db, patch: Record<string, unkno
     "SELECT value FROM settings WHERE key=$1 FOR UPDATE",
     [KEY],
   );
-  const original = parseAgentConfiguration(JSON.parse(row!.value));
-  const next = convertLegacyConfiguration(original, patch);
+  const original = parseStoredAgentConfiguration(JSON.parse(row!.value));
+  let next: AgentConfiguration;
+  try {
+    // Checked like every other save: a legacy patch must not leave the default provider (or every provider) off.
+    next = parseAgentConfiguration(convertLegacyConfiguration(original, patch));
+  } catch (error) {
+    throw new HttpError(400, (error as Error).message);
+  }
   for (const provider of AGENT_PROVIDERS)
     if (JSON.stringify(next.providers[provider]) !== JSON.stringify(original.providers[provider]))
       next.providers[provider].revision = original.providers[provider].revision + 1;
@@ -59,14 +66,14 @@ export async function loadAgentConfiguration(db?: Db): Promise<AgentConfiguratio
     ]);
     if (row)
       return applyEffortDerivation(
-        refreshEnvironmentDefaults(parseAgentConfiguration(JSON.parse(row.value))),
+        refreshEnvironmentDefaults(parseStoredAgentConfiguration(JSON.parse(row.value))),
       );
     return withTx((c) => loadAgentConfiguration(c));
   }
   const row = await one<{ value: string }>(db, "SELECT value FROM settings WHERE key=$1", [KEY]);
   if (row)
     return applyEffortDerivation(
-      refreshEnvironmentDefaults(parseAgentConfiguration(JSON.parse(row.value))),
+      refreshEnvironmentDefaults(parseStoredAgentConfiguration(JSON.parse(row.value))),
     );
   const old = await one<{ value: string }>(
     db,
@@ -81,7 +88,7 @@ export async function loadAgentConfiguration(db?: Db): Promise<AgentConfiguratio
   ]);
   const saved = await one<{ value: string }>(db, "SELECT value FROM settings WHERE key=$1", [KEY]);
   return applyEffortDerivation(
-    refreshEnvironmentDefaults(parseAgentConfiguration(JSON.parse(saved!.value))),
+    refreshEnvironmentDefaults(parseStoredAgentConfiguration(JSON.parse(saved!.value))),
   );
 }
 
@@ -100,7 +107,7 @@ export async function saveProviderConfiguration(
     let next: AgentConfiguration;
     try {
       next = patchProviderConfiguration(
-        parseAgentConfiguration(JSON.parse(row!.value)),
+        parseStoredAgentConfiguration(JSON.parse(row!.value)),
         provider,
         revision,
         patch,
@@ -133,7 +140,7 @@ export async function saveDefaultProvider(raw: unknown) {
       "SELECT value FROM settings WHERE key=$1 FOR UPDATE",
       [KEY],
     );
-    const next = parseAgentConfiguration(JSON.parse(row!.value));
+    const next = parseStoredAgentConfiguration(JSON.parse(row!.value));
     if ((next.default_revision ?? 0) !== input.revision)
       throw new HttpError(409, "Default provider revision conflict");
     next.default_provider = provider;
