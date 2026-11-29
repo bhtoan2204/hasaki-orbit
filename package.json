@@ -26,6 +26,7 @@
     "bench:tokens": "node --use-system-ca --env-file-if-exists=.env --disable-warning=ExperimentalWarning src/cli/benchTokens.ts",
     "eval:import": "node --use-system-ca --env-file-if-exists=.env --disable-warning=ExperimentalWarning src/cli/evalImport.ts",
     "eval:cleanup": "node --use-system-ca --env-file-if-exists=.env --disable-warning=ExperimentalWarning src/cli/evalCleanup.ts",
+    "eval:replay-probe": "node --use-system-ca --env-file-if-exists=.env --disable-warning=ExperimentalWarning src/cli/evalReplayProbe.ts",
     "smoke:codex": "node --disable-warning=ExperimentalWarning --import ./test/setup.ts --test --test-concurrency=4 test/codex.live.ts",
     "smoke:copilot": "node --disable-warning=ExperimentalWarning --import ./test/setup.ts --test --test-concurrency=4 test/copilot.live.ts",
     "typecheck": "tsc -p . --incremental --tsBuildInfoFile node_modules/.cache/tsc/root.tsbuildinfo && tsc -p web --incremental --tsBuildInfoFile node_modules/.cache/tsc/web.tsbuildinfo",
