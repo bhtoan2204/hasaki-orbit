@@ -17,15 +17,30 @@ import {
 } from "./provider.ts";
 import { providerCapabilities } from "./providerCapabilities.ts";
 
+/**
+ * Providers the platform no longer has. Workflow definitions saved while one existed still list it as a fallback
+ * (published versions are immutable, so migration 119 could not rewrite them): it is dropped when the policy is read,
+ * instead of making the whole definition invalid. A list left empty takes the default.
+ */
+const RETIRED_PROVIDERS: readonly string[] = ["antigravity"];
+const withoutRetiredProviders = (value: unknown) => {
+  if (!Array.isArray(value)) return value;
+  const kept = value.filter((provider) => !RETIRED_PROVIDERS.includes(provider));
+  return kept.length || !value.length ? kept : undefined;
+};
+
 export const FallbackPolicy = z
   .object({
     mode: z.enum(["disabled", "manual", "automatic"]).default("manual"),
-    providers: z
-      .array(z.enum(AGENT_PROVIDERS))
-      .min(1)
-      .max(AGENT_PROVIDERS.length)
-      .refine((v) => new Set(v).size === v.length, "Duplicate fallback provider")
-      .default(["claude", "codex", "cursor"]),
+    providers: z.preprocess(
+      withoutRetiredProviders,
+      z
+        .array(z.enum(AGENT_PROVIDERS))
+        .min(1)
+        .max(AGENT_PROVIDERS.length)
+        .refine((v) => new Set(v).size === v.length, "Duplicate fallback provider")
+        .default(["claude", "codex", "cursor"]),
+    ),
     max_switches: z.number().int().min(0).max(10).default(2),
     allow_unknown_cost: z.boolean().default(false),
     allow_budget_failure: z.boolean().default(false),

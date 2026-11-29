@@ -24,6 +24,12 @@ import { config, type SupervisionLimits } from "../../config.ts";
 import { workerDir } from "../../platform/workerRepo.ts";
 import { childGroups } from "../../workflow/local.ts";
 import { scopeEnvironment, systemdLiteral } from "./scope.ts";
+import {
+  SANDBOX_FILES,
+  sandboxSocket,
+  sandboxSpawn,
+  type SandboxProcess,
+} from "./sandboxClient.ts";
 
 export type ProcessClass = "agent" | "verification";
 
@@ -97,6 +103,8 @@ export const supervisionStats = {
 };
 
 const launchers = new Set<ChildProcess>();
+/** Commands running in the sandbox container (their launcher lives there). */
+const remoteLaunchers = new Set<SandboxProcess>();
 
 function note(r: SupervisionReport) {
   supervisionStats.outcomes[r.outcome] = (supervisionStats.outcomes[r.outcome] ?? 0) + 1;
@@ -111,6 +119,7 @@ function note(r: SupervisionReport) {
 
 /** Start `command` under the configured engine. */
 export async function superviseSpawn(o: SuperviseOptions): Promise<Supervised> {
+  if (sandboxSocket()) return startRemote(o);
   return config.supervision.engine === "go" ? startGo(o) : startTypescript(o);
 }
 
@@ -279,25 +288,15 @@ export async function supervisionRuntime() {
 
 const flag = (name: string, v: number | undefined) => (v && v > 0 ? [`--${name}=${v}`] : []);
 
-async function startGo(o: SuperviseOptions): Promise<Supervised> {
-  const started = Date.now();
-  const bin = supervisorBinary();
-  if (!existsSync(bin))
-    throw new Error(
-      `PROCESS_SUPERVISION_ENGINE=go but the launcher ${bin} is missing: run make build in hasaki-orbit-worker or set PLATFORM_SUPERVISE_BIN`,
-    );
-  const limits = { ...config.supervision.limits[o.class], ...(o.limits ?? {}) };
-  const scope = await delegatedScopeAvailable();
-  // With isolation enforced a delegated cgroup is mandatory (fail closed); otherwise it is used when present.
-  if (!scope && config.isolation.mode === "enforce")
-    throw new Error(
-      `process supervision needs a delegated cgroup while isolation is enforced: ${scopeProbe?.problem ?? "unavailable"}`,
-    );
-  const reportDir = join(config.dataDir, "supervisor");
-  mkdirSync(reportDir, { recursive: true, mode: 0o700 });
-  const report = join(reportDir, `${randomUUID()}.json`);
-  const launcherArgs = [
-    `--cgroup=${scope ? "require" : "none"}`,
+/** The launcher's flags for one command (hasaki-orbit-worker/internal/supervise). */
+function launcherFlags(
+  o: SuperviseOptions,
+  limits: Partial<SupervisionLimits>,
+  cgroup: "require" | "auto" | "none",
+  report: string,
+) {
+  return [
+    `--cgroup=${cgroup}`,
     `--grace=${Math.max(0, o.graceMs)}ms`,
     ...(o.timeoutMs ? [`--timeout=${o.timeoutMs}ms`] : []),
     `--class=${o.class}`,
@@ -319,6 +318,90 @@ async function startGo(o: SuperviseOptions): Promise<Supervised> {
     `--report=${report}`,
     ...(o.runId ? [`--run-id=${o.runId}`] : []),
     ...(o.attemptId ? [`--attempt-id=${o.attemptId}`] : []),
+  ];
+}
+
+/**
+ * Containerised installation (PLATFORM_SANDBOX_SOCKET): the command runs in the sandbox container, under the same
+ * launcher, started by platform-sandboxd. This process only holds the connection: its streams are the command's, and
+ * closing it (or this server dying) stops the command there. Limits are the launcher's rlimits and process-tree
+ * cleanup, plus a cgroup when that container has a delegated one; the container's own caps bound the total.
+ */
+function startRemote(o: SuperviseOptions): Supervised {
+  const started = Date.now();
+  const limits = { ...config.supervision.limits[o.class], ...(o.limits ?? {}) };
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(o.env))
+    if (typeof value === "string") env[name] = value;
+  if (config.system.otelEndpoint)
+    env.CTP_SUPERVISE_OTEL_EXPORTER_OTLP_ENDPOINT = config.system.otelEndpoint;
+  const child = sandboxSpawn({
+    argv: [o.command, ...o.args],
+    cwd: o.cwd,
+    env,
+    stdin: (o.stdin ?? "pipe") === "pipe",
+    supervise: launcherFlags(o, limits, "auto", `${SANDBOX_FILES}/report.json`),
+    collect: ["report.json"],
+  });
+  supervisionStats.started.go++;
+  supervisionStats.active++;
+  remoteLaunchers.add(child);
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    child.kill("SIGTERM");
+  };
+  const done = new Promise<SupervisionReport>((resolveDone) => {
+    let settled = false;
+    const finish = (code: number | null, signal: NodeJS.Signals | null, error?: string) => {
+      if (settled) return;
+      settled = true;
+      remoteLaunchers.delete(child);
+      supervisionStats.active--;
+      let r: SupervisionReport;
+      try {
+        r = JSON.parse(child.files["report.json"]);
+      } catch {
+        r = {
+          engine: "go",
+          outcome: error ? "start_failed" : signal ? "signaled" : "exited",
+          exit_code: code,
+          signal,
+          ...(error ? { error } : {}),
+          duration_ms: Date.now() - started,
+        };
+      }
+      note(r);
+      resolveDone(r);
+    };
+    child.once("error", (e: Error) => finish(null, null, e.message));
+    child.once("close", (code: number | null, signal: NodeJS.Signals | null) =>
+      finish(code, signal),
+    );
+  });
+  return { engine: "go", child: child as unknown as Supervised["child"], stop, done };
+}
+
+async function startGo(o: SuperviseOptions): Promise<Supervised> {
+  const started = Date.now();
+  const bin = supervisorBinary();
+  if (!existsSync(bin))
+    throw new Error(
+      `PROCESS_SUPERVISION_ENGINE=go but the launcher ${bin} is missing: run make build in hasaki-orbit-worker or set PLATFORM_SUPERVISE_BIN`,
+    );
+  const limits = { ...config.supervision.limits[o.class], ...(o.limits ?? {}) };
+  const scope = await delegatedScopeAvailable();
+  // With isolation enforced a delegated cgroup is mandatory (fail closed); otherwise it is used when present.
+  if (!scope && config.isolation.mode === "enforce")
+    throw new Error(
+      `process supervision needs a delegated cgroup while isolation is enforced: ${scopeProbe?.problem ?? "unavailable"}`,
+    );
+  const reportDir = join(config.dataDir, "supervisor");
+  mkdirSync(reportDir, { recursive: true, mode: 0o700 });
+  const report = join(reportDir, `${randomUUID()}.json`);
+  const launcherArgs = [
+    ...launcherFlags(o, limits, scope ? "require" : "none", report),
     "--",
     o.command,
     ...o.args,
@@ -424,12 +507,16 @@ export function supervisionNote(r: SupervisionReport): string | null {
 
 /** Server shutdown: ask every launcher to clean up its command (they also do on their own when this process dies). */
 export async function stopSupervised(waitMs = 6000) {
-  const pending = [...launchers];
-  for (const c of pending) c.kill("SIGTERM");
+  const closed = (c: {
+    exitCode: number | null;
+    once(event: "close", done: () => void): unknown;
+  }) => new Promise<void>((done) => (c.exitCode === null ? c.once("close", done) : done()));
+  const local = [...launchers];
+  const remote = [...remoteLaunchers];
+  for (const c of local) c.kill("SIGTERM");
+  for (const c of remote) c.kill("SIGTERM");
   await Promise.race([
-    Promise.all(
-      pending.map((c) => new Promise((r) => (c.exitCode !== null ? r(null) : c.once("close", r)))),
-    ),
+    Promise.all([...local.map(closed), ...remote.map(closed)]),
     new Promise((r) => setTimeout(r, waitMs).unref()),
   ]);
 }

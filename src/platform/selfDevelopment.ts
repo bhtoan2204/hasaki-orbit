@@ -2,6 +2,7 @@ import { credentialMaskArgs, isolationEnforcedNow } from "../agent/isolation.ts"
 import { OS_ISOLATED_PROVIDERS } from "../agent/providerCapabilities.ts";
 import { liveRuntime } from "../eval/liveRuntime.ts";
 import { agentEnvironment } from "../agent/environment.ts";
+import { sandboxCapabilities, sandboxSocket } from "../agent/process/sandboxClient.ts";
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
@@ -170,8 +171,16 @@ export function setBwrapForTests(path: string | null | undefined) {
   bwrapCached = undefined;
 }
 
+/**
+ * Containerised installation: commands run in the sandbox container, which holds no database or auth secret. When the
+ * container runtime does not let bubblewrap create a nested sandbox there, that container is the boundary.
+ */
+export const sandboxContainerBoundary = () => sandboxSocket() !== null;
+
 export async function bwrapAvailable(): Promise<string | null> {
   if (bwrapOverride !== undefined) return bwrapOverride;
+  // Asked of the container the command will run in, never probed in this one.
+  if (sandboxSocket()) return (await sandboxCapabilities()).bwrap || null;
   if (bwrapCached !== undefined) return bwrapCached;
   try {
     const found = (await exec("which", ["bwrap"], { timeout: 2000 })).stdout.trim();
@@ -348,7 +357,7 @@ export async function commandProcessEnv(
   if (!(await directoryIsSelfRepository(cwd))) {
     if (!verification) return { env: { ...agentEnvironment(process.env, "codex"), ...extra } };
     const bwrap = await bwrapAvailable();
-    if (!bwrap && !config.platform.trustedOperatorIsolation)
+    if (!bwrap && !config.platform.trustedOperatorIsolation && !sandboxContainerBoundary())
       throw new Error(
         "Worker commands need bubblewrap or explicit platform.trustedOperatorIsolation",
       );
@@ -364,7 +373,7 @@ export async function commandProcessEnv(
     };
   }
   const bwrap = await bwrapAvailable();
-  if (!bwrap && !config.platform.trustedOperatorIsolation)
+  if (!bwrap && !config.platform.trustedOperatorIsolation && !sandboxContainerBoundary())
     throw new Error(
       "Self-development commands need bubblewrap (bwrap), or platform.trustedOperatorIsolation on a single-operator workstation. " +
         "The application database and runtime secrets are not passed through either way. Without bubblewrap the command still runs as the worker user.",

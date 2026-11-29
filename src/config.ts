@@ -219,6 +219,12 @@ export interface Config {
     configFile?: string;
     /** PLATFORM_SUPERVISE_BIN */
     superviseBin?: string;
+    /**
+     * PLATFORM_SANDBOX_SOCKET: the Unix socket of platform-sandboxd (hasaki-orbit-worker), set when this server runs
+     * as the control plane of a containerised installation. Supervised processes then start in the sandbox container
+     * instead of in this one. Unset: they start here, as on a workstation.
+     */
+    sandboxSocket?: string;
   };
   polling: {
     /** SPLUNK_POLL_MS */
@@ -1704,6 +1710,7 @@ function readModuleEnv(cfg: Config) {
   cfg.test.platformTest = process.env.PLATFORM_TEST;
   cfg.binaries.configFile = process.env.PLATFORM_CONFIG;
   cfg.binaries.superviseBin = process.env.PLATFORM_SUPERVISE_BIN;
+  cfg.binaries.sandboxSocket = process.env.PLATFORM_SANDBOX_SOCKET?.trim() || undefined;
   cfg.polling.splunkMs = process.env.SPLUNK_POLL_MS;
   cfg.trace.debugRetentionDays = process.env.TRACE_DEBUG_RETENTION_DAYS;
   cfg.trace.minLevel = process.env.TRACE_MIN_LEVEL;
