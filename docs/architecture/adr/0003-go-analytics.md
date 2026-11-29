@@ -32,7 +32,7 @@ consolidated, placed in the existing `platform-go` service so the dashboards sto
 
 ### Split: TypeScript keeps the boundary, Go reads
 
-| Stays in TypeScript (`src/api/analytics`)                                                                                                                 | Moves to `go/internal/analytics`                                                            |
+| Stays in TypeScript (`src/api/analytics`)                                                                                                                 | Moves to `hasaki-orbit-worker/internal/analytics`                                           |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | routing, authentication, authorization, filter parsing (400s)                                                                                             | dashboard SQL and its composition (health comparisons, coverage, freshness, service shares) |
 | scope derivation (`ownerId` = actor, `all` only for an admin `scope=all`) and the support audit (every read, cache hits included)                         | defensive re-validation of the filters and scope it receives                                |
@@ -41,7 +41,7 @@ consolidated, placed in the existing `platform-go` service so the dashboards sto
 | migrations (no schema change in this phase)                                                                                                               |                                                                                             |
 
 `loadDashboard` (`src/api/analytics/engine.ts`) calls `POST /internal/v1/analytics/{dashboard}` (contract
-`go/contracts/analytics-v1.schema.json`) when the flag is `go`. The scope is computed from the authenticated actor
+`hasaki-orbit-worker/contracts/analytics-v1.schema.json`) when the flag is `go`. The scope is computed from the authenticated actor
 before the call; Go never reads a user id or support flag from the public request. There is no Go cache: the
 TypeScript cache sits in front of both engines, so cache hits, invalidation and the audit are unchanged.
 

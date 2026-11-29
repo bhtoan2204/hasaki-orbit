@@ -183,7 +183,7 @@ Ghi chú: lần chạy integration đỏ đầu tiên bị treo vì `finally` c�
 
 ### Đã làm (theo mục)
 
-- **2.1** `src/prodErrors/severity.ts` (thuần) gộp `classify.ts` + `assess` cũ + `assessV2`; `go/internal/proderrors/severity.go` là bản port (`classify.go` đã xóa). `scan.ts` re-export `assess`.
+- **2.1** `src/prodErrors/severity.ts` (thuần) gộp `classify.ts` + `assess` cũ + `assessV2`; `hasaki-orbit-worker/internal/proderrors/severity.go` là bản port (`classify.go` đã xóa). `scan.ts` re-export `assess`.
 - **2.2** `assessV2` theo rate/giờ, `first_seen_at`, `chronic`, `returned`; ngưỡng ở `config.prodErrors.severity`, truyền sang Go qua op `sources` (`severity_v2`, `thresholds`; schema cập nhật). Go nạp `first_seen_at` của các fingerprint bằng **một** truy vấn trước `ToGroups`; `windowHours` suy ra từ `Request.Start/End` nên **không cần migration 115**.
 - **2.3** Shadow: cờ `PROD_ERRORS_SEVERITY_V2` (mặc định tắt). Tắt: `severity/score/reasons` là v1, `detail.severity_v2 = {severity, score, reasons}`. Bật: v2 là chính, `detail.severity_v1` đi kèm. UI và Telegram có lý do `returned`, `chronic` (vi/en).
 - **2.4** Radar: `severityOf` dùng `needsBump` chung (bỏ `MONEY` riêng); `loadErrorSeries` điền giờ 0 chỉ cho giờ trọn vẹn của scan OK **không** `partial`, **không** `truncated`, đúng nguồn của nhóm và đúng namespace.

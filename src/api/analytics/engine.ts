@@ -1,5 +1,5 @@
 /**
- * Analytics dashboards are read by platform-go (go/internal/analytics, contract go/contracts/analytics-v1.schema.json;
+ * Analytics dashboards are read by platform-go (hasaki-orbit-worker/internal/analytics, contract hasaki-orbit-worker/contracts/analytics-v1.schema.json;
  * ADR 0003). Authorization, support auditing, caching and the public response envelope stay in
  * src/api/analytics/index.ts. A 4xx from Go is a validation or authentication failure; an unreachable, slow or
  * malformed platform-go is reported as 503 (there is no second implementation to fall back to).

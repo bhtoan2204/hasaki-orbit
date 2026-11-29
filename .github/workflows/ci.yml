@@ -85,11 +85,18 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
-      # The analytics dashboards (smoke:ui-quality) are served only by platform-go, built from go/ by the test.
+      # The analytics dashboards (smoke:ui-quality) are served only by platform-go, which the test builds.
+      # The Go module is its own repository (hasaki-orbit-worker); the code expects it next to this checkout
+      # (src/platform/workerRepo.ts). Checked out inside the workspace (actions can only write there) and linked.
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/hasaki-orbit-worker
+          path: .worker
+      - run: ln -s "$PWD/.worker" ../hasaki-orbit-worker
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go/go.mod
-          cache-dependency-path: go/go.sum
+          go-version-file: .worker/go.mod
+          cache-dependency-path: .worker/go.sum
       - id: modules
         uses: actions/cache@v5
         with:
@@ -125,35 +132,6 @@ jobs:
       # evaluation needs 'unsafe-eval' in the others).
       - name: ${{ matrix.scripts }}
         run: for script in ${{ matrix.scripts }}; do npm run "$script"; done
-
-  # platform-go: vet + unit, contract and extractor parity tests, and the production build (CGO: the tree-sitter
-  # grammars are C). Cross-language suites (test/*-go.integration.ts) run in the test job and fail without Go.
-  go:
-    runs-on: ubuntu-latest
-    env:
-      CGO_ENABLED: "1"
-    defaults:
-      run:
-        working-directory: go
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go/go.mod
-          cache-dependency-path: go/go.sum
-      # The process launcher's cgroup tests need a systemd user manager with delegation; lingering starts one.
-      # Without it they are reported as skips (the process-tree and fail-closed cases always run).
-      - name: Start a systemd user manager for delegated cgroup tests
-        run: |
-          sudo loginctl enable-linger "$USER" || true
-          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
-          for i in $(seq 20); do [ -S "/run/user/$(id -u)/bus" ] && break; sleep 0.5; done
-      - run: go vet ./...
-      - run: go test -race ./internal/supervise/ ./internal/worker/
-      - run: go test -race -run 'Search|Locale|QueryTerms|SortHits|Contract|AllowedRoots|IndexJobs' ./internal/codeintelligence/
-      - run: go test -race ./internal/knowledge/ ./internal/jsstr/
-      - run: go test ./...
-      - run: go build -trimpath -o bin/platform-go ./cmd/platform-go
 
   architecture:
     runs-on: ubuntu-latest
@@ -209,13 +187,19 @@ jobs:
           key: node-modules-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
-      # test/analytics-go.integration.ts, test/code-intelligence-go.integration.ts, test/code-search-go.integration.ts and
-      # test/knowledge-import-go.integration.ts (engine parity, mandatory) build and run platform-go
-      # against the test cluster; they fail (never skip) without a Go toolchain.
+      # The engine parity suites (test/*-go.integration.ts, mandatory) build and run platform-go against the test
+      # cluster, and the contract tests read its schemas; they fail (never skip) without a Go toolchain.
+      # The Go module is its own repository (hasaki-orbit-worker); the code expects it next to this checkout
+      # (src/platform/workerRepo.ts). Checked out inside the workspace (actions can only write there) and linked.
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/hasaki-orbit-worker
+          path: .worker
+      - run: ln -s "$PWD/.worker" ../hasaki-orbit-worker
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go/go.mod
-          cache-dependency-path: go/go.sum
+          go-version-file: .worker/go.mod
+          cache-dependency-path: .worker/go.sum
       - id: ripgrep
         uses: actions/cache@v5
         with:

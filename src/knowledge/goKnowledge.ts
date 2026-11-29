@@ -1,6 +1,6 @@
 /**
- * The repository knowledge scan (discovery) runs in platform-go (ADR 0007; go/internal/knowledge, contract
- * go/contracts/knowledge-v1.schema.json). TypeScript chooses the repositories, resolves where each candidate applies
+ * The repository knowledge scan (discovery) runs in platform-go (ADR 0007; hasaki-orbit-worker/internal/knowledge, contract
+ * hasaki-orbit-worker/contracts/knowledge-v1.schema.json). TypeScript chooses the repositories, resolves where each candidate applies
  * and publishes; platform-go only reads, inside the roots this server configured it with (PLATFORM_TRUSTED_ROOTS).
  * An unavailable platform-go fails the import (it is retryable and has no side effects); a refused request or
  * credential is raised as such.

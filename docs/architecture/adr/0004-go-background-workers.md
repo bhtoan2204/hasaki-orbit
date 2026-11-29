@@ -61,7 +61,7 @@ enqueue (`request`), `attempts`/`max_attempts`, `available_at`, `lease_owner`/`l
 
 ### 2. Who owns what
 
-| TypeScript (unchanged ownership)                                                                | platform-go (`go/internal/worker`, `go/internal/proderrors`)                                                                             |
+| TypeScript (unchanged ownership)                                                                | platform-go (`hasaki-orbit-worker/internal/worker`, `hasaki-orbit-worker/internal/proderrors`)                                           |
 | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | authentication, authorization, the scan API and schedule, enqueueing                            | claiming, leases, heartbeats, recovery of its own jobs, graceful release on shutdown                                                     |
 | **provider credentials and every provider call** (Splunk, SigNoz, personal integrations, audit) | fan-out over the gateway: Splunk ‖ SigNoz, then latency groups, then trace gaps (bounded, 3 at once)                                     |
@@ -71,7 +71,7 @@ enqueue (`request`), `attempts`/`max_attempts`, `available_at`, `lease_owner`/`l
 The provider reads stay in TypeScript because they are inseparable from personal credentials, their audit and the
 user-scoped access rules (requirement: never duplicate credentials or bypass user scope). platform-go calls the
 **internal gateway** of its own supervising server (`POST /internal/v1/prod-errors/scans/{id}/{op}`, contract
-`go/contracts/prod-errors-v1.schema.json`, `src/prodErrors/gateway.ts`), loopback only, with the internal bearer
+`hasaki-orbit-worker/contracts/prod-errors-v1.schema.json`, `src/prodErrors/gateway.ts`), loopback only, with the internal bearer
 token. Before every provider read the gateway checks the caller's fence and that the requesting user may still run
 the scan (active; admin for a manual scan; still the configured user for a scheduled one), then performs the read
 as that user. A revoked permission (`403 revoked`) or a lost lease (`409 lease_lost`) ends the job and is never

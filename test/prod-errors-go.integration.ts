@@ -517,7 +517,10 @@ if (!goToolchain()) {
     ajv.addSchema(
       JSON.parse(
         readFileSync(
-          resolve(import.meta.dirname, "../go/contracts/prod-errors-v1.schema.json"),
+          resolve(
+            import.meta.dirname,
+            "../../hasaki-orbit-worker/contracts/prod-errors-v1.schema.json",
+          ),
           "utf8",
         ),
       ),

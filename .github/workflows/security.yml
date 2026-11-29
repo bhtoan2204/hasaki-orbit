@@ -30,21 +30,6 @@ jobs:
       # The audit reads package-lock.json only; nothing is installed. Fails at high and above (production dependencies).
       - run: npm audit --omit=dev --audit-level=high
 
-  govulncheck:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go/go.mod
-          cache-dependency-path: go/go.sum
-      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
-      # Fails on a reachable vulnerability that is not in go/govulncheck-allowlist.json.
-      - run: node --disable-warning=ExperimentalWarning scripts/govulncheck-gate.ts
-
   secrets:
     runs-on: ubuntu-latest
     steps:

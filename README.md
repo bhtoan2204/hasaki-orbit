@@ -49,6 +49,15 @@ npm run admin:bootstrap -- --username alice
 npm start                             # runs ensure-bwrap.sh, builds UI (vite build), runs migrations + seeds, then http://localhost:4545
 ```
 
+The Go service (`platform-go`: semantic retrieval, analytics, code intelligence, knowledge and production error scans)
+is a separate repository, `hasaki-orbit-worker`, and a separate process. `npm start` neither builds nor starts it;
+until it runs, those features answer "unavailable" and retrieval stays lexical.
+
+```bash
+npm run -s worker:env > ../hasaki-orbit-worker/.env   # database URL, shared token and trusted roots of this installation
+cd ../hasaki-orbit-worker && make build && make run   # build also leaves the process launcher this server uses
+```
+
 The login screen at `/` shows CLI setup instructions when no active admin exists.
 Bootstrap leaves an existing account’s password and role unchanged.
 
@@ -58,7 +67,8 @@ There is no public signup and no bootstrap HTTP route. Seeded skills, rules and 
 ### Everything in containers
 
 `docker compose --profile app up -d --build` runs the whole platform: `app` (API, UI, workers; root `Dockerfile`) and
-`platform-go` as its own service (`go/Dockerfile`), next to PostgreSQL, Redis and Ollama. Set `AUTH_SECRET` and
+`platform-go` as its own service (`hasaki-orbit-worker/Dockerfile`), next to PostgreSQL, Redis and Ollama. Both images
+are built from the `hasaki-orbit-worker` checkout next to this repository. Set `AUTH_SECRET` and
 `RETRIEVAL_INTERNAL_TOKEN` (32+ characters) in `.env` first. Without the profile only the infrastructure starts and
 the server runs on the host as above.
 
@@ -416,7 +426,7 @@ Development finalization results, real-repository measurements, startup verifica
 
 Knowledge is re-ranked semantically with the Go retrieval service ([ADR 0001](docs/architecture/adr/0001-go-backend-semantic-retrieval.md)); an administrator switches it under Settings → Features (on by default; the feature switches are not environment variables). Set `RETRIEVAL_INTERNAL_TOKEN` (≥ 32 characters) in `.env` and run `docker compose up -d ollama ollama-init` (local `bge-m3`). `npm start` then builds and supervises `platform-go` on `RETRIEVAL_SEMANTIC_URL` (default `http://127.0.0.1:4646`; needs Go on `PATH`). If it is down, ranking stays lexical.
 
-The same service is the only engine for the engineering analytics dashboards ([ADR 0003](docs/architecture/adr/0003-go-analytics.md)), code intelligence indexing and code search ([ADR 0002](docs/architecture/adr/0002-go-code-intelligence-indexing.md), [ADR 0006](docs/architecture/adr/0006-go-code-search.md)), the repository knowledge scan ([ADR 0007](docs/architecture/adr/0007-go-knowledge-scan.md)) and production error scans ([ADR 0004](docs/architecture/adr/0004-go-background-workers.md)); `npm start` always starts it. TypeScript keeps authorization, scope, governance, publication and every provider credential (Splunk and SigNoz are read through this server's internal gateway, as the requesting user). When platform-go is unavailable these features answer "unavailable, retry shortly"; there is no TypeScript fallback. `npm run build:go` + `PLATFORM_GO_BIN=go/bin/platform-go` runs a prebuilt binary instead of compiling at startup.
+The same service is the only engine for the engineering analytics dashboards ([ADR 0003](docs/architecture/adr/0003-go-analytics.md)), code intelligence indexing and code search ([ADR 0002](docs/architecture/adr/0002-go-code-intelligence-indexing.md), [ADR 0006](docs/architecture/adr/0006-go-code-search.md)), the repository knowledge scan ([ADR 0007](docs/architecture/adr/0007-go-knowledge-scan.md)) and production error scans ([ADR 0004](docs/architecture/adr/0004-go-background-workers.md)); `npm start` always starts it. TypeScript keeps authorization, scope, governance, publication and every provider credential (Splunk and SigNoz are read through this server's internal gateway, as the requesting user). When platform-go is unavailable these features answer "unavailable, retry shortly"; there is no TypeScript fallback. `npm run build:go` + `PLATFORM_GO_BIN=hasaki-orbit-worker/bin/platform-go` runs a prebuilt binary instead of compiling at startup.
 
 Provider CLIs (Codex, Cursor, Copilot) and verification commands start and stop through one adapter (`src/agent/process/supervisor.ts`). With `PROCESS_SUPERVISION_ENGINE=go` each runs under `platform-supervise` in its own delegated cgroup (`systemd-run --user --scope -p Delegate=yes`; on WSL enable systemd in `/etc/wsl.conf`): memory/process limits, `cgroup.kill` cleanup of every descendant, host-wide admission (`config.supervision`). `GET /api/admin/isolation` shows the runtime and counters ([ADR 0005](docs/architecture/adr/0005-go-process-supervision.md)).
 

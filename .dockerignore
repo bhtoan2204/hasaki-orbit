@@ -1,4 +1,4 @@
-# Build context for the root Dockerfile (the platform server). go/ has its own context.
+# Build context for the root Dockerfile (the platform server). The Go module is a separate context (hasaki-orbit-worker).
 .git
 .github
 .agents
@@ -12,7 +12,6 @@
 node_modules
 web/dist
 web/node_modules
-go/bin
 docs
 test
 architecture

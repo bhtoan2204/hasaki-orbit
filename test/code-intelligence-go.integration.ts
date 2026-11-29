@@ -21,7 +21,7 @@ if (!goToolchain()) {
   const { parserVersion } = await import("../src/codeIntelligence/parser.ts");
   const fixtures = resolve(
     import.meta.dirname,
-    "../go/internal/codeintelligence/testdata/parity/src",
+    "../../hasaki-orbit-worker/internal/codeintelligence/testdata/parity/src",
   );
   const repo = async (name: string) => {
     const root = join(config.reposRoot, name);

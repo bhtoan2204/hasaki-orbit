@@ -565,7 +565,7 @@ export function skillCandidates(s: {
 // ---------------------------------------------------------------- discovery (engine) and assembly (policy)
 // Discovery reads the sources and builds every candidate except where it applies: each carries a scope target that
 // assembleCandidates() resolves against the registry (scope, applicability, the enable policy of user skills). The
-// platform-go (go/internal/knowledge) reads the files and returns the Discovery; scope, applicability and governance
+// platform-go (hasaki-orbit-worker/internal/knowledge) reads the files and returns the Discovery; scope, applicability and governance
 // never leave TypeScript.
 
 /** The user-level skills directory imported with the repositories. */

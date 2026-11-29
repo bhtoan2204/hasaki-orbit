@@ -16,16 +16,16 @@
 
 ## 2. Nguyên tắc bắt buộc
 
-| #   | Nguyên tắc                                                                                                                                                       | Hệ quả                                                                                                      |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| P-1 | **Phase 1 và 2 không đổi công thức `fingerprint`** (`scan.ts:185-186`, `merge.go:47-50`) và không đổi `signature` sinh ra                                        | Lịch sử, `incident_investigations`, `shared_analyses.error_key` (`src/sharing/key.ts:75-78`) giữ nguyên     |
-| P-2 | **Node ↔ Go đồng bộ 100%**: mọi thay đổi `assess`, `ToGroups`, `MergeSourceRows`, SQL publish đổi cả hai bên trong cùng một commit                               | Golden `go/internal/proderrors/testdata/golden.json` tái sinh bằng `--write`, cộng vector dùng chung (§7.1) |
-| P-3 | Mỗi thay đổi hành vi phải sau **flag** hoặc có đường lùi rõ ràng; flag tắt thì kết quả y hệt trước                                                               | Xem §8                                                                                                      |
-| P-4 | **TDD**: viết test đỏ trước khi sửa, ghi vào `PROGRESS.md`                                                                                                       | Bảng test §7                                                                                                |
-| P-5 | Migration chỉ tiến, có checksum (`migrations/`, số tiếp theo là **114**); `RequiredSchemaVersion` của Go (`store.go:17`) tăng theo mỗi migration mà Go phụ thuộc | Go từ chối chạy nếu schema cũ                                                                               |
-| P-6 | Một nguồn sự thật cho cấu hình ngưỡng: **TS** (`config.prodErrors`), Go nhận qua op `sources` của gateway (`gateway.ts:190-198`)                                 | Không có cấu hình ngưỡng thứ hai trong Go                                                                   |
-| P-7 | Không phá `src/sharing/*`; `arch:check` không tăng (≤ 5 cycles, ≤ 5 violations)                                                                                  | Chạy sau mỗi bước                                                                                           |
-| P-8 | Nhóm mới/quay lại do thay đổi quy tắc không được gây "bão" cảnh báo                                                                                              | Khởi động im lặng, §6.1                                                                                     |
+| #   | Nguyên tắc                                                                                                                                                       | Hệ quả                                                                                                                       |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| P-1 | **Phase 1 và 2 không đổi công thức `fingerprint`** (`scan.ts:185-186`, `merge.go:47-50`) và không đổi `signature` sinh ra                                        | Lịch sử, `incident_investigations`, `shared_analyses.error_key` (`src/sharing/key.ts:75-78`) giữ nguyên                      |
+| P-2 | **Node ↔ Go đồng bộ 100%**: mọi thay đổi `assess`, `ToGroups`, `MergeSourceRows`, SQL publish đổi cả hai bên trong cùng một commit                               | Golden `hasaki-orbit-worker/internal/proderrors/testdata/golden.json` tái sinh bằng `--write`, cộng vector dùng chung (§7.1) |
+| P-3 | Mỗi thay đổi hành vi phải sau **flag** hoặc có đường lùi rõ ràng; flag tắt thì kết quả y hệt trước                                                               | Xem §8                                                                                                                       |
+| P-4 | **TDD**: viết test đỏ trước khi sửa, ghi vào `PROGRESS.md`                                                                                                       | Bảng test §7                                                                                                                 |
+| P-5 | Migration chỉ tiến, có checksum (`migrations/`, số tiếp theo là **114**); `RequiredSchemaVersion` của Go (`store.go:17`) tăng theo mỗi migration mà Go phụ thuộc | Go từ chối chạy nếu schema cũ                                                                                                |
+| P-6 | Một nguồn sự thật cho cấu hình ngưỡng: **TS** (`config.prodErrors`), Go nhận qua op `sources` của gateway (`gateway.ts:190-198`)                                 | Không có cấu hình ngưỡng thứ hai trong Go                                                                                    |
+| P-7 | Không phá `src/sharing/*`; `arch:check` không tăng (≤ 5 cycles, ≤ 5 violations)                                                                                  | Chạy sau mỗi bước                                                                                                            |
+| P-8 | Nhóm mới/quay lại do thay đổi quy tắc không được gây "bão" cảnh báo                                                                                              | Khởi động im lặng, §6.1                                                                                                      |
 
 ## 3. Bản đồ phụ thuộc giữa các Phase
 
@@ -56,7 +56,7 @@ Phase 1 và 2 có thể phát hành riêng. Phase 3 là cutover riêng và cần
 - UI: banner "Quét chưa đầy đủ: Splunk lỗi (…); đang hiển thị dữ liệu của lần quét lúc …" ở `web/src/pages/prodErrors/ProductionOverview.tsx` / `ProductionErrorsPage.tsx`, i18n vi/en.
 - Radar: `seriesCoverage` thêm `partial`/`truncated`; một scan `partial` hoặc `truncated` **không** chứng minh "vắng mặt = 0" (xem 5.2).
 
-**File:** `migrations/114_prod_errors_hardening.sql`; `go/internal/proderrors/{scan.go,store.go}`; `src/prodErrors/{scan.ts,gateway.ts,jobs.ts}`; `go/contracts/prod-errors-v1.schema.json`; `web/src/pages/prodErrors/*`; `shared/i18n/catalog/*`; `src/radar/scan.ts`.
+**File:** `migrations/114_prod_errors_hardening.sql`; `hasaki-orbit-worker/internal/proderrors/{scan.go,store.go}`; `src/prodErrors/{scan.ts,gateway.ts,jobs.ts}`; `hasaki-orbit-worker/contracts/prod-errors-v1.schema.json`; `web/src/pages/prodErrors/*`; `shared/i18n/catalog/*`; `src/radar/scan.ts`.
 
 ### 4.2 SPL: panic không bị cắt, `truncated`, thêm level và log text thuần
 
@@ -85,7 +85,7 @@ Mọi thay đổi SPL giữ nguyên `sig` (chuỗi chuẩn hóa `scan.ts:123`) n
 
 **Flag:** `PROD_ERRORS_EXTRA_LEVELS` (field level + text thuần), mặc định **tắt**; (a) và (b) luôn bật (chỉ làm tăng độ phủ/độ đúng, không tạo nhóm mới).
 
-**File:** `src/prodErrors/scan.ts` (`buildScanSpl`), `gateway.ts`, `go/internal/proderrors/scan.go` (struct response), schema JSON, `config.ts`.
+**File:** `src/prodErrors/scan.ts` (`buildScanSpl`), `gateway.ts`, `hasaki-orbit-worker/internal/proderrors/scan.go` (struct response), schema JSON, `config.ts`.
 
 ### 4.3 Siết regex `CRASH` và `MONEY`
 
@@ -110,9 +110,9 @@ Mọi thay đổi SPL giữ nguyên `sig` (chuỗi chuẩn hóa `scan.ts:123`) n
 
 **Hệ quả cần biết:** severity của nhóm hiện có có thể **giảm** ở lần quét sau khi triển khai. Điều này không phát sinh thông báo (chỉ tăng bậc mới báo, §4.4).
 
-**Vector dùng chung:** `go/internal/proderrors/testdata/classify-vectors.json` (chuỗi → `crash`/`money` kỳ vọng); test TS và test Go cùng đọc file này (P-2).
+**Vector dùng chung:** `hasaki-orbit-worker/internal/proderrors/testdata/classify-vectors.json` (chuỗi → `crash`/`money` kỳ vọng); test TS và test Go cùng đọc file này (P-2).
 
-**File:** `src/prodErrors/scan.ts`, `go/internal/proderrors/merge.go`, vector JSON, `test/prod-errors-golden.test.ts`, `go/internal/proderrors/merge_test.go`.
+**File:** `src/prodErrors/scan.ts`, `hasaki-orbit-worker/internal/proderrors/merge.go`, vector JSON, `test/prod-errors-golden.test.ts`, `hasaki-orbit-worker/internal/proderrors/merge_test.go`.
 
 ### 4.4 `notifyNew` chống spam, và đánh thức `ignored`
 
@@ -143,7 +143,7 @@ Mọi thay đổi SPL giữ nguyên `sig` (chuỗi chuẩn hóa `scan.ts:123`) n
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Migration | `migrations/114_prod_errors_hardening.sql` (cột `partial`, `sources` ở scans; `notified_severity`, `notified_at`, `ignored_until`, `ignored_at`, `ignored_rate` ở groups; backfill `notified_severity`) |
 | Node      | `src/prodErrors/{scan.ts,gateway.ts,jobs.ts}`, `src/api/routes/observability.ts`, `src/radar/scan.ts`, `src/config.ts`                                                                                  |
-| Go        | `go/internal/proderrors/{scan.go,merge.go,store.go}` (`RequiredSchemaVersion = 114`), `go/contracts/prod-errors-v1.schema.json`                                                                         |
+| Go        | `hasaki-orbit-worker/internal/proderrors/{scan.go,merge.go,store.go}` (`RequiredSchemaVersion = 114`), `hasaki-orbit-worker/contracts/prod-errors-v1.schema.json`                                       |
 | Web       | `web/src/pages/prodErrors/{ProductionOverview,ProductionErrorsPage}.tsx`, `shared/i18n/catalog/*`                                                                                                       |
 | Test      | §7                                                                                                                                                                                                      |
 
@@ -182,7 +182,7 @@ returned  : yesterday == 0 VÀ first_seen_at cũ  → lý do "returned", s <= 2 
 **Hợp nhất:**
 
 - Tạo `src/prodErrors/severity.ts` (thuần): `CRASH`, `MONEY`, `classifyText()`, `assess()`. `scan.ts` import từ đây; `src/radar/detect.ts` bỏ `severityOf`/`MONEY` riêng (`detect.ts:102-112`) và dùng `classifyText` + hàm ánh xạ tỷ lệ → bậc dùng chung. Radar **giữ** ngưỡng thống kê (`DEFAULT_THRESHOLDS`, `detect.ts:36-44`); chỉ phân loại nội dung và bảng bậc được dùng chung.
-- Go: `go/internal/proderrors/severity.go` là bản port; vector chung `testdata/severity-vectors.json` do **cả hai** test đọc, nên lệch sẽ làm CI đỏ.
+- Go: `hasaki-orbit-worker/internal/proderrors/severity.go` là bản port; vector chung `testdata/severity-vectors.json` do **cả hai** test đọc, nên lệch sẽ làm CI đỏ.
 - Mục tiêu: cùng một chữ ký không thể `low` ở trang lỗi mà `high` ở Radar chỉ vì khác regex (audit §3.19).
 
 **Radar điền giờ 0** (`radar/scan.ts:153-181`, `detect.ts:57`):
@@ -214,7 +214,7 @@ returned  : yesterday == 0 VÀ first_seen_at cũ  → lý do "returned", s <= 2 
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Migration | `115_prod_errors_severity_v2.sql` (tùy chọn): `prod_error_observations.window_hours numeric` để tái dựng tốc độ trong phân tích; không bắt buộc nếu `window` suy ra từ `prod_error_scans.window_start/end` |
 | Node      | `src/prodErrors/{severity.ts(mới),scan.ts,gateway.ts,window.ts}`, `src/radar/{detect.ts,scan.ts}`, `src/integrations/signoz.ts`, `src/config.ts`                                                           |
-| Go        | `go/internal/proderrors/{severity.go(mới),merge.go,scan.go,store.go}`, schema (`SourcesResponse.thresholds`), `testdata/{golden.json,severity-vectors.json}`                                               |
+| Go        | `hasaki-orbit-worker/internal/proderrors/{severity.go(mới),merge.go,scan.go,store.go}`, schema (`SourcesResponse.thresholds`), `testdata/{golden.json,severity-vectors.json}`                              |
 | Web       | hiển thị lý do mới (`returned`, `chronic`)                                                                                                                                                                 |
 
 ---
@@ -259,7 +259,7 @@ Chữ ký đổi nên fingerprint đổi. Phương án (flag `PROD_ERRORS_NORMAL
 
 ### 7.1 Quy trình đồng bộ Node ↔ Go
 
-- Golden hiện có: `test/prod-errors-golden.test.ts` + `test/fixtures/prodErrorsGolden.ts` ↔ `go/internal/proderrors/testdata/golden.json`; tái sinh: `node --import ./test/env.ts test/fixtures/prodErrorsGolden.ts --write` và Go `TestGolden` (`merge_test.go:12`).
+- Golden hiện có: `test/prod-errors-golden.test.ts` + `test/fixtures/prodErrorsGolden.ts` ↔ `hasaki-orbit-worker/internal/proderrors/testdata/golden.json`; tái sinh: `node --import ./test/env.ts test/fixtures/prodErrorsGolden.ts --write` và Go `TestGolden` (`merge_test.go:12`).
 - Thêm **vector dùng chung** đọc bởi cả hai bên: `classify-vectors.json` (P1), `severity-vectors.json` (P2), `normalize-vectors.json` (P3).
 - Mỗi commit đổi `assess`/`ToGroups`/`MergeSourceRows`/SQL publish phải đổi cả TS và Go, và golden cùng commit.
 

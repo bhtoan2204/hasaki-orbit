@@ -1,8 +1,8 @@
 /**
  * What a production error text says about itself, and how a group of them is judged. Pure: scan.ts, the Go port
- * (go/internal/proderrors/severity.go) and Radar (src/radar/detect.ts) all use this one definition.
+ * (hasaki-orbit-worker/internal/proderrors/severity.go) and Radar (src/radar/detect.ts) all use this one definition.
  *
- * The Go port must agree on every vector of go/internal/proderrors/testdata/{classify,severity}-vectors.json. Go's RE2
+ * The Go port must agree on every vector of hasaki-orbit-worker/internal/proderrors/testdata/{classify,severity}-vectors.json. Go's RE2
  * has no lookaround, so every regex rule is "matches this and does not match that" over plain patterns.
  */
 

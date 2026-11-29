@@ -107,8 +107,8 @@ GET  /internal/v1/retrieval/status → { vector_extension, model, queue_depth, d
 GET  /healthz  /readyz
 ```
 
-The contract lives in `go/contracts/retrieval-v1.schema.json` (JSON Schema) with shared examples in
-`go/contracts/examples/`. A TypeScript contract test and a Go contract test both validate against it.
+The contract lives in `hasaki-orbit-worker/contracts/retrieval-v1.schema.json` (JSON Schema) with shared examples in
+`hasaki-orbit-worker/contracts/examples/`. A TypeScript contract test and a Go contract test both validate against it.
 Freshness is checked by version: Go only returns hits whose indexed version equals the item's current version,
 and TypeScript drops any hit whose version differs from the item it loaded. `content_hash` is for traceability.
 

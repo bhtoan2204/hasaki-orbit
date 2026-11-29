@@ -1,7 +1,7 @@
 import { pool, one, type Db } from "../db/pool.ts";
 import { parserVersion } from "./parser.ts";
 
-/** Reads of the code-intelligence snapshots that platform-go publishes (go/internal/codeintelligence). */
+/** Reads of the code-intelligence snapshots that platform-go publishes (hasaki-orbit-worker/internal/codeintelligence). */
 export interface Snapshot {
   id: number;
   repository_id: number;

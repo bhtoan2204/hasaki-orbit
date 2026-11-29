@@ -184,7 +184,10 @@ test("T19: Radar and the scan agree on what is a crash or money", async () => {
   const { isCrash, isMoney } = await sev();
   const vectors = JSON.parse(
     readFileSync(
-      resolve(import.meta.dirname, "../go/internal/proderrors/testdata/classify-vectors.json"),
+      resolve(
+        import.meta.dirname,
+        "../../hasaki-orbit-worker/internal/proderrors/testdata/classify-vectors.json",
+      ),
       "utf8",
     ),
   ) as Array<{ name: string; text: string; crash: boolean; money: boolean }>;

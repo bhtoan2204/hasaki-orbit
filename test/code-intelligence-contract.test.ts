@@ -9,7 +9,10 @@ import { goSearchRequest } from "../src/codeIntelligence/goSearch.ts";
 
 const schema = JSON.parse(
   readFileSync(
-    new URL("../go/contracts/code-intelligence-v1.schema.json", import.meta.url),
+    new URL(
+      "../../hasaki-orbit-worker/contracts/code-intelligence-v1.schema.json",
+      import.meta.url,
+    ),
     "utf8",
   ),
 );
@@ -29,7 +32,7 @@ test("the TypeScript indexer sends code-intelligence-v1 IndexRequests", () => {
 
 test("the request carries this platform's index version, which Go must reproduce", () => {
   const go = readFileSync(
-    new URL("../go/internal/codeintelligence/extract.go", import.meta.url),
+    new URL("../../hasaki-orbit-worker/internal/codeintelligence/extract.go", import.meta.url),
     "utf8",
   );
   const extractor = /const ExtractorVersion = "([^"]+)"/.exec(go)![1];

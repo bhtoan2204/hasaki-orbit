@@ -103,7 +103,7 @@ export async function indexRepository(
   };
   const scope = await localScope(repoName, runId, provision, workspacePath);
   const base = await baseCommit(scope.primary, scope.repo.default_branch || config.baseBranch);
-  // Extraction, snapshots and publication run in platform-go (go/internal/codeintelligence); the lease, heartbeat,
+  // Extraction, snapshots and publication run in platform-go (hasaki-orbit-worker/internal/codeintelligence); the lease, heartbeat,
   // authorization and checkout stay here, and the fence travels with the request.
   const out = await indexWithGo(
     scope.repo.id,
@@ -117,7 +117,7 @@ export async function indexRepository(
   return { ...out, metrics: { ...metrics, ...out.metrics, index_duration: Date.now() - start } };
 }
 
-/** The code-intelligence-v1 IndexRequest (go/contracts/code-intelligence-v1.schema.json). */
+/** The code-intelligence-v1 IndexRequest (hasaki-orbit-worker/contracts/code-intelligence-v1.schema.json). */
 /** Indexing limits as platform-go reads them (indexing and search requests). */
 export function goLimits() {
   const ci = config.codeIntelligence;
@@ -157,7 +157,7 @@ export function goIndexRequest(
 }
 
 /**
- * The same job run by platform-go (go/internal/codeintelligence): identical extraction and index version, so its
+ * The same job run by platform-go (hasaki-orbit-worker/internal/codeintelligence): identical extraction and index version, so its
  * snapshots and extraction cache are shared with this implementation. The lease, heartbeat and authorization stay
  * here; the fence travels with the request and is re-checked by Go when it publishes.
  */

@@ -17,7 +17,7 @@ force re-run.
   Every member reads the same list (`GET /api/prod-errors`); only the linked work item and run are hidden from
   non-owners (`redactGroup`, `observability.ts:46-66`).
 - **Fingerprint today:** `sha1(namespace, service, level, signature)[:20]` (`scan.ts:185`, mirrored in
-  `go/internal/proderrors/merge.go:47`). `signature = signatureOf(message, err)` (`scan.ts:248-256`) replaces UUIDs,
+  `hasaki-orbit-worker/internal/proderrors/merge.go:47`). `signature = signatureOf(message, err)` (`scan.ts:248-256`) replaces UUIDs,
   hex runs of 16+ characters and every token that contains a digit, collapses whitespace and cuts at 200 characters.
   **The stack trace is not part of it.** Many other tables reference this fingerprint: radar observations, incident
   investigations, work items, bug hunts and causal memory.

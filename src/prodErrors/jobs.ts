@@ -5,7 +5,7 @@
  * two instances (or a double click, or two schedule ticks) can never scan at once, and an expired lease (crash,
  * kill -9, lost network) is recovered by whichever instance notices first.
  *
- * Every job is claimed and run by platform-go (go/internal/proderrors), which reaches the providers only through
+ * Every job is claimed and run by platform-go (hasaki-orbit-worker/internal/proderrors), which reaches the providers only through
  * this process's internal gateway (src/prodErrors/gateway.ts), so credentials and authorization never leave
  * TypeScript. (The `engine` column is kept for old rows; new jobs are always `go`.)
  */

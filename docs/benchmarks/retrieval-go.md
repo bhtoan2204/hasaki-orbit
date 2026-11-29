@@ -6,7 +6,7 @@ with pgvector 0.8.7, throwaway cluster on a Unix socket with `fsync=off`, defaul
 HTTP, `internal/testutil`), so embedding latency is close to zero: numbers below are the service and SQL cost
 only. A real `bge-m3` on Ollama adds its own latency per query and per indexing batch.
 
-Reproduce: `go/scripts/test-integration.sh -run '^$' -bench . -benchtime 100x ./internal/retrieval/`.
+Reproduce: `hasaki-orbit-worker/scripts/test-integration.sh -run '^$' -bench . -benchtime 100x ./internal/retrieval/`.
 
 ## Search (exact scan, 1024 dims, one chunk per source, top_k 30, 100 random queries)
 

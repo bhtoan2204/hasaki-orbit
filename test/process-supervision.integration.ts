@@ -16,9 +16,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { goToolchain, requireGoToolchain } from "./fixtures/platformGo.ts";
 import { config as appConfig } from "../src/config.ts";
+import { workerDir } from "../src/platform/workerRepo.ts";
 
 if (!goToolchain()) {
   requireGoToolchain("process supervision engines");
@@ -32,7 +33,7 @@ if (!goToolchain()) {
   before(() => {
     const out = join(root, "supervise-bin");
     const r = spawnSync("go", ["build", "-o", `${out}/`, "./cmd/platform-supervise"], {
-      cwd: resolve(import.meta.dirname, "../go"),
+      cwd: workerDir,
       stdio: "inherit",
     });
     if (r.status !== 0) throw new Error("platform-supervise build failed");

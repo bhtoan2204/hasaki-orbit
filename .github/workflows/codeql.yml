@@ -15,31 +15,17 @@ permissions:
   contents: read
   security-events: write
 
+# The Go module is analysed in its own repository (hasaki-orbit-worker).
 jobs:
   analyze:
     runs-on: ubuntu-latest
-    name: analyze (${{ matrix.language }})
-    strategy:
-      fail-fast: false
-      matrix:
-        language: [javascript-typescript, go]
-    env:
-      CGO_ENABLED: "1"
+    name: analyze (javascript-typescript)
     steps:
       - uses: actions/checkout@v5
-      - if: matrix.language == 'go'
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go/go.mod
-          cache-dependency-path: go/go.sum
       - uses: github/codeql-action/init@v3
         with:
-          languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.language == 'go' && 'manual' || 'none' }}
-      # Go is traced through a real build (the tree-sitter grammars are C, so CGO must stay on).
-      - if: matrix.language == 'go'
-        working-directory: go
-        run: go build ./...
+          languages: javascript-typescript
+          build-mode: none
       - uses: github/codeql-action/analyze@v3
         with:
-          category: "/language:${{ matrix.language }}"
+          category: "/language:javascript-typescript"

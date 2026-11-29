@@ -5,7 +5,7 @@
  *
  *   PROCESS_SUPERVISION_ENGINE=typescript   spawn here, detached; stop = SIGTERM to the group, grace, SIGKILL to
  *                                           the group and to every descendant found under /proc (read async).
- *   PROCESS_SUPERVISION_ENGINE=go           spawn go/cmd/platform-supervise in front of the command, inside a
+ *   PROCESS_SUPERVISION_ENGINE=go           spawn hasaki-orbit-worker/cmd/platform-supervise in front of the command, inside a
  *                                           `systemd-run --user --scope -p Delegate=yes` when a delegated cgroup is
  *                                           available: the command gets its own cgroup leaf with limits, cleanup is
  *                                           cgroup.kill (no PID can be confused), admission is host-wide.
@@ -21,6 +21,7 @@ import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { userInfo } from "node:os";
 import { config, type SupervisionLimits } from "../../config.ts";
+import { workerDir } from "../../platform/workerRepo.ts";
 import { childGroups } from "../../workflow/local.ts";
 import { scopeEnvironment, systemdLiteral } from "./scope.ts";
 
@@ -226,9 +227,9 @@ function startTypescript(o: SuperviseOptions): Supervised {
 
 // ---------------------------------------------------------------- go engine
 
-/** The launcher binary: PLATFORM_SUPERVISE_BIN, else the build next to platform-go (src/retrieval/goService.ts). */
+/** The launcher binary: PLATFORM_SUPERVISE_BIN, else the build of the hasaki-orbit-worker checkout (`make build`). */
 export function supervisorBinary() {
-  return config.binaries.superviseBin ?? join(config.dataDir, "bin", "platform-supervise");
+  return config.binaries.superviseBin ?? join(workerDir, "bin", "platform-supervise");
 }
 
 let scopeProbe: { at: number; ok: boolean; problem?: string } | null = null;
@@ -283,7 +284,7 @@ async function startGo(o: SuperviseOptions): Promise<Supervised> {
   const bin = supervisorBinary();
   if (!existsSync(bin))
     throw new Error(
-      `PROCESS_SUPERVISION_ENGINE=go but the launcher ${bin} is missing: run npm run build:go or set PLATFORM_SUPERVISE_BIN`,
+      `PROCESS_SUPERVISION_ENGINE=go but the launcher ${bin} is missing: run make build in hasaki-orbit-worker or set PLATFORM_SUPERVISE_BIN`,
     );
   const limits = { ...config.supervision.limits[o.class], ...(o.limits ?? {}) };
   const scope = await delegatedScopeAvailable();

@@ -1,5 +1,5 @@
 /**
- * Golden cases for the Go port of production error grouping (go/internal/proderrors/merge.go): provider rows in the
+ * Golden cases for the Go port of production error grouping (hasaki-orbit-worker/internal/proderrors/merge.go): provider rows in the
  * shapes the gateway returns, and what TypeScript's mergeSourceRows + toGroups make of them. Regenerate after an
  * intended grouping change (both engines must change together):
  *
@@ -18,7 +18,7 @@ import { DEFAULT_THRESHOLDS } from "../../src/prodErrors/severity.ts";
 
 export const GOLDEN_PATH = resolve(
   import.meta.dirname,
-  "../../go/internal/proderrors/testdata/golden.json",
+  "../../../hasaki-orbit-worker/internal/proderrors/testdata/golden.json",
 );
 
 type Src = { source: "splunk" | "signoz"; rows: SourceRow[] };

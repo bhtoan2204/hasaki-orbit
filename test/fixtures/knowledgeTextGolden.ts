@@ -1,5 +1,5 @@
 /**
- * Regenerates go/internal/knowledge/testdata/text-golden.json: the importer's text rules (slug, frontmatter,
+ * Regenerates hasaki-orbit-worker/internal/knowledge/testdata/text-golden.json: the importer's text rules (slug, frontmatter,
  * firstHeading, firstParagraph, looksSecret, sliceUnits) on edge cases, as JavaScript computes them. The Go port is
  * tested against this file (go test ./internal/knowledge/).
  *
@@ -96,7 +96,7 @@ const slugs = [
   "😀emoji",
 ];
 writeFileSync(
-  new URL("../../go/internal/knowledge/testdata/text-golden.json", import.meta.url),
+  new URL("../../../hasaki-orbit-worker/internal/knowledge/testdata/text-golden.json", import.meta.url),
   JSON.stringify(
     {
       texts: texts.map((t) => ({

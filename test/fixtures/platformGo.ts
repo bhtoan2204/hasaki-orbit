@@ -2,11 +2,12 @@ import { spawn, spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { existsSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import pg from "pg";
 import { adminUrl, sharedTestCluster } from "../pg-cluster.ts";
 import { config } from "../../src/config.ts";
+import { workerDir } from "../../src/platform/workerRepo.ts";
 import { platformTrustedRoots } from "../../src/retrieval/goService.ts";
 
 export const goToolchain = () => spawnSync("go", ["version"]).status === 0;
@@ -21,7 +22,7 @@ export function requireGoToolchain(suite: string) {
   else
     test(suite, () => {
       throw new Error(
-        "Go toolchain not found: install Go (go/go.mod) or set PLATFORM_ALLOW_MISSING_GO=1 to skip locally",
+        "Go toolchain not found: install Go (hasaki-orbit-worker/go.mod) or set PLATFORM_ALLOW_MISSING_GO=1 to skip locally",
       );
     });
 }
@@ -31,7 +32,7 @@ function buildPlatformGo(bin: string, directory: string) {
   try {
     const output = join(temporary, "platform-go");
     const build = spawnSync("go", ["build", "-o", output, "./cmd/platform-go"], {
-      cwd: resolve(import.meta.dirname, "../../go"),
+      cwd: workerDir,
       stdio: "inherit",
     });
     if (build.error) throw build.error;

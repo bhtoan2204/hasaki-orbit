@@ -35,7 +35,7 @@ The causes, in order of cost:
 
 ### Split: TypeScript keeps the trust boundary, Go does the work
 
-| Stays in TypeScript                                                                                                                                                                                                  | Moves to `go/internal/codeintelligence/search.go`                                                                                                                                                  |
+| Stays in TypeScript                                                                                                                                                                                                  | Moves to `hasaki-orbit-worker/internal/codeintelligence/search.go`                                                                                                                                 |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `authorize(scope)`, repository registration, read permission, run ownership, worktree identity (`localScope`), all resolved **once per call** (`src/codeIntelligence/goSearch.ts`, ≤4 in parallel, scope order kept) | freshness: base commit and worktree generation per repository, memoized for the request, re-checked after the queries                                                                              |
 | provisioning and the indexing queue (`enqueue` of what Go found unindexed)                                                                                                                                           | snapshot resolution for every repository in one statement; symbol, import and relation lookups batched across snapshots (`LATERAL`, per-snapshot limits)                                           |
@@ -44,7 +44,7 @@ The causes, in order of cost:
 Each public function keeps its signature and calls `goSearch(op, …)` first when the flag is `go`; `null` means "the
 TypeScript engine answers", so the original code is the fallback path, unchanged. `POST
 /internal/v1/code-intelligence/search` (contract `SearchRequest`/`SearchResponse` in
-`go/contracts/code-intelligence-v1.schema.json`, validated on both sides) has four operations: `symbols`,
+`hasaki-orbit-worker/contracts/code-intelligence-v1.schema.json`, validated on both sides) has four operations: `symbols`,
 `dependencies`, `exact`, `context`. `findDefinitions`, `findReferences` and `hybridRank` are built on them.
 
 ### Go never chooses a path (defense in depth)

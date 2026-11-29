@@ -41,13 +41,17 @@ import { startCacheInvalidation, stopCacheInvalidation } from "./cache/index.ts"
 import { syncRepositoriesFromConfig } from "./repos/service.ts";
 import { seedKnowledge } from "./knowledge/service.ts";
 import { startEventStream, stopEventStream } from "./api/stream.ts";
-import { startGoService } from "./retrieval/goService.ts";
 import { stopChatStream } from "./chat/events.ts";
 import { loadNotifyWebhook } from "./platform/notifyWebhook.ts";
 import { closeRedis, redisEnabled } from "./redis.ts";
 import { recoverInstanceTurns } from "./chat/runtime.ts";
 import { childGroups } from "./workflow/local.ts";
-import { delegatedScopeAvailable, stopSupervised } from "./agent/process/supervisor.ts";
+import {
+  delegatedScopeAvailable,
+  stopSupervised,
+  supervisorBinary,
+} from "./agent/process/supervisor.ts";
+import { existsSync } from "node:fs";
 import { log } from "./logging.ts";
 import { ignoreError } from "./ignoreError.ts";
 
@@ -155,7 +159,20 @@ registerReconcileTask("login_attempts", async () => {
 });
 const scheduler = startScheduler();
 const telegram = startTelegramTransport();
-const goService = startGoService();
+// platform-go is a separate service (hasaki-orbit-worker): this server neither builds nor starts it. The process
+// launcher is that repository's build too; without it supervision stays in this process, unless isolation is enforced
+// (then supervised starts fail closed, as they did before).
+if (config.supervision.engine === "go" && !existsSync(supervisorBinary())) {
+  const hint = "run make build in hasaki-orbit-worker or set PLATFORM_SUPERVISE_BIN";
+  if (config.isolation.mode === "enforce")
+    log.error(`process launcher ${supervisorBinary()} is missing: ${hint}`);
+  else {
+    log.error(
+      `process launcher ${supervisorBinary()} is missing: supervising in this process instead (${hint})`,
+    );
+    config.supervision.engine = "typescript";
+  }
+}
 // Probed off the launch path so the first supervised start does not wait for systemd-run.
 if (config.supervision.engine === "go") void delegatedScopeAvailable();
 if (config.codeIntelligence.enabled)
@@ -191,7 +208,6 @@ async function shutdown(reason: string, code: number) {
   setTimeout(() => process.exit(code), 30_000).unref();
   try {
     await telegram.stop();
-    await goService.stop();
     await scheduler.drain(reason);
     await settleBackground();
   } catch (e) {

@@ -1,7 +1,7 @@
 /**
  * Types of the repository knowledge import shared by its engines (src/knowledge/importer.ts, the TypeScript
  * discovery; src/knowledge/goKnowledge.ts, platform-go) and the contract
- * go/contracts/knowledge-v1.schema.json.
+ * hasaki-orbit-worker/contracts/knowledge-v1.schema.json.
  */
 import type { KnowledgeInput } from "./service.ts";
 

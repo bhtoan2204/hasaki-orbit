@@ -1,6 +1,6 @@
 /**
  * Internal provider gateway for platform-go's production error scans (ADR 0004, contract
- * go/contracts/prod-errors-v1.schema.json). platform-go owns the scan job (claim, lease, retries, fan-out,
+ * hasaki-orbit-worker/contracts/prod-errors-v1.schema.json). platform-go owns the scan job (claim, lease, retries, fan-out,
  * grouping, publication) but never holds provider credentials: every Splunk/SigNoz read goes through here, as the
  * user who requested the scan, with that user's personal integrations, audited like any other read.
  *

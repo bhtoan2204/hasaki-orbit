@@ -8,7 +8,6 @@ export default tseslint.config(
   {
     ignores: [
       "node_modules/**",
-      "go/**/testdata/**",
       "dist/**",
       "web/dist/**",
       "build/**",

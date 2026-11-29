@@ -29,7 +29,7 @@ invocation passed its arguments through unescaped (fixed here for both paths: `s
 
 ### A per-process launcher, not a supervisor service
 
-`go/cmd/platform-supervise` (package `go/internal/supervise`) is started by the platform in front of each supervised
+`hasaki-orbit-worker/cmd/platform-supervise` (package `hasaki-orbit-worker/internal/supervise`) is started by the platform in front of each supervised
 command — `platform-supervise [flags] -- command args` — and exits with it. There is no daemon, socket, HTTP API or
 privilege: it runs as the platform user, on the host that owns the worktree, credentials and sandbox, and takes a
 structured argv (never a shell). The command **inherits the launcher's stdin, stdout and stderr** directly: no copy,
@@ -168,7 +168,7 @@ why the default stays `typescript` until the Go engine has been used daily, and 
 
 ## Rollout and rollback
 
-`npm run build:go` builds `platform-go` and `platform-supervise` into `go/bin/`; `PLATFORM_SUPERVISE_BIN` points the
+`make build` in hasaki-orbit-worker builds `platform-go` and `platform-supervise` into its `bin/`; `PLATFORM_SUPERVISE_BIN` points the
 adapter at a prebuilt launcher, otherwise it is built next to platform-go under the data directory. Set
 `PROCESS_SUPERVISION_ENGINE=go` to roll out; set it back to `typescript` (or remove it) and restart to roll back.
 Each process keeps the engine it started with; nothing is restarted under the other engine. No schema or data change.

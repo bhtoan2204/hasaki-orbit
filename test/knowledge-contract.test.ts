@@ -5,7 +5,10 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { knowledgeScanRequest, KNOWLEDGE_SCAN_VERSION } from "../src/knowledge/goKnowledge.ts";
 
 const schema = JSON.parse(
-  readFileSync(new URL("../go/contracts/knowledge-v1.schema.json", import.meta.url), "utf8"),
+  readFileSync(
+    new URL("../../hasaki-orbit-worker/contracts/knowledge-v1.schema.json", import.meta.url),
+    "utf8",
+  ),
 );
 const ajv = new Ajv2020({ strict: false });
 ajv.addSchema(schema);
@@ -24,6 +27,9 @@ test("the TypeScript importer sends knowledge-v1 ScanRequests, at the version Go
     ),
   );
   validate("ScanRequest", knowledgeScanRequest([], null));
-  const go = readFileSync(new URL("../go/internal/knowledge/http.go", import.meta.url), "utf8");
+  const go = readFileSync(
+    new URL("../../hasaki-orbit-worker/internal/knowledge/http.go", import.meta.url),
+    "utf8",
+  );
   assert.equal(/const ScanVersion = "([^"]+)"/.exec(go)![1], KNOWLEDGE_SCAN_VERSION);
 });

@@ -114,7 +114,10 @@ test("fusedSearchOrder: semantic-only hits join, ties break by key, absent lists
 // ------------------------------------------------------------------ client
 
 const schema = JSON.parse(
-  readFileSync(new URL("../go/contracts/retrieval-v1.schema.json", import.meta.url), "utf8"),
+  readFileSync(
+    new URL("../../hasaki-orbit-worker/contracts/retrieval-v1.schema.json", import.meta.url),
+    "utf8",
+  ),
 );
 const ajv = new Ajv2020({ strict: false });
 ajv.addSchema(schema);
@@ -264,7 +267,7 @@ test("semanticRanksByKey drops stale versions and renumbers ranks by key", async
 test("contract: example responses validate against the schema and parse in the client", async () => {
   const dirs = [
     new URL("./fixtures/retrieval-v1/", import.meta.url),
-    new URL("../go/contracts/examples/", import.meta.url),
+    new URL("../../hasaki-orbit-worker/contracts/examples/", import.meta.url),
   ].filter((d) => existsSync(d));
   const defOf = (f: string) =>
     /search.*response/i.test(f)

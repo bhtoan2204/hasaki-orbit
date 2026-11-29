@@ -20,7 +20,7 @@ statements per job.
 
 ### Split: TypeScript keeps the job, Go does the work
 
-| Stays in TypeScript                                                                                                                               | Moves to `go/internal/codeintelligence`                                                                            |
+| Stays in TypeScript                                                                                                                               | Moves to `hasaki-orbit-worker/internal/codeintelligence`                                                           |
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | queue claim, lease, heartbeat, retries, cancellation (`runIndexOnce`)                                                                             | file discovery (`git ls-tree`), eligibility and limits                                                             |
 | repository provisioning (fetch with credentials) and authorization (`localScope`: run ownership, allowed repositories, worktree common-dir check) | streaming blob reads (one `git cat-file --batch` per job), worktree overlay detection with the symlink-safe reader |
@@ -28,7 +28,7 @@ statements per job.
 | migrations (`code_intelligence` schema, unchanged)                                                                                                | batch persistence (`unnest` + `COPY`) and atomic, fenced publication                                               |
 
 `indexRepository` calls `POST /internal/v1/code-intelligence/index` (contract
-`go/contracts/code-intelligence-v1.schema.json`) when the flag is `go`. The flag decides per job which
+`hasaki-orbit-worker/contracts/code-intelligence-v1.schema.json`) when the flag is `go`. The flag decides per job which
 implementation runs it, inside the one TypeScript worker that holds the lease: there is never a second claimer,
 and Go never reads the queue. The fencing token travels with the request and Go re-checks it (and instance
 ownership) in the publication transaction, exactly like `publish()` in `store.ts`, so a stale request cannot

@@ -14,6 +14,7 @@ import { availableParallelism } from "node:os";
 import { join, resolve } from "node:path";
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import { config as appConfig } from "../src/config.ts";
+import { workerDir } from "../src/platform/workerRepo.ts";
 
 const AGENTS = Number(process.env.BENCH_AGENTS ?? 8);
 const FLOOD_MB = Number(process.env.BENCH_FLOOD_MB ?? 200);
@@ -22,7 +23,7 @@ const root = process.env.TEST_ROOT!;
 const out = join(root, "bench-bin");
 if (
   spawnSync("go", ["build", "-o", `${out}/`, "./cmd/platform-supervise"], {
-    cwd: resolve(import.meta.dirname, "../go"),
+    cwd: workerDir,
     stdio: "inherit",
   }).status
 )

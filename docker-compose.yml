@@ -1,9 +1,11 @@
 # Two ways to use this file.
 #
 #   docker compose up -d                  infrastructure only (PostgreSQL, Redis, Ollama) on loopback ports; the server
-#                                         runs on the host with `npm start` and supervises platform-go itself.
+#                                         runs on the host with `npm start`, platform-go with `make run` in
+#                                         hasaki-orbit-worker.
 #   docker compose --profile app up -d    the whole platform in containers: app (API + UI + workers) and platform-go
-#                                         as its own service. Needs AUTH_SECRET and RETRIEVAL_INTERNAL_TOKEN in .env.
+#                                         as its own service. Needs AUTH_SECRET and RETRIEVAL_INTERNAL_TOKEN in .env,
+#                                         and the hasaki-orbit-worker checkout next to this repository.
 #
 # Health and start order (every long-running service has a health check; dependents wait for "healthy"):
 #   postgres, redis ─► app (migrates the database, then opens its port) ─► platform-go (refuses an unmigrated schema)
@@ -92,6 +94,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      # The process launcher is built from the Go module (Dockerfile, stage `supervise`).
+      additional_contexts:
+        worker: ../hasaki-orbit-worker
     image: hasaki-orbit-app
     container_name: hasaki-orbit-app
     depends_on:
@@ -130,7 +135,7 @@ services:
   platform-go:
     profiles: ["app"]
     build:
-      context: ./go
+      context: ../hasaki-orbit-worker
       dockerfile: Dockerfile
     image: hasaki-orbit-platform-go
     container_name: hasaki-orbit-platform-go

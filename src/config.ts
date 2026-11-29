@@ -217,8 +217,6 @@ export interface Config {
   binaries: {
     /** PLATFORM_CONFIG */
     configFile?: string;
-    /** PLATFORM_GO_BIN */
-    goBin?: string;
     /** PLATFORM_SUPERVISE_BIN */
     superviseBin?: string;
   };
@@ -321,7 +319,7 @@ export interface Config {
   instance: { heartbeatSeconds: number; offlineSeconds: number };
   /**
    * Engineering analytics dashboards (src/api/analytics). "go" reads them through platform-go
-   * (go/internal/analytics, ADR 0003); "typescript" is the in-process implementation and the fallback.
+   * (hasaki-orbit-worker/internal/analytics, ADR 0003); "typescript" is the in-process implementation and the fallback.
    */
   analytics: AnalyticsConfig;
   /**
@@ -770,7 +768,7 @@ export interface Config {
   };
   /**
    * Process supervision (ADR 0005, src/agent/process/supervisor.ts). "typescript": the platform spawns provider CLIs
-   * and verification commands itself; "go": each runs under go/cmd/platform-supervise (delegated cgroup leaf,
+   * and verification commands itself; "go": each runs under hasaki-orbit-worker/cmd/platform-supervise (delegated cgroup leaf,
    * cgroup.kill cleanup, host-wide admission). Set by PROCESS_SUPERVISION_ENGINE.
    */
   supervision: {
@@ -1705,7 +1703,6 @@ function readModuleEnv(cfg: Config) {
   cfg.system.otelEndpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
   cfg.test.platformTest = process.env.PLATFORM_TEST;
   cfg.binaries.configFile = process.env.PLATFORM_CONFIG;
-  cfg.binaries.goBin = process.env.PLATFORM_GO_BIN;
   cfg.binaries.superviseBin = process.env.PLATFORM_SUPERVISE_BIN;
   cfg.polling.splunkMs = process.env.SPLUNK_POLL_MS;
   cfg.trace.debugRetentionDays = process.env.TRACE_DEBUG_RETENTION_DAYS;

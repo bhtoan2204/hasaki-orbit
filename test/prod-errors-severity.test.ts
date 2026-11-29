@@ -1,4 +1,4 @@
-/** Severity v2 (rates per hour, first seen): the vectors are shared with go/internal/proderrors/severity_test.go. */
+/** Severity v2 (rates per hour, first seen): the vectors are shared with hasaki-orbit-worker/internal/proderrors/severity_test.go. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -7,7 +7,10 @@ import { assessV2, DEFAULT_THRESHOLDS, isCrash, isMoney } from "../src/prodError
 
 const vectors = JSON.parse(
   readFileSync(
-    resolve(import.meta.dirname, "../go/internal/proderrors/testdata/severity-vectors.json"),
+    resolve(
+      import.meta.dirname,
+      "../../hasaki-orbit-worker/internal/proderrors/testdata/severity-vectors.json",
+    ),
     "utf8",
   ),
 ) as Array<{

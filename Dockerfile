@@ -1,13 +1,14 @@
 # The platform server (API, web UI, workflow workers). Build context: the repository root.
-#   docker build -t hasaki-orbit-app .
-# platform-go has its own image (go/Dockerfile); this one only carries the small process launcher from the Go module.
+#   docker build --build-context worker=../hasaki-orbit-worker -t hasaki-orbit-app .
+# platform-go has its own image (hasaki-orbit-worker/Dockerfile); this one only carries the small process launcher
+# from that module, read through the extra build context `worker` (the hasaki-orbit-worker checkout).
 
 # ---- process launcher (PROCESS_SUPERVISION_ENGINE=go). Same Debian release as the runtime image (glibc).
 FROM docker.io/library/golang:1.26-bookworm AS supervise
 WORKDIR /src
-COPY go/go.mod go/go.sum ./
+COPY --from=worker go.mod go.sum ./
 RUN go mod download
-COPY go/ .
+COPY --from=worker . .
 RUN CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o /out/platform-supervise ./cmd/platform-supervise
 
 # ---- dependencies. Development packages stay: the server runs TypeScript directly and uses `typescript` at runtime

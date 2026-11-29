@@ -119,7 +119,7 @@ Callers:
 - `retrieval.eligible_sources` (`084:16-37`) excludes items that are disabled, superseded, expired, or task memory
   without `trust` in (`verified`, `approved`) (chat memory is always eligible while enabled).
 - Every INSERT/UPDATE of `knowledge_items` and every new version enqueues the item (`084:85-99`). The Go worker
-  removes the rows of ineligible sources (`go/internal/retrieval/worker.go:23`, `store.go:110-120`), and
+  removes the rows of ineligible sources (`hasaki-orbit-worker/internal/retrieval/worker.go:23`, `store.go:110-120`), and
   `enqueueMissing` sweeps sources that became ineligible without a write (`store.go:194-205`, expiry).
 - `retrieval.sources`, `retrieval.chunks`, `retrieval.queue` reference `knowledge_items(id) ON DELETE CASCADE`.
 

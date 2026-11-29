@@ -1,6 +1,6 @@
 /**
  * Code search (ADR 0006): searches, dependency/reference lookups, exact search and code context answered
- * by platform-go (go/internal/codeintelligence/search.go, contract go/contracts/code-intelligence-v1.schema.json
+ * by platform-go (hasaki-orbit-worker/internal/codeintelligence/search.go, contract hasaki-orbit-worker/contracts/code-intelligence-v1.schema.json
  * SearchRequest). This module is the trust boundary: it authorizes the scope, resolves every repository through
  * localScope (registration, read permission, run ownership, worktree identity) ONCE per call — in parallel, keeping
  * the repository order — and sends only those checkouts. platform-go never chooses a path.
@@ -100,7 +100,7 @@ interface Query {
   any_file?: boolean;
 }
 
-/** The code-intelligence-v1 SearchRequest (go/contracts/code-intelligence-v1.schema.json). */
+/** The code-intelligence-v1 SearchRequest (hasaki-orbit-worker/contracts/code-intelligence-v1.schema.json). */
 export function goSearchRequest(
   op: Op,
   query: Query,

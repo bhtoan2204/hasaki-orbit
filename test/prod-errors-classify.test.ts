@@ -1,4 +1,4 @@
-/** CRASH / MONEY classification: the vectors are shared with go/internal/proderrors/classify_test.go. */
+/** CRASH / MONEY classification: the vectors are shared with hasaki-orbit-worker/internal/proderrors/classify_test.go. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -7,7 +7,10 @@ import { isCrash, isMoney } from "../src/prodErrors/severity.ts";
 
 const vectors = JSON.parse(
   readFileSync(
-    resolve(import.meta.dirname, "../go/internal/proderrors/testdata/classify-vectors.json"),
+    resolve(
+      import.meta.dirname,
+      "../../hasaki-orbit-worker/internal/proderrors/testdata/classify-vectors.json",
+    ),
     "utf8",
   ),
 ) as Array<{ name: string; text: string; crash: boolean; money: boolean }>;
