@@ -2,7 +2,7 @@ import { z } from "zod";
 import { isModelBlocked } from "./modelPolicy.ts";
 import {
   AgentValues,
-  legacyAgentConfiguration,
+  environmentAgentConfiguration,
   resolveAgentValues,
   validateConfigurationValues,
   type AgentConfiguration,
@@ -138,7 +138,7 @@ export function resolveStepAgent(
 ): EffectiveAgent | null {
   if (!["agent", "coding_agent"].includes(step.type)) return null;
   step = { ...step, config: step.config ?? {} };
-  const snapshot = run.agent_configuration ?? legacyAgentConfiguration();
+  const snapshot = run.agent_configuration ?? environmentAgentConfiguration();
   const base = StepAgentConfig.parse(step.config.agent ?? {});
   const override =
     step.agent_override == null ? null : StepAgentOverrideConfig.parse(step.agent_override);

@@ -6,7 +6,7 @@ Ngày khảo sát: 2026-11-29. Mọi `file:dòng` đã mở lại trên `main` t
 
 ---
 
-## 1. `legacyAgentConfiguration()` — GIỮ (đổi tên)
+## 1. `environmentAgentConfiguration()` — GIỮ (đã đổi tên từ `legacyAgentConfiguration`)
 
 |                    |                                                                                                                                                                                                                                                                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -16,7 +16,7 @@ Ngày khảo sát: 2026-11-29. Mọi `file:dòng` đã mở lại trên `main` t
 | **Sống / chết**    | **Sống.** Đây là tài liệu mặc định từ môi trường, không phải mã chết.                                                                                                                                                                                                                                                            |
 | **Bằng chứng**     | Call sites trên; khi cờ derive tắt và không có snapshot, effort/model vẫn resolve qua document này.                                                                                                                                                                                                                              |
 | **Rủi ro nếu xóa** | Chat title, classify-before-snapshot, refresh env defaults, và first-load settings đều gãy.                                                                                                                                                                                                                                      |
-| **Khuyến nghị**    | **GIỮ**, đổi tên thành `environmentAgentConfiguration` (commit thuần đổi tên).                                                                                                                                                                                                                                                   |
+| **Khuyến nghị**    | **GIỮ** (đã đổi tên thành `environmentAgentConfiguration`).                                                                                                                                                                                                                                                                      |
 
 ---
 
@@ -35,12 +35,12 @@ Ngày khảo sát: 2026-11-29. Mọi `file:dòng` đã mở lại trên `main` t
 
 ## 3. Nhãn `"legacy provider default"` trong `default_sources` — GIỮ chuỗi
 
-|                 |                                                                                                                                                                                                                                                                                                                   |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Nó là gì**    | Chuỗi metadata nguồn field: giá trị đến từ default dựng sẵn / chưa được operator ghi đè tường minh thành `"provider default"`.                                                                                                                                                                                    |
-| **Ai dùng**     | Ghi trong `legacyAgentConfiguration` / `patchProviderConfiguration` (`configuration.ts` ~261, ~475–496); so khớp trong `refreshEnvironmentDefaults` (`configuration.ts` ~527, ~543); lưu trong dòng `settings` và snapshot run; assert trong test (`verification.test.ts` ~610–618, `effort-derivation.test.ts`). |
-| **Sống / chết** | **Sống.** Đổi tên chuỗi cần migration dữ liệu đã lưu.                                                                                                                                                                                                                                                             |
-| **Khuyến nghị** | **GIỮ** chuỗi; thêm comment giải thích đây là giá trị đã persist (không phải “mã legacy”).                                                                                                                                                                                                                        |
+|                 |                                                                                                                                                                                                                                                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Nó là gì**    | Chuỗi metadata nguồn field: giá trị đến từ default dựng sẵn / chưa được operator ghi đè tường minh thành `"provider default"`.                                                                                                                                                                                         |
+| **Ai dùng**     | Ghi trong `environmentAgentConfiguration` / `patchProviderConfiguration` (`configuration.ts` ~261, ~475–496); so khớp trong `refreshEnvironmentDefaults` (`configuration.ts` ~527, ~543); lưu trong dòng `settings` và snapshot run; assert trong test (`verification.test.ts` ~610–618, `effort-derivation.test.ts`). |
+| **Sống / chết** | **Sống.** Đổi tên chuỗi cần migration dữ liệu đã lưu.                                                                                                                                                                                                                                                                  |
+| **Khuyến nghị** | **GIỮ** chuỗi; thêm comment giải thích đây là giá trị đã persist (không phải “mã legacy”).                                                                                                                                                                                                                             |
 
 ---
 
@@ -61,11 +61,11 @@ Ngày khảo sát: 2026-11-29. Mọi `file:dòng` đã mở lại trên `main` t
 
 ## 5. Mục khác trong phạm vi
 
-| Mục                                                                                  | Phân loại                 | Ghi chú                                                                                                                          |
-| ------------------------------------------------------------------------------------ | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Test `codex_model` / step legacy keys (`test/step-agent.integration.ts` ~158)        | **GIỮ**                   | Khóa hành vi sau khi gỡ `legacyStepValues` (commit `c4481ad`): key step cũ bị bỏ qua (`model` → null), chỉ `config.agent` thắng. |
-| Biến cục bộ `legacy` trong `legacyAgentConfiguration` / `convertLegacyConfiguration` | **GIỮ** (đổi tên hàm cha) | Chỉ là tên biến nội bộ.                                                                                                          |
-| Comment “legacy runs” trong `attempts.ts` (~436)                                     | **GIỮ**                   | Mô tả nhánh null snapshot.                                                                                                       |
+| Mục                                                                                       | Phân loại | Ghi chú                                                                                                                          |
+| ----------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Test `codex_model` / step legacy keys (`test/step-agent.integration.ts` ~158)             | **GIỮ**   | Khóa hành vi sau khi gỡ `legacyStepValues` (commit `c4481ad`): key step cũ bị bỏ qua (`model` → null), chỉ `config.agent` thắng. |
+| Biến cục bộ `legacy` trong `environmentAgentConfiguration` / `convertLegacyConfiguration` | **GIỮ**   | Chỉ là tên biến nội bộ.                                                                                                          |
+| Comment “legacy runs” trong `attempts.ts` (~436)                                          | **GIỮ**   | Mô tả nhánh null snapshot.                                                                                                       |
 
 ---
 
@@ -87,8 +87,8 @@ Ngày khảo sát: 2026-11-29. Mọi `file:dòng` đã mở lại trên `main` t
 
 ## Kết luận
 
-| Nhóm                                 | Mục                                                                                                                                                                            |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Xóa được ngay bằng chứng từ code** | _(rỗng)_                                                                                                                                                                       |
-| **Chờ xác nhận DB**                  | Nhánh run `agent_configuration` null (mục 4)                                                                                                                                   |
-| **Giữ**                              | `legacyAgentConfiguration` (đổi tên), `convertLegacyConfiguration` / `importLegacyAgentPatch`, chuỗi `"legacy provider default"`, test khóa step key cũ, các mục ngoài phạm vi |
+| Nhóm                                 | Mục                                                                                                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Xóa được ngay bằng chứng từ code** | _(rỗng)_                                                                                                                                                                  |
+| **Chờ xác nhận DB**                  | Nhánh run `agent_configuration` null (mục 4)                                                                                                                              |
+| **Giữ**                              | `environmentAgentConfiguration`, `convertLegacyConfiguration` / `importLegacyAgentPatch`, chuỗi `"legacy provider default"`, test khóa step key cũ, các mục ngoài phạm vi |

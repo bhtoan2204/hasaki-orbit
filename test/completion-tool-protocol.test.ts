@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { completeForRun, type CompletionRunner } from "../src/agent/complete.ts";
-import { legacyAgentConfiguration } from "../src/agent/configuration.ts";
+import { environmentAgentConfiguration } from "../src/agent/configuration.ts";
 import { AGENT_PROVIDERS, type AgentProvider } from "../src/agent/provider.ts";
 
 const native = { tools: [], maxTurns: 2, call: async () => "" };
@@ -22,7 +22,7 @@ function seam() {
 
 const run = (provider: AgentProvider) => ({
   agent_provider: provider,
-  agent_configuration: legacyAgentConfiguration(),
+  agent_configuration: environmentAgentConfiguration(),
 });
 
 test("native tools offered to a provider without them are not dropped silently: the completion says chat-tool", async () => {

@@ -169,8 +169,8 @@ function suppliedByEnvironment(name: string): boolean {
   return !!values[name];
 }
 
-/** Import only routing inputs. Credentials and local transport/security options never enter the document. */
-export function legacyAgentConfiguration(): AgentConfiguration {
+/** Default agent configuration document built from env/config (not a dead legacy shim). */
+export function environmentAgentConfiguration(): AgentConfiguration {
   const codex = codexConfig(),
     antigravity = antigravityConfig(),
     copilot = copilotConfig();
@@ -254,6 +254,7 @@ export function legacyAgentConfiguration(): AgentConfiguration {
                     : key;
                 const selectedEnv =
                   env ?? (optionEnv && suppliedByEnvironment(optionEnv) ? optionEnv : undefined);
+                // Persisted source label (settings + run snapshots); rename needs data migration.
                 return [
                   key,
                   selectedEnv && !isOwned(`${provider}.${ownedKey}`)
@@ -519,7 +520,7 @@ export function previewAgentValues(
 /** Refresh only imported fallback inputs. Explicitly saved defaults and old run snapshots remain untouched. */
 export function refreshEnvironmentDefaults(document: AgentConfiguration): AgentConfiguration {
   const next = structuredClone(document);
-  const current = legacyAgentConfiguration();
+  const current = environmentAgentConfiguration();
   for (const provider of AGENT_PROVIDERS) {
     const entry = next.providers[provider];
     for (const key of ["model", "reasoning_effort", "timeout_ms", "max_turns"] as const) {

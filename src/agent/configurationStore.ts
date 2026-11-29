@@ -4,7 +4,7 @@ import { HttpError } from "../http/error.ts";
 import { AGENT_PROVIDERS, parseAgentProvider, type AgentProvider } from "./provider.ts";
 import {
   convertLegacyConfiguration,
-  legacyAgentConfiguration,
+  environmentAgentConfiguration,
   parseAgentConfiguration,
   patchProviderConfiguration,
   refreshEnvironmentDefaults,
@@ -73,7 +73,7 @@ export async function loadAgentConfiguration(db?: Db): Promise<AgentConfiguratio
     "SELECT value FROM settings WHERE key='operator' FOR SHARE",
   );
   const legacy = old?.value ? z.record(z.string(), z.unknown()).parse(JSON.parse(old.value)) : {};
-  const imported = convertLegacyConfiguration(legacyAgentConfiguration(), legacy);
+  const imported = convertLegacyConfiguration(environmentAgentConfiguration(), legacy);
   // Another transaction may import first. Read its authoritative document after the insert resolves.
   await q(db, "INSERT INTO settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO NOTHING", [
     KEY,

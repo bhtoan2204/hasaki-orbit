@@ -11,7 +11,7 @@ test("profile-only saves retain environment defaults while explicit edits pin on
   try {
     config.agent.cursorTimeoutMs = 10000;
     config.agentEnv.cursorTimeoutMs = "10000";
-    const document = legacyAgentConfiguration();
+    const document = environmentAgentConfiguration();
     const provider = "cursor";
     const draft = {
       ...document.providers[provider],
@@ -37,7 +37,7 @@ test("profile-only saves retain environment defaults while explicit edits pin on
 });
 
 test("draft preview and saved values use the same per-field provenance", () => {
-  const document = legacyAgentConfiguration();
+  const document = environmentAgentConfiguration();
   const provider = "claude";
   document.providers[provider].defaults = { model: "haiku", timeout_ms: 10000 };
   document.providers[provider].default_sources = {
@@ -70,7 +70,7 @@ test("editing one provider option preserves other environment fallbacks", () => 
   const previous = config.agentEnv.copilotMaxConcurrent;
   try {
     config.agentEnv.copilotMaxConcurrent = "2";
-    const document = legacyAgentConfiguration();
+    const document = environmentAgentConfiguration();
     const provider = "copilot";
     const entry = document.providers[provider];
     const draft = {
@@ -100,7 +100,7 @@ test("editing one provider option preserves other environment fallbacks", () => 
 });
 
 test("provider defaults remain identical across persistence and disable/re-enable", () => {
-  const stored = legacyAgentConfiguration();
+  const stored = environmentAgentConfiguration();
   const provider = "copilot";
   stored.providers[provider].defaults = {
     model: null,
@@ -135,7 +135,7 @@ import {
 } from "../src/agent/configuration.ts";
 
 test("legacy conversion is idempotent and canonical provider values win", () => {
-  const legacy = legacyAgentConfiguration();
+  const legacy = environmentAgentConfiguration();
   const converted = convertLegacyConfiguration(legacy, { model: "sonnet", maxTurns: 33 });
   assert.equal(converted.providers.claude.defaults.model, "sonnet");
   assert.equal(converted.providers.claude.defaults.max_turns, 33);
@@ -144,7 +144,7 @@ test("legacy conversion is idempotent and canonical provider values win", () => 
 });
 
 test("provider patches preserve other providers and reject stale revisions", () => {
-  const original = legacyAgentConfiguration();
+  const original = environmentAgentConfiguration();
   const next = patchProviderConfiguration(original, "copilot", 0, {
     defaults: { model: "selected-model" },
     enabled: false,
@@ -207,7 +207,7 @@ test("run snapshot keeps later steps independent of mutable global routing", () 
 
 import { AGENT_PROVIDERS } from "../src/agent/provider.ts";
 import {
-  legacyAgentConfiguration,
+  environmentAgentConfiguration,
   resolveAgentValues,
   parseAgentConfiguration,
   ROUTING_SCOPES,
@@ -219,7 +219,7 @@ for (const provider of AGENT_PROVIDERS) {
   for (const scope of ROUTING_SCOPES) {
     for (const role of ROUTING_ROLES) {
       test(`${provider}/${scope}/${role}: fields inherit independently and null stops inheritance`, () => {
-        const document = legacyAgentConfiguration();
+        const document = environmentAgentConfiguration();
         const entry = document.providers[provider];
         entry.defaults = { model: "default-model", timeout_ms: 10000 };
         entry.profiles = { "*": { [role]: { model: "any-model", timeout_ms: 20000 } } };
@@ -273,7 +273,7 @@ test("provider switch discards legacy model, effort and unsupported turns", () =
 });
 
 test("unsupported controls, incompatible models and credential fields fail closed", () => {
-  const document = legacyAgentConfiguration();
+  const document = environmentAgentConfiguration();
   assert.throws(
     () => resolveAgentValues(document, "cursor", "DEEP", "agent", { reasoning_effort: "high" }),
     /does not support/,
@@ -290,7 +290,7 @@ test("unsupported controls, incompatible models and credential fields fail close
 });
 
 test("provider options inherit independently and incompatible options are rejected", () => {
-  const document = legacyAgentConfiguration();
+  const document = environmentAgentConfiguration();
   document.providers.copilot.defaults = { options: { sandbox: true, max_concurrent: 2 } };
   document.providers.copilot.profiles.DEEP = { agent: { options: { max_concurrent: 3 } } };
   const resolved = resolveAgentValues(document, "copilot", "DEEP", "agent");
@@ -303,7 +303,7 @@ test("provider options inherit independently and incompatible options are reject
 
 import { completionAgent } from "../src/agent/complete.ts";
 test("auxiliary completion resolves the frozen analysis mapping rather than mutable defaults", () => {
-  const snapshot = legacyAgentConfiguration();
+  const snapshot = environmentAgentConfiguration();
   snapshot.providers.claude.profiles.DEEP = { agent: { model: "haiku", timeout_ms: 12345 } };
   const agent = completionAgent({
     agent_provider: "claude",
@@ -319,7 +319,7 @@ test("auxiliary completion resolves the frozen analysis mapping rather than muta
 });
 
 test("completionAgent preserves explicit null as account default while undefined inherits profile", () => {
-  const snapshot = legacyAgentConfiguration();
+  const snapshot = environmentAgentConfiguration();
   snapshot.providers.claude.profiles.FAST = {
     agent: { model: "haiku", reasoning_effort: "high" },
   };
@@ -354,7 +354,7 @@ test("completionAgent preserves explicit null as account default while undefined
 import { completeForRun, type CompletionRunner } from "../src/agent/complete.ts";
 import { effectiveStepConfig } from "../src/agent/stepAgent.ts";
 test("actual auxiliary completions forward frozen routing to each provider runner", async () => {
-  const snapshot = legacyAgentConfiguration();
+  const snapshot = environmentAgentConfiguration();
   for (const provider of AGENT_PROVIDERS) {
     snapshot.providers[provider].defaults = {
       model: "frozen-model",
@@ -378,7 +378,7 @@ test("actual auxiliary completions forward frozen routing to each provider runne
 });
 
 test("effective step config carries resolved execution limits for all executor consumers", () => {
-  const snapshot = legacyAgentConfiguration();
+  const snapshot = environmentAgentConfiguration();
   snapshot.providers.claude.defaults = { model: "haiku", max_turns: 7, timeout_ms: 12345 };
   const effective = resolveStepAgent(
     { agent_provider: "claude", agent_configuration: snapshot },
@@ -396,7 +396,7 @@ test("environment defaults refresh for new snapshots without overriding configur
   try {
     config.agent.cursorTimeoutMs = 10000;
     config.agentEnv.cursorTimeoutMs = "10000";
-    const started = legacyAgentConfiguration();
+    const started = environmentAgentConfiguration();
     config.agent.cursorTimeoutMs = 20000;
     config.agentEnv.cursorTimeoutMs = "20000";
     const fresh = refreshEnvironmentDefaults(started);
@@ -445,7 +445,7 @@ test("discovery separates account keys, deduplicates probes and retains stale ca
 });
 
 test("MICRO routing keeps tighter profile deadlines while enforcing its safety cap", () => {
-  const snapshot = legacyAgentConfiguration();
+  const snapshot = environmentAgentConfiguration();
   snapshot.providers.claude.profiles.MICRO = { agent: { timeout_ms: 10000 } };
   const run = { agent_provider: "claude", profile: "MICRO", agent_configuration: snapshot };
   assert.equal(resolveStepAgent(run, { type: "agent", config: {} })?.timeout_ms, 10000);
@@ -475,7 +475,7 @@ test("handoff selection uses frozen provider enablement rather than later global
 });
 
 test("effort and turn limits inherit independently at every level", () => {
-  const document = legacyAgentConfiguration();
+  const document = environmentAgentConfiguration();
   const entry = document.providers.claude;
   entry.defaults = { reasoning_effort: "low", max_turns: 5 };
   entry.profiles = {
@@ -516,7 +516,7 @@ test("canceled auxiliary calls never invoke a provider", async () => {
   await assert.rejects(
     () =>
       completeForRun(
-        { agent_provider: "claude", agent_configuration: legacyAgentConfiguration() },
+        { agent_provider: "claude", agent_configuration: environmentAgentConfiguration() },
         "fixture",
         AbortSignal.abort(),
         { claude: runner, codex: runner, cursor: runner, antigravity: runner, copilot: runner },

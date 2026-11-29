@@ -11,7 +11,7 @@ import { settleBackground } from "../src/workflow/background.ts";
 import { registerExecutor } from "../src/workflow/executors/registry.ts";
 import { setHandoffReadinessForTests } from "../src/agent/handoff.ts";
 import { saveRoutingPreference, loadOutcomes } from "../src/routing/adaptive.ts";
-import { legacyAgentConfiguration } from "../src/agent/configuration.ts";
+import { environmentAgentConfiguration } from "../src/agent/configuration.ts";
 import {
   loadAgentConfiguration,
   saveProviderConfiguration,
@@ -256,7 +256,7 @@ test("applyAdaptiveRouting resolves incumbent and chosen candidates from agent_c
     "SELECT value FROM settings WHERE key='agent_configuration'",
   );
   const current = await loadAgentConfiguration();
-  const legacyModel = legacyAgentConfiguration().providers.claude.defaults.model;
+  const legacyModel = environmentAgentConfiguration().providers.claude.defaults.model;
   const customModel =
     legacyModel === "claude-snapshot-custom" ? "claude-snapshot-alt" : "claude-snapshot-custom";
   await saveProviderConfiguration("claude", current.providers.claude.revision, {
@@ -283,7 +283,7 @@ test("applyAdaptiveRouting resolves incumbent and chosen candidates from agent_c
       name: "Routing coding workflow",
       steps: [{ key: "implement", type: "coding_agent", config: {} }],
     });
-    const snapshot = legacyAgentConfiguration();
+    const snapshot = environmentAgentConfiguration();
     snapshot.providers.claude.profiles.STANDARD = {
       coding_agent: { model: "claude-arg-model", reasoning_effort: "medium" },
     };
@@ -308,7 +308,7 @@ test("applyAdaptiveRouting resolves incumbent and chosen candidates from agent_c
       effort: "medium",
     });
 
-    const chosenSnapshot = legacyAgentConfiguration();
+    const chosenSnapshot = environmentAgentConfiguration();
     chosenSnapshot.providers.codex.defaults.timeout_ms = 12345;
     let seenTimeoutMs: number | undefined;
     setHandoffReadinessForTests(async (effective) => {
@@ -363,7 +363,7 @@ test("applyAdaptiveRouting filter preserves unset step config and excludes expli
     null,
     "claude",
     "route-code",
-    legacyAgentConfiguration(),
+    environmentAgentConfiguration(),
   );
   assert.deepEqual(
     out.decisions.map((d) => d.step_key),

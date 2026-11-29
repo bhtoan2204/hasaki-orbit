@@ -196,7 +196,7 @@ describe("effortDerivation pure module", () => {
 });
 
 import {
-  legacyAgentConfiguration,
+  environmentAgentConfiguration,
   parseAgentConfiguration,
   previewAgentValues,
   refreshEnvironmentDefaults,
@@ -207,7 +207,7 @@ import { resolveStepAgent } from "../src/agent/stepAgent.ts";
 
 describe("AgentConfiguration effort_derivation schema (commit 2)", () => {
   test("accepts optional effort_derivation while keeping version 1", () => {
-    const base = legacyAgentConfiguration();
+    const base = environmentAgentConfiguration();
     const withDerivation = parseAgentConfiguration({
       ...base,
       effort_derivation: snapshotEffortDerivation(true),
@@ -223,7 +223,7 @@ describe("AgentConfiguration effort_derivation schema (commit 2)", () => {
 
 /** Helper: build a minimal AgentConfiguration with effort_derivation. */
 function configWithDerivation(mode: "auto" | "off" | undefined): AgentConfiguration {
-  const doc = legacyAgentConfiguration();
+  const doc = environmentAgentConfiguration();
   for (const provider of Object.keys(doc.providers) as Array<keyof typeof doc.providers>) {
     delete doc.providers[provider].defaults.reasoning_effort;
   }
@@ -235,15 +235,15 @@ function configWithDerivation(mode: "auto" | "off" | undefined): AgentConfigurat
 }
 
 describe("resolveAgentValues effort derivation (commit 3)", () => {
-  test("legacyAgentConfiguration omits empty reasoning_effort (undefined, not null)", () => {
-    const doc = legacyAgentConfiguration();
+  test("environmentAgentConfiguration omits empty reasoning_effort (undefined, not null)", () => {
+    const doc = environmentAgentConfiguration();
     // Claude hardcodes effort: "" → must not write null
     assert.equal(doc.providers.claude.defaults.reasoning_effort, undefined);
     assert.equal(doc.providers.claude.default_sources?.reasoning_effort, "legacy provider default");
   });
 
   test("refreshEnvironmentDefaults clears legacy null but keeps provider-default null", () => {
-    const legacyNull = legacyAgentConfiguration();
+    const legacyNull = environmentAgentConfiguration();
     legacyNull.providers.claude.defaults.reasoning_effort = null;
     legacyNull.providers.claude.default_sources = {
       ...legacyNull.providers.claude.default_sources,
@@ -252,7 +252,7 @@ describe("resolveAgentValues effort derivation (commit 3)", () => {
     const cleaned = refreshEnvironmentDefaults(legacyNull);
     assert.equal(cleaned.providers.claude.defaults.reasoning_effort, undefined);
 
-    const explicitNull = legacyAgentConfiguration();
+    const explicitNull = environmentAgentConfiguration();
     explicitNull.providers.claude.defaults.reasoning_effort = null;
     explicitNull.providers.claude.default_sources = {
       ...explicitNull.providers.claude.default_sources,

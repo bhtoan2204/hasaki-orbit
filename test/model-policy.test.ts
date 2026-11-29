@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { config } from "../src/config.ts";
 import { assertModelAllowed, isModelBlocked } from "../src/agent/modelPolicy.ts";
 import {
-  legacyAgentConfiguration,
+  environmentAgentConfiguration,
   validateConfigurationValues,
 } from "../src/agent/configuration.ts";
 import { StepAgentConfig, resolveStepAgent } from "../src/agent/stepAgent.ts";
@@ -62,7 +62,10 @@ test("a completion whose provider actually runs it (e.g. an account default) is 
   const runner =
     (model: string): CompletionRunner =>
     async () => (calls++, { text: "x", model, tokens: null });
-  const run = () => ({ agent_provider: "claude", agent_configuration: legacyAgentConfiguration() });
+  const run = () => ({
+    agent_provider: "claude",
+    agent_configuration: environmentAgentConfiguration(),
+  });
   const all = (r: CompletionRunner) =>
     Object.fromEntries(AGENT_PROVIDERS.map((p) => [p, r])) as Record<
       AgentProvider,
