@@ -595,6 +595,8 @@ export interface Config {
      * step config.model → models[profile][role] → models["*"][role] → config.model → SDK default. No model ids in code.
      */
     models?: Record<string, Record<string, string>>;
+    /** Context-aware reasoning effort derivation (docs/plans/effort-derivation.md). Default off. */
+    effortDerivation: { enabled: boolean };
   };
   /** Telegram bot (Integrations page: encrypted shared token, mode off|polling); never read from the environment. */
   telegram: {
@@ -1232,6 +1234,7 @@ const defaults: Config = {
     inlineKnowledgeTokens: 8000,
     knowledgeIndexSize: 12,
     upstreamTokens: 12000,
+    effortDerivation: { enabled: false },
   },
 };
 
@@ -1394,6 +1397,10 @@ function load(): Config {
     integer("ANALYTICS_TIMEOUT_MS", cfg.analytics.timeoutMs, 1, 3_600_000),
   );
   cfg.codeAct.enabled = flag("CODEACT_ENABLED", cfg.codeAct.enabled);
+  cfg.agent.effortDerivation.enabled = flag(
+    "EFFORT_DERIVATION_ENABLED",
+    cfg.agent.effortDerivation.enabled,
+  );
   cfg.lsp.enabled = flag("LSP_ENABLED", cfg.lsp.enabled);
   if (process.env.PROD_SLOW_THRESHOLD_MS)
     cfg.prodErrors.slowThresholdMs = Math.max(0, Number(process.env.PROD_SLOW_THRESHOLD_MS) || 0);

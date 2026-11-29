@@ -57,6 +57,22 @@ export const ProviderConfiguration = z
     ),
   })
   .strict();
+export const EffortDerivationSnapshot = z
+  .object({
+    mode: z.enum(["auto", "off"]),
+    matrix: z
+      .partialRecord(
+        z.enum(ROUTING_SCOPES),
+        z.partialRecord(
+          z.enum(ROUTING_ROLES),
+          z.enum(["none", "minimal", "low", "medium", "high", "xhigh", "max"]),
+        ),
+      )
+      .optional(),
+  })
+  .strict();
+export type EffortDerivationSnapshot = z.infer<typeof EffortDerivationSnapshot>;
+
 export const AgentConfiguration = z
   .object({
     version: z.literal(1),
@@ -65,6 +81,8 @@ export const AgentConfiguration = z
     default_revision: z.number().int().nonnegative().optional(),
     default_provider: z.enum(AGENT_PROVIDERS),
     providers: z.record(z.enum(AGENT_PROVIDERS), ProviderConfiguration),
+    /** Immutable run-start snapshot of auto-derive mode + matrix; never authoritative in settings. */
+    effort_derivation: EffortDerivationSnapshot.optional(),
   })
   .strict();
 export type AgentConfiguration = z.infer<typeof AgentConfiguration>;

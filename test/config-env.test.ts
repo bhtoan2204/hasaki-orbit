@@ -45,12 +45,17 @@ test("boolean flags accept 1/true/yes/on and 0/false/no/off in any case", () => 
     ["LSP_ENABLED", "config.lsp.enabled"],
     ["RADAR_ENABLED", "config.radar.enabled"],
     ["RETRIEVAL_SEMANTIC_ENABLED", "config.retrieval.semantic.enabled"],
+    ["EFFORT_DERIVATION_ENABLED", "config.agent.effortDerivation.enabled"],
   ] as const) {
     for (const yes of ["1", "true", "TRUE", "Yes", "on"])
       assert.equal(load({ [name]: yes }, path).out, "true", `${name}=${yes}`);
     for (const no of ["0", "false", "No", "OFF"])
       assert.equal(load({ [name]: no }, path).out, "false", `${name}=${no}`);
   }
+});
+
+test("EFFORT_DERIVATION_ENABLED defaults to false when unset", () => {
+  assert.equal(load({}, "config.agent.effortDerivation.enabled").out, "false");
 });
 
 test("an unrecognised boolean keeps the default and warns", () => {

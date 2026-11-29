@@ -7,6 +7,7 @@ import {
   deriveReasoningEffort,
   EFFORT_LADDER,
   pinEffortIfSupported,
+  snapshotEffortDerivation,
   type EffortMatrix,
 } from "../src/agent/effortDerivation.ts";
 
@@ -182,5 +183,32 @@ describe("effortDerivation pure module", () => {
     assert.deepEqual(pinEffortIfSupported({ provider: "codex", active: true }), {
       reasoning_effort: "low",
     });
+  });
+
+  test("snapshotEffortDerivation returns undefined when disabled and clones matrix when enabled", () => {
+    assert.equal(snapshotEffortDerivation(false), undefined);
+    const snap = snapshotEffortDerivation(true);
+    assert.ok(snap);
+    assert.equal(snap.mode, "auto");
+    assert.equal(snap.matrix?.DEEP?.coding_agent, "high");
+    assert.notEqual(snap.matrix, DEFAULT_EFFORT_MATRIX);
+  });
+});
+
+import { legacyAgentConfiguration, parseAgentConfiguration } from "../src/agent/configuration.ts";
+
+describe("AgentConfiguration effort_derivation schema (commit 2)", () => {
+  test("accepts optional effort_derivation while keeping version 1", () => {
+    const base = legacyAgentConfiguration();
+    const withDerivation = parseAgentConfiguration({
+      ...base,
+      effort_derivation: snapshotEffortDerivation(true),
+    });
+    assert.equal(withDerivation.version, 1);
+    assert.equal(withDerivation.effort_derivation?.mode, "auto");
+    assert.equal(withDerivation.effort_derivation?.matrix?.DEEP?.coding_agent, "high");
+
+    const without = parseAgentConfiguration(base);
+    assert.equal(without.effort_derivation, undefined);
   });
 });

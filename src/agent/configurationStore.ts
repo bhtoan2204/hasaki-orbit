@@ -10,8 +10,25 @@ import {
   refreshEnvironmentDefaults,
   type AgentConfiguration,
 } from "./configuration.ts";
+import { config } from "../config.ts";
+import { snapshotEffortDerivation } from "./effortDerivation.ts";
 
 const KEY = "agent_configuration";
+
+/** Env is authoritative for effort_derivation; never trust or persist the stored value. */
+function applyEffortDerivation(document: AgentConfiguration): AgentConfiguration {
+  const snap = snapshotEffortDerivation(config.agent.effortDerivation.enabled);
+  if (snap) document.effort_derivation = snap;
+  else delete document.effort_derivation;
+  return document;
+}
+
+/** Settings must never store effort_derivation; runs snapshot it separately at capture time. */
+function withoutEffortDerivation(document: AgentConfiguration): AgentConfiguration {
+  const { effort_derivation: _omit, ...rest } = document;
+  return rest;
+}
+
 /** Legacy API inputs are a normalization delegate, never a second execution source. */
 export async function importLegacyAgentPatch(db: Db, patch: Record<string, unknown>) {
   await loadAgentConfiguration(db);
@@ -27,7 +44,10 @@ export async function importLegacyAgentPatch(db: Db, patch: Record<string, unkno
       next.providers[provider].revision = original.providers[provider].revision + 1;
   if (next.default_provider !== original.default_provider)
     next.default_revision = (original.default_revision ?? 0) + 1;
-  await q(db, "UPDATE settings SET value=$2 WHERE key=$1", [KEY, JSON.stringify(next)]);
+  await q(db, "UPDATE settings SET value=$2 WHERE key=$1", [
+    KEY,
+    JSON.stringify(withoutEffortDerivation(next)),
+  ]);
 }
 /** Read from the shared table on every boundary. No process-global routing cache. */
 export async function loadAgentConfiguration(db?: Db): Promise<AgentConfiguration> {
@@ -37,11 +57,17 @@ export async function loadAgentConfiguration(db?: Db): Promise<AgentConfiguratio
     const row = await one<{ value: string }>(pool, "SELECT value FROM settings WHERE key=$1", [
       KEY,
     ]);
-    if (row) return refreshEnvironmentDefaults(parseAgentConfiguration(JSON.parse(row.value)));
+    if (row)
+      return applyEffortDerivation(
+        refreshEnvironmentDefaults(parseAgentConfiguration(JSON.parse(row.value))),
+      );
     return withTx((c) => loadAgentConfiguration(c));
   }
   const row = await one<{ value: string }>(db, "SELECT value FROM settings WHERE key=$1", [KEY]);
-  if (row) return refreshEnvironmentDefaults(parseAgentConfiguration(JSON.parse(row.value)));
+  if (row)
+    return applyEffortDerivation(
+      refreshEnvironmentDefaults(parseAgentConfiguration(JSON.parse(row.value))),
+    );
   const old = await one<{ value: string }>(
     db,
     "SELECT value FROM settings WHERE key='operator' FOR SHARE",
@@ -51,10 +77,12 @@ export async function loadAgentConfiguration(db?: Db): Promise<AgentConfiguratio
   // Another transaction may import first. Read its authoritative document after the insert resolves.
   await q(db, "INSERT INTO settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO NOTHING", [
     KEY,
-    JSON.stringify(imported),
+    JSON.stringify(withoutEffortDerivation(imported)),
   ]);
   const saved = await one<{ value: string }>(db, "SELECT value FROM settings WHERE key=$1", [KEY]);
-  return refreshEnvironmentDefaults(parseAgentConfiguration(JSON.parse(saved!.value)));
+  return applyEffortDerivation(
+    refreshEnvironmentDefaults(parseAgentConfiguration(JSON.parse(saved!.value))),
+  );
 }
 
 export async function saveProviderConfiguration(
@@ -83,8 +111,11 @@ export async function saveProviderConfiguration(
         (error as Error).message,
       );
     }
-    await q(db, "UPDATE settings SET value=$2 WHERE key=$1", [KEY, JSON.stringify(next)]);
-    return next;
+    await q(db, "UPDATE settings SET value=$2 WHERE key=$1", [
+      KEY,
+      JSON.stringify(withoutEffortDerivation(next)),
+    ]);
+    return applyEffortDerivation(next);
   });
 }
 
@@ -108,7 +139,10 @@ export async function saveDefaultProvider(raw: unknown) {
     next.default_provider = provider;
     next.default_revision = input.revision + 1;
     parseAgentConfiguration(next);
-    await q(db, "UPDATE settings SET value=$2 WHERE key=$1", [KEY, JSON.stringify(next)]);
-    return next;
+    await q(db, "UPDATE settings SET value=$2 WHERE key=$1", [
+      KEY,
+      JSON.stringify(withoutEffortDerivation(next)),
+    ]);
+    return applyEffortDerivation(next);
   });
 }

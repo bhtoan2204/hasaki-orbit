@@ -191,3 +191,76 @@ test("default changes and disable/re-enable preserve independent provider values
   assert.equal(preview.values.reasoning_effort, "high");
   assert.equal(preview.sources.model, "profile */verifier");
 });
+
+import { one } from "../src/db/pool.ts";
+import { snapshotEffortDerivation } from "../src/agent/effortDerivation.ts";
+
+test("effort_derivation follows the env flag on load and is never persisted to settings", async () => {
+  const previous = config.agent.effortDerivation.enabled;
+  try {
+    await q(pool, "DELETE FROM settings WHERE key='agent_configuration'");
+    config.agent.effortDerivation.enabled = false;
+    const seeded = await loadAgentConfiguration();
+    assert.equal(seeded.effort_derivation, undefined);
+
+    // Stale row with effort_derivation must be ignored while the flag is off.
+    const stale = {
+      ...seeded,
+      effort_derivation: snapshotEffortDerivation(true),
+    };
+    await q(pool, "UPDATE settings SET value=$1 WHERE key='agent_configuration'", [
+      JSON.stringify(stale),
+    ]);
+    const ignored = await loadAgentConfiguration();
+    assert.equal(ignored.effort_derivation, undefined);
+
+    config.agent.effortDerivation.enabled = true;
+    const enabled = await loadAgentConfiguration();
+    assert.equal(enabled.effort_derivation?.mode, "auto");
+    assert.equal(enabled.effort_derivation?.matrix?.DEEP?.coding_agent, "high");
+
+    // Saves must not write effort_derivation back into settings.
+    await saveProviderConfiguration("claude", enabled.providers.claude.revision, {
+      defaults: { model: "sonnet" },
+    });
+    const raw = await one<{ value: string }>(
+      pool,
+      "SELECT value FROM settings WHERE key='agent_configuration'",
+    );
+    assert.ok(raw);
+    assert.equal(JSON.parse(raw.value).effort_derivation, undefined);
+
+    const owner = await createUser({
+      username: "effort-derivation-owner",
+      password: "local-test-password",
+      role: "member",
+    });
+    await definitions.create({
+      key: "effort-derivation-snapshot",
+      spec: {
+        name: "Effort derivation snapshot",
+        steps: [{ key: "analysis", type: "agent", config: { instructions: "Analyze" } }],
+      },
+    });
+    const runInput = {
+      definitionKey: "effort-derivation-snapshot",
+      ownerId: owner.id,
+      agentProvider: "claude" as const,
+      profile: "STANDARD" as const,
+      start: false,
+    };
+
+    config.agent.effortDerivation.enabled = false;
+    const frozen = await startRun(runInput);
+    assert.equal(frozen.agent_configuration?.effort_derivation, undefined);
+
+    config.agent.effortDerivation.enabled = true;
+    const live = await startRun(runInput);
+    assert.equal(live.agent_configuration?.effort_derivation?.mode, "auto");
+    // Run created while the flag was off stays frozen after the flag turns on.
+    const frozenAgain = await getRun(frozen.id);
+    assert.equal(frozenAgain.agent_configuration?.effort_derivation, undefined);
+  } finally {
+    config.agent.effortDerivation.enabled = previous;
+  }
+});
