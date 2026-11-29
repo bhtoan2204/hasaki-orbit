@@ -1,7 +1,7 @@
 import { config, type AccessVerification } from "../config.ts";
-import { resolveBitbucket } from "../bitbucket.ts";
-import { resolveGithub } from "../github.ts";
-import { resolveGitlab, resolveGitlabSsh } from "../gitlab.ts";
+import { resolveBitbucket } from "./platforms/bitbucket.ts";
+import { resolveGithub } from "./platforms/github.ts";
+import { resolveGitlab, resolveGitlabSsh } from "./platforms/gitlab.ts";
 import type { CanonicalRemote, GitHost } from "../repos/remote.ts";
 
 /**

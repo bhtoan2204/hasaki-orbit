@@ -4,19 +4,19 @@
   min-width: 760px;
 }
 
-.led-table th:nth-child(1) {
+.led-table > thead > tr > th:nth-child(1) {
   width: 46%;
 }
 
-.led-table th:nth-child(2) {
+.led-table > thead > tr > th:nth-child(2) {
   width: 26%;
 }
 
-.led-table th:nth-child(3) {
+.led-table > thead > tr > th:nth-child(3) {
   width: 116px;
 }
 
-.led-table th:nth-child(4) {
+.led-table > thead > tr > th:nth-child(4) {
   width: 84px;
 }
 
@@ -104,16 +104,28 @@ button.link-button.led-statement:hover {
   margin-bottom: var(--sp-3);
 }
 
+/* Inside the detail row: its own layout, not the fixed columns of the list around it. */
 .led-checks-table {
+  table-layout: auto;
+  min-width: 0;
   margin-bottom: var(--sp-3);
   box-shadow: none;
 }
 
 .led-checks-table th {
-  width: 200px;
+  width: 220px;
   text-transform: none;
   letter-spacing: 0;
   background: transparent;
+  white-space: normal;
+}
+
+/* The result ("✓ passed", "? not checked") is a label: it stays on one line. */
+.led-checks-table td:nth-child(2) {
+  width: 1%;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-weight: 600;
 }
 
 .led-adjudications {

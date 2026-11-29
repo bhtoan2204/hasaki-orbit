@@ -10,7 +10,7 @@ Repository access is deny-by-default. An admin manages the registry and grants; 
 
 ## What was missing
 
-- Public registration accepted only Bitbucket URLs. Clone, fetch, push and pull requests were Bitbucket operations. GitHub now uses the same `GitProvider` seam (`src/github.ts`, `src/git/provider.ts`).
+- Public registration accepted only Bitbucket URLs. Clone, fetch, push and pull requests were Bitbucket operations. GitHub now uses the same `GitProvider` seam (`src/git/platforms/github.ts`, `src/git/provider.ts`).
 - Nothing identified “this process’s own source”. Detection is the configured `platform.repositoryUrl`, or the live checkout’s `origin` when that is empty.
 - The live checkout was not a protected root, so a coding shell could write it when the path was outside `reposRoot`. It is now always a protected root. `prepareBranch` refuses to run Git against that tree or to place a worktree inside it.
 - Workflow test commands inherited the worker environment, including `DATABASE_URL`. Commands whose origin is this installation get a scrubbed environment and a local admin URL that is not the application database.

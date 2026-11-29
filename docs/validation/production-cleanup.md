@@ -100,7 +100,7 @@ The normal test bootstrap now creates `platform_test_<uuid>` on local PostgreSQL
 - `src/agent/metrics.ts`
 - `src/agent/stepPrompt.ts`
 - `src/api/routes.ts`
-- `src/bitbucket.ts`
+- `src/git/platforms/bitbucket.ts`
 - `src/codeIntelligence/search.ts`
 - `src/config.ts`
 - `src/eval/fixtures.ts`

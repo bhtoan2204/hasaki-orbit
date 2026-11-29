@@ -1,8 +1,8 @@
-import { config } from "./config.ts";
-import { currentUserId } from "./auth/execution.ts";
-import { getUserSecret } from "./auth/secrets.ts";
-import { gitlabHosts, repositoryRemote } from "./repos/remote.ts";
-import { redactSecrets } from "./integrations/redact.ts";
+import { config } from "../../config.ts";
+import { currentUserId } from "../../auth/execution.ts";
+import { getUserSecret } from "../../auth/secrets.ts";
+import { gitlabHosts, repositoryRemote } from "../../repos/remote.ts";
+import { redactSecrets } from "../../integrations/redact.ts";
 import {
   evaluateMergeReadiness,
   type ChangeRequest,
@@ -13,8 +13,9 @@ import {
   type JobSummary,
   type MergeReadiness,
   type PipelineSummary,
-} from "./git/model.ts";
-import { ignoreError } from "./ignoreError.ts";
+} from "../model.ts";
+import { ignoreError } from "../../ignoreError.ts";
+import { capChangedFiles, changeCaps, type GitHostingPlatform } from "./platform.ts";
 
 /**
  * GitLab REST v4 client for gitlab.com and allow-listed self-hosted instances (config.gitlab.instances).
@@ -566,31 +567,24 @@ export async function gitlabMergeRequestChanges(
   opts: { maxFiles?: number; maxDiffBytes?: number } = {},
 ): Promise<ChangeRequestChanges> {
   const token = await credentials(remote);
-  const maxFiles = Math.max(1, Math.min(1000, opts.maxFiles ?? 300));
-  const maxBytes = Math.max(1_000, Math.min(2_000_000, opts.maxDiffBytes ?? 200_000));
+  const { maxFiles } = changeCaps(opts);
   const { items, truncated: pagesCut } = await glabAll<GlDiff>(
     remote.host,
     token,
     `/projects/${projectId(remote)}/merge_requests/${requireIid(url)}/diffs`,
     Math.ceil(maxFiles / 100),
   );
-  let used = 0;
-  let truncated = pagesCut || items.length > maxFiles;
-  const files = items.slice(0, maxFiles).map((d) => {
-    const f: ChangeRequestFile = {
+  return capChangedFiles(
+    items.map((d) => ({
       path: String(d.new_path ?? d.old_path ?? ""),
       old_path: String(d.old_path ?? d.new_path ?? ""),
       status: fileStatus(d),
-    };
-    const diff = typeof d.diff === "string" ? d.diff : "";
-    if (d.too_large || d.collapsed) truncated = true;
-    if (diff && used + diff.length <= maxBytes) {
-      f.diff = diff;
-      used += diff.length;
-    } else if (diff) truncated = true;
-    return f;
-  });
-  return { files, truncated };
+      diff: typeof d.diff === "string" && d.diff ? d.diff : undefined,
+      diffWithheld: !!(d.too_large || d.collapsed),
+    })),
+    opts,
+    pagesCut,
+  );
 }
 
 export async function gitlabMergeRequestDiscussions(
@@ -857,3 +851,27 @@ export async function gitlabProjectMetadata(remote: GitlabRemote) {
     protected_branches_truncated: truncated,
   };
 }
+
+/** GitLab (gitlab.com and self-hosted instances) as a Git hosting platform (./platform.ts). */
+export const gitlabPlatform: GitHostingPlatform = {
+  openOrUpdatePullRequest: (pr) =>
+    openGitlabMergeRequest(gitlabRemoteOf(pr.remoteUrl), pr.source, pr.title, pr.description, {
+      draft: pr.draft,
+      dest: pr.target,
+    }),
+  pullRequestState: (pr) => gitlabMergeRequestState(gitlabRemoteOf(pr.remoteUrl), pr.url),
+  getPullRequest: (pr) => getGitlabMergeRequest(gitlabRemoteOf(pr.remoteUrl), pr.url),
+  pullRequestChanges: (pr, opts) =>
+    gitlabMergeRequestChanges(gitlabRemoteOf(pr.remoteUrl), pr.url, opts),
+  pullRequestDiscussions: (pr) =>
+    gitlabMergeRequestDiscussions(gitlabRemoteOf(pr.remoteUrl), pr.url),
+  commentOnPullRequest: (pr, body) =>
+    commentOnGitlabMergeRequest(gitlabRemoteOf(pr.remoteUrl), pr.url, body),
+  mergeReadiness: (pr) => gitlabMergeReadiness(gitlabRemoteOf(pr.remoteUrl), pr.url),
+  mergePullRequest: (pr, opts) =>
+    mergeGitlabMergeRequest(gitlabRemoteOf(pr.remoteUrl), pr.url, opts),
+  closePullRequest: (pr) => closeGitlabMergeRequest(gitlabRemoteOf(pr.remoteUrl), pr.url),
+  pipelines: (q) => gitlabPipelines(gitlabRemoteOf(q.remoteUrl), { ref: q.ref, url: q.url }),
+  jobLog: (q) => gitlabJobLog(gitlabRemoteOf(q.remoteUrl), q.jobId, q.tail),
+  repositoryMetadata: (q) => gitlabProjectMetadata(gitlabRemoteOf(q.remoteUrl)),
+};

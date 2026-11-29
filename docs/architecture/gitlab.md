@@ -6,13 +6,13 @@ workflow engine knows about GitLab: it calls `gitProviderFor(repository.provider
 
 ## Provider seam
 
-| Part         | Where                                                | What it does                                                                                                             |
-| ------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| URL identity | `src/repos/remote.ts`                                | Accepts `https://<allowed host>/<group>[/<subgroup>...]/<project>[.git]` and canonicalises it to lower case with `.git`. |
-| Host adapter | `src/git/hosts.ts`                                   | Git transport credentials (`oauth2` + token), extra Git options (internal CA), label and access policy per host.         |
-| REST adapter | `src/gitlab.ts`, registered in `src/git/provider.ts` | Merge requests, diffs, discussions, comments, approvals and mergeability, merge, close, pipelines, jobs and job logs.    |
-| Shared model | `src/git/model.ts`                                   | Provider-neutral change request, pipeline and merge-readiness types, and the shared merge policy.                        |
-| Access check | `src/repos/access.ts`                                | Per-host verifier map; GitLab asks `GET /projects/:id` with the user's own token.                                        |
+| Part         | Where                                                              | What it does                                                                                                             |
+| ------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| URL identity | `src/repos/remote.ts`                                              | Accepts `https://<allowed host>/<group>[/<subgroup>...]/<project>[.git]` and canonicalises it to lower case with `.git`. |
+| Host adapter | `src/git/hosts.ts`                                                 | Git transport credentials (`oauth2` + token), extra Git options (internal CA), label and access policy per host.         |
+| REST adapter | `src/git/platforms/gitlab.ts`, registered in `src/git/provider.ts` | Merge requests, diffs, discussions, comments, approvals and mergeability, merge, close, pipelines, jobs and job logs.    |
+| Shared model | `src/git/model.ts`                                                 | Provider-neutral change request, pipeline and merge-readiness types, and the shared merge policy.                        |
+| Access check | `src/repos/access.ts`                                              | Per-host verifier map; GitLab asks `GET /projects/:id` with the user's own token.                                        |
 
 Adding another host needs one URL rule in `remote.ts`, one entry in `gitHosts`, one `GitProvider` adapter with
 `registerGitProvider(name, adapter)`, one verifier in `access.ts`, and one clause in the `repositories_remote_canonical`

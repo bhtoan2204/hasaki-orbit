@@ -8,42 +8,14 @@ import { prepareRepository, repositoryLock, checkoutForRun } from "../repos/work
 import { repositories, repositoryBaseBranch } from "../repos/service.ts";
 import { requireRunRepositoryAccess } from "../repos/access.ts";
 import { execution } from "../auth/execution.ts";
-import { instanceDirectory } from "../repos/paths.ts";
+import { instanceDirectory, unsafeRelativePath, validateCheckout } from "../repos/paths.ts";
 import { enqueue as enqueueIndex } from "../codeIntelligence/indexer.ts";
 import { config, codeIntelligenceEnabled } from "../config.ts";
 import { pool, q, one, type Db } from "../db/pool.ts";
-import { openPullRequest, pullRequestState } from "../bitbucket.ts";
-import {
-  openGithubPullRequest,
-  githubPullRequestState,
-  getGithubPullRequest,
-  githubChecks,
-  githubReviewDiscussions,
-} from "../github.ts";
-import {
-  closeGitlabMergeRequest,
-  commentOnGitlabMergeRequest,
-  getGitlabMergeRequest,
-  gitlabJobLog,
-  gitlabMergeReadiness,
-  gitlabMergeRequestChanges,
-  gitlabMergeRequestDiscussions,
-  gitlabMergeRequestState,
-  gitlabPipelines,
-  gitlabProjectMetadata,
-  gitlabRemoteOf,
-  mergeGitlabMergeRequest,
-  openGitlabMergeRequest,
-} from "../gitlab.ts";
-import type {
-  ChangeRequest,
-  ChangeRequestChanges,
-  ChangeRequestDiscussion,
-  ChangeRequestState,
-  MergeReadiness,
-  PipelineSummary,
-  PullRequestRef,
-} from "./model.ts";
+import { bitbucketPlatform } from "./platforms/bitbucket.ts";
+import { githubPlatform } from "./platforms/github.ts";
+import { gitlabPlatform } from "./platforms/gitlab.ts";
+import type { GitHostingPlatform } from "./platforms/platform.ts";
 import {
   branchWorktree,
   moveWorktree,
@@ -55,7 +27,6 @@ import {
   unregisterMissingWorktree,
 } from "../git.ts";
 import { overlapsLiveApplication } from "../platform/selfDevelopment.ts";
-import { unsafeRelativePath, validateCheckout } from "../repos/paths.ts";
 import {
   branchFor,
   normalizeBranchMap,
@@ -100,11 +71,11 @@ export type {
 } from "./model.ts";
 
 /**
- * Seam for Git hosting (REST half; transport and access live in ./hosts.ts). Bitbucket, GitHub and GitLab implement
- * the same calls; the optional ones report "unsupported" for providers without them. Worktree management stays in
- * src/git.ts. Tests replace every host at once via setGitProvider, or one host via setGitProviderFor.
+ * A repository's Git provider as workflow code uses it: the hosting platform's API (./platforms) plus the push from
+ * a worktree, which is local Git and the same for every host. Tests replace every host at once via setGitProvider,
+ * or one host via setGitProviderFor.
  */
-export interface GitProvider {
+export interface GitProvider extends GitHostingPlatform {
   name: string;
   /** Push `branch` from a worktree; must refuse dirty trees / branches without commits. Returns the commit list. */
   push(
@@ -113,71 +84,6 @@ export interface GitProvider {
     base?: string,
     expectedSha?: string,
   ): Promise<{ commits: string; note?: string }>;
-  /** Idempotent: updates the open PR for source → target if there is one. */
-  openOrUpdatePullRequest(pr: {
-    repo: string;
-    source: string;
-    target: string;
-    title: string;
-    description: string;
-    draft: boolean;
-    /** Canonical registry URL; required by hosts with several instances (GitLab), ignored by the others. */
-    remoteUrl?: string | null;
-  }): Promise<{
-    url: string;
-    created: boolean;
-    note: string;
-  }>;
-  /** Read-only lifecycle state of an existing PR (null: not a PR, e.g. a create-PR link). */
-  pullRequestState?(
-    pr: PullRequestRef,
-  ): Promise<{ state: string; merged_at: string | null; merge_commit: string | null } | null>;
-  /** Unified read model. */
-  getPullRequest?(pr: PullRequestRef): Promise<ChangeRequest>;
-  pullRequestChanges?(
-    pr: PullRequestRef,
-    opts?: { maxFiles?: number; maxDiffBytes?: number },
-  ): Promise<ChangeRequestChanges>;
-  pullRequestDiscussions?(
-    pr: PullRequestRef,
-  ): Promise<{ discussions: ChangeRequestDiscussion[]; truncated: boolean }>;
-  /** Posted by platform code paths only (never a free agent tool). */
-  commentOnPullRequest?(pr: PullRequestRef, body: string): Promise<{ id: number; url: string }>;
-  /** Provider mergeability + approvals + pipeline under the shared merge policy (git/model.ts). */
-  mergeReadiness?(pr: PullRequestRef): Promise<MergeReadiness>;
-  /** Human-triggered only: re-checks readiness and merges pinned to the checked head. */
-  mergePullRequest?(
-    pr: PullRequestRef,
-    opts: { deleteSourceBranch: boolean },
-  ): Promise<{
-    merged: boolean;
-    state: ChangeRequestState | null;
-    merge_commit: string | null;
-    reasons: string[];
-  }>;
-  closePullRequest?(pr: PullRequestRef): Promise<{ state: ChangeRequestState | null }>;
-  /** Recent CI pipelines of a branch (`ref`) or a PR (`url`); the newest includes its jobs. */
-  pipelines?(q: {
-    repo: string;
-    remoteUrl?: string | null;
-    ref?: string;
-    url?: string;
-  }): Promise<{ pipelines: PipelineSummary[]; truncated: boolean }>;
-  /** Default and protected branches of the repository, as the host reports them. */
-  repositoryMetadata?(q: { repo: string; remoteUrl?: string | null }): Promise<{
-    default_branch: string | null;
-    protected_branches: string[];
-    protected_branches_truncated: boolean;
-    visibility: string | null;
-    web_url: string | null;
-  }>;
-  /** Redacted tail of one CI job log. */
-  jobLog?(q: {
-    repo: string;
-    remoteUrl?: string | null;
-    jobId: number;
-    tail?: number;
-  }): Promise<{ log: string; truncated: boolean }>;
 }
 
 async function pushFromWorktree(path: string, branch: string, base?: string, expectedSha?: string) {
@@ -203,58 +109,12 @@ async function pushFromWorktree(path: string, branch: string, base?: string, exp
   );
 }
 
-export const bitbucketProvider: GitProvider = {
-  name: "bitbucket",
-  push: (path, branch, base, expectedSha) => pushFromWorktree(path, branch, base, expectedSha),
-  openOrUpdatePullRequest: (pr) =>
-    openPullRequest(pr.repo, pr.source, pr.title, pr.description, {
-      draft: pr.draft,
-      dest: pr.target,
-    }),
-  pullRequestState: (pr) => pullRequestState(pr.repo, pr.url),
-};
+const push: GitProvider["push"] = (path, branch, base, expectedSha) =>
+  pushFromWorktree(path, branch, base, expectedSha);
 
-export const githubProvider: GitProvider = {
-  name: "github",
-  push: (path, branch, base, expectedSha) => pushFromWorktree(path, branch, base, expectedSha),
-  openOrUpdatePullRequest: (pr) =>
-    openGithubPullRequest(pr.repo, pr.source, pr.title, pr.description, {
-      draft: pr.draft,
-      dest: pr.target,
-    }),
-  pullRequestState: (pr) => githubPullRequestState(pr.repo, pr.url),
-  getPullRequest: (pr) => getGithubPullRequest(pr.repo, pr.url),
-  pipelines: (q) => {
-    if (!q.url) throw new Error("GitHub checks are read for a pull request URL");
-    return githubChecks(q.repo, q.url);
-  },
-  pullRequestDiscussions: (pr) => githubReviewDiscussions(pr.repo, pr.url),
-};
-
-export const gitlabProvider: GitProvider = {
-  name: "gitlab",
-  push: (path, branch, base, expectedSha) => pushFromWorktree(path, branch, base, expectedSha),
-  openOrUpdatePullRequest: (pr) =>
-    openGitlabMergeRequest(gitlabRemoteOf(pr.remoteUrl), pr.source, pr.title, pr.description, {
-      draft: pr.draft,
-      dest: pr.target,
-    }),
-  pullRequestState: (pr) => gitlabMergeRequestState(gitlabRemoteOf(pr.remoteUrl), pr.url),
-  getPullRequest: (pr) => getGitlabMergeRequest(gitlabRemoteOf(pr.remoteUrl), pr.url),
-  pullRequestChanges: (pr, opts) =>
-    gitlabMergeRequestChanges(gitlabRemoteOf(pr.remoteUrl), pr.url, opts),
-  pullRequestDiscussions: (pr) =>
-    gitlabMergeRequestDiscussions(gitlabRemoteOf(pr.remoteUrl), pr.url),
-  commentOnPullRequest: (pr, body) =>
-    commentOnGitlabMergeRequest(gitlabRemoteOf(pr.remoteUrl), pr.url, body),
-  mergeReadiness: (pr) => gitlabMergeReadiness(gitlabRemoteOf(pr.remoteUrl), pr.url),
-  mergePullRequest: (pr, opts) =>
-    mergeGitlabMergeRequest(gitlabRemoteOf(pr.remoteUrl), pr.url, opts),
-  closePullRequest: (pr) => closeGitlabMergeRequest(gitlabRemoteOf(pr.remoteUrl), pr.url),
-  pipelines: (q) => gitlabPipelines(gitlabRemoteOf(q.remoteUrl), { ref: q.ref, url: q.url }),
-  jobLog: (q) => gitlabJobLog(gitlabRemoteOf(q.remoteUrl), q.jobId, q.tail),
-  repositoryMetadata: (q) => gitlabProjectMetadata(gitlabRemoteOf(q.remoteUrl)),
-};
+export const bitbucketProvider: GitProvider = { name: "bitbucket", push, ...bitbucketPlatform };
+export const githubProvider: GitProvider = { name: "github", push, ...githubPlatform };
+export const gitlabProvider: GitProvider = { name: "gitlab", push, ...gitlabPlatform };
 
 /** Production adapters by repositories.provider. */
 const registry = new Map<string, GitProvider>([

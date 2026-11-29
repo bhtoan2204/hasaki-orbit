@@ -13,7 +13,7 @@ import {
 } from "../src/git/provider.ts";
 import { gitHosts, isGitHost } from "../src/git/hosts.ts";
 import { evaluateMergeReadiness } from "../src/git/model.ts";
-import { setGitlabSleep } from "../src/gitlab.ts";
+import { setGitlabSleep } from "../src/git/platforms/gitlab.ts";
 
 /**
  * One contract, every Git hosting adapter. Each host is a small in-memory fake behind a mocked fetch: nothing here

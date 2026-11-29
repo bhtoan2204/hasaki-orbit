@@ -22,7 +22,7 @@ import {
   testRepositoryConnection,
 } from "../src/repos/workspaces.ts";
 import { migrateLegacyRepositories } from "../src/repos/legacy.ts";
-import { resolveBitbucket } from "../src/bitbucket.ts";
+import { resolveBitbucket } from "../src/git/platforms/bitbucket.ts";
 import { execution } from "../src/auth/execution.ts";
 import { createUser } from "../src/auth/users.ts";
 import { putUserSecret } from "../src/auth/secrets.ts";
@@ -601,7 +601,7 @@ test("scheduled indexing retains the requesting principal and never borrows anot
 test("authenticated publication uses the canonical workspace and registered default branch", async () => {
   const { bitbucketProvider, workspacesOf } = await import("../src/git/provider.ts");
   const { repositoryReference } = await import("../src/repos/service.ts");
-  const { openPullRequest } = await import("../src/bitbucket.ts");
+  const { openBitbucketPullRequest } = await import("../src/git/platforms/bitbucket.ts");
   const record = await one(
     pool,
     "SELECT run_id FROM execution_workspaces WHERE repo='portable' ORDER BY run_id LIMIT 1",
@@ -644,9 +644,15 @@ test("authenticated publication uses the canonical workspace and registered defa
   try {
     const repo = (await repositories.get("portable"))!;
     const result = await asA(() =>
-      openPullRequest(repositoryReference(repo), workspace.branch, "Changes", "Description", {
-        dest: repo.default_branch,
-      }),
+      openBitbucketPullRequest(
+        repositoryReference(repo),
+        workspace.branch,
+        "Changes",
+        "Description",
+        {
+          dest: repo.default_branch,
+        },
+      ),
     );
     assert.equal(result.created, true);
     assert.equal(calls.length, 2);
@@ -657,7 +663,8 @@ test("authenticated publication uses the canonical workspace and registered defa
 });
 
 test("Bitbucket resolves one owner's credential pair once per operation and observes rotation on the next call", async () => {
-  const { openPullRequest, listPullRequests } = await import("../src/bitbucket.ts");
+  const { openBitbucketPullRequest, listBitbucketPullRequests } =
+    await import("../src/git/platforms/bitbucket.ts");
   const originalFetch = globalThis.fetch;
   const authorization: string[] = [];
   globalThis.fetch = async (_url, init) => {
@@ -674,13 +681,15 @@ test("Bitbucket resolves one owner's credential pair once per operation and obse
   const secretReads = () =>
     spy.mock.calls.filter((call) => String(call.arguments[0]).includes("FROM user_secrets")).length;
   try {
-    await asA(() => openPullRequest("team/repo", "feature", "Title", "Body", { dest: "main" }));
+    await asA(() =>
+      openBitbucketPullRequest("team/repo", "feature", "Title", "Body", { dest: "main" }),
+    );
     assert.equal(secretReads(), 2, "one read per secret, shared by lookup and creation requests");
     assert.equal(authorization.length, 2);
     assert.equal(authorization[0], authorization[1]);
     await putUserSecret(userA, "bitbucket_token", "rotated-fixture-token");
     spy.mock.resetCalls();
-    await asA(() => listPullRequests("team/repo"));
+    await asA(() => listBitbucketPullRequests("team/repo"));
     assert.equal(secretReads(), 2);
     assert.equal(
       authorization[2],

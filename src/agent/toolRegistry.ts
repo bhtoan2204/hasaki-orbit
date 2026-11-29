@@ -12,7 +12,7 @@ import { currentUserId } from "../auth/execution.ts";
 import { can, denied, roleOfUser, type Capability } from "../authz/roles.ts";
 import { getUserSecret } from "../auth/secrets.ts";
 import { pool, q } from "../db/pool.ts";
-import { listPullRequests } from "../bitbucket.ts";
+import { listBitbucketPullRequests } from "../git/platforms/bitbucket.ts";
 import { workApi } from "../hasakiAuth.ts";
 import {
   appPods,
@@ -1268,7 +1268,7 @@ export function registerBuiltinTools() {
       allowedRepo(repo, ctx);
       const registry = await repositories.get(repo);
       const slug = registry ? repositoryReference(registry) : repo;
-      return listPullRequests(slug, { branch, state });
+      return listBitbucketPullRequests(slug, { branch, state });
     },
   });
   registerGitHostingTools();

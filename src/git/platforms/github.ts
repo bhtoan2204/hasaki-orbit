@@ -1,6 +1,7 @@
-import { config } from "./config.ts";
-import { currentUserId } from "./auth/execution.ts";
-import { getUserSecret } from "./auth/secrets.ts";
+import { config } from "../../config.ts";
+import { currentUserId } from "../../auth/execution.ts";
+import { getUserSecret } from "../../auth/secrets.ts";
+import { capChangedFiles, changeCaps, type GitHostingPlatform } from "./platform.ts";
 
 const API = "https://api.github.com";
 
@@ -312,6 +313,58 @@ export async function githubChecks(repo: string, url: string) {
   };
 }
 
+interface GithubFile {
+  filename?: string;
+  previous_filename?: string;
+  status?: string;
+  patch?: string;
+}
+const GITHUB_FILE_STATUS: Record<string, "added" | "deleted" | "renamed"> = {
+  added: "added",
+  removed: "deleted",
+  renamed: "renamed",
+};
+
+/** Changed files with their patches, capped by file count and total diff bytes (GitHub lists at most 3000 files). */
+export async function githubPullRequestChanges(
+  repo: string,
+  url: string,
+  opts: { maxFiles?: number; maxDiffBytes?: number } = {},
+) {
+  const id = prNumber(url);
+  const creds = await resolveGithub();
+  if (!id || !creds)
+    throw new Error("GitHub pull request not readable (no credentials or not a PR URL)");
+  const { owner, name } = splitRepo(repo);
+  const { maxFiles } = changeCaps(opts);
+  const listed: GithubFile[] = [];
+  let more = true;
+  for (let page = 1; more && listed.length <= maxFiles; page++) {
+    const batch = await gh(
+      creds.token,
+      `/repos/${owner}/${name}/pulls/${id}/files?per_page=100&page=${page}`,
+    );
+    const files: GithubFile[] = Array.isArray(batch) ? batch : [];
+    listed.push(...files);
+    more = files.length === 100;
+  }
+  return capChangedFiles(
+    listed.map((f) => {
+      const path = String(f.filename ?? "");
+      return {
+        path,
+        old_path: String(f.previous_filename ?? path),
+        status: GITHUB_FILE_STATUS[f.status ?? ""] ?? "modified",
+        diff: typeof f.patch === "string" ? f.patch : undefined,
+        // GitHub omits the patch of a binary or very large file; a pure rename has none to omit.
+        diffWithheld: typeof f.patch !== "string" && f.status !== "renamed",
+      };
+    }),
+    opts,
+    more,
+  );
+}
+
 /** Reviews as discussions: the latest CHANGES_REQUESTED of a reviewer is an unresolved thread until they approve. */
 export async function githubReviewDiscussions(repo: string, url: string) {
   const id = prNumber(url);
@@ -341,3 +394,20 @@ export async function githubReviewDiscussions(repo: string, url: string) {
     truncated: Array.isArray(reviews) && reviews.length >= 100,
   };
 }
+
+/** GitHub as a Git hosting platform (./platform.ts). */
+export const githubPlatform: GitHostingPlatform = {
+  openOrUpdatePullRequest: (pr) =>
+    openGithubPullRequest(pr.repo, pr.source, pr.title, pr.description, {
+      draft: pr.draft,
+      dest: pr.target,
+    }),
+  pullRequestState: (pr) => githubPullRequestState(pr.repo, pr.url),
+  getPullRequest: (pr) => getGithubPullRequest(pr.repo, pr.url),
+  pullRequestChanges: (pr, opts) => githubPullRequestChanges(pr.repo, pr.url, opts),
+  pullRequestDiscussions: (pr) => githubReviewDiscussions(pr.repo, pr.url),
+  pipelines: (q) => {
+    if (!q.url) throw new Error("GitHub checks are read for a pull request URL");
+    return githubChecks(q.repo, q.url);
+  },
+};

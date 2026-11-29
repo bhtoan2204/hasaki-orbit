@@ -23,8 +23,8 @@ import { CacheAside, singleflight } from "../cache/index.ts";
 import { getUserSecret } from "../auth/secrets.ts";
 import { repositories, projectScope, type RepositoryRow } from "./service.ts";
 import { repositoryRemote, type CanonicalRemote } from "./remote.ts";
-import { githubRepositoryAccess } from "../github.ts";
-import { gitlabRepositoryAccess, gitlabSecretKey } from "../gitlab.ts";
+import { githubRepositoryAccess } from "../git/platforms/github.ts";
+import { gitlabRepositoryAccess, gitlabSecretKey } from "../git/platforms/gitlab.ts";
 import { gitHost, isGitHost } from "../git/hosts.ts";
 
 export type RepoAction = "read" | "write" | "pull_request";

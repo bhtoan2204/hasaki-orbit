@@ -23,7 +23,7 @@ import {
   mergeGitlabMergeRequest,
   openGitlabMergeRequest,
   setGitlabSleep,
-} from "../src/gitlab.ts";
+} from "../src/git/platforms/gitlab.ts";
 
 // Fake credentials only. Every request goes to the mocked fetch below; nothing reaches a real GitLab.
 const TOKEN = "glpat-TESTTOKEN0000000000";

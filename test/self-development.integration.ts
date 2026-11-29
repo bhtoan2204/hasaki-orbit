@@ -12,7 +12,7 @@ import { pool } from "../src/db/pool.ts";
 import { migrate } from "../src/db/migrate.ts";
 import { prepareBranch } from "../src/git.ts";
 import { gitProviderFor } from "../src/git/provider.ts";
-import { openGithubPullRequest } from "../src/github.ts";
+import { openGithubPullRequest } from "../src/git/platforms/github.ts";
 import {
   assertSelfCodingIsolation,
   commandProcessEnv,

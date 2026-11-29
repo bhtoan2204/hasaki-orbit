@@ -52,7 +52,7 @@ Only Bitbucket Cloud HTTPS is supported for new registrations. Real Bitbucket to
 - `src/agent/stepPrompt.ts`
 - `src/agent/toolRegistry.ts`
 - `src/api/routes.ts`
-- `src/bitbucket.ts`
+- `src/git/platforms/bitbucket.ts`
 - `src/cli/migrate-repositories.ts`
 - `src/codeIntelligence/git.ts`
 - `src/codeIntelligence/indexer.ts`

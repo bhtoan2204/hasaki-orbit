@@ -8,7 +8,11 @@ import {
   type LifecycleInput,
 } from "../src/workflow/prLifecycle.ts";
 import { config } from "../src/config.ts";
-import { getGithubPullRequest, githubChecks, githubReviewDiscussions } from "../src/github.ts";
+import {
+  getGithubPullRequest,
+  githubChecks,
+  githubReviewDiscussions,
+} from "../src/git/platforms/github.ts";
 
 const H = "a".repeat(40);
 const OLD = "b".repeat(40);

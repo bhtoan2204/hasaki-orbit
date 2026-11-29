@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { config, gitlabConfig } from "../src/config.ts";
 import { gitHosts, knownHostsFor, sshUrlOf } from "../src/git/hosts.ts";
 import { sshGitSetup } from "../src/repos/git.ts";
-import { gitlabProjectMetadata, validSshPrivateKey } from "../src/gitlab.ts";
+import { gitlabProjectMetadata, validSshPrivateKey } from "../src/git/platforms/gitlab.ts";
 import { redactTraceValue } from "../src/workflow/trace.ts";
 
 /**

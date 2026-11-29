@@ -8,7 +8,7 @@ import {
   gitlabSshKeySecret,
   validSshPrivateKey,
   type GlToken,
-} from "../gitlab.ts";
+} from "../git/platforms/gitlab.ts";
 import { bindingStatus, advisoryKey, observedChats } from "../telegram/store.ts";
 import { botKey } from "../telegram/client.ts";
 import { pool, one, q } from "../db/pool.ts";
