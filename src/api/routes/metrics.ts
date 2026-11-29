@@ -9,6 +9,7 @@ import { dependencyMetrics } from "../../git/nodeDependencies.ts";
 import type { Route } from "./types.ts";
 import { mine, support } from "./shared.ts";
 import { accountUsage } from "../../agent/claudeUsage.ts";
+import { redisState } from "../../redis.ts";
 
 const metricsSwr = new StaleWhileRevalidate<Awaited<ReturnType<typeof metricsSummary>>>(
   "metrics.summary",
@@ -61,6 +62,7 @@ export const metricsRoutes: Route[] = [
         caches: cacheSnapshot(),
         singleflightInflight: singleflightInflight(),
         pool: poolGauges(),
+        redis: redisState(),
       };
     },
   ],

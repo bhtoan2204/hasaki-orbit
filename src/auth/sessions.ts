@@ -10,6 +10,8 @@ import {
   forgetSession,
   forgetUserSessions,
   rememberSession,
+  sharedSession,
+  shareSession,
 } from "./sessionCache.ts";
 import { config } from "../config.ts";
 
@@ -143,7 +145,7 @@ export async function login(
     "UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL",
     [row.id],
   );
-  forgetUserSessions(Number(row.id));
+  await forgetUserSessions(Number(row.id));
   await q(
     pool,
     "INSERT INTO sessions (user_id, token_hash, csrf_token, expires_at) VALUES ($1, $2, $3, $4)",
@@ -164,6 +166,10 @@ export async function sessionFromRequest(req: IncomingMessage): Promise<SessionU
   }
   for (const candidate of hashes) {
     const hit = cachedSession<SessionUser>(candidate);
+    if (hit) return hit;
+  }
+  for (const candidate of hashes) {
+    const hit = await sharedSession<SessionUser>(candidate);
     if (hit) return hit;
   }
   const row = await one<{
@@ -187,6 +193,7 @@ export async function sessionFromRequest(req: IncomingMessage): Promise<SessionU
   if (expiresAt <= Date.now()) return null;
   const user = { ...publicUser(row), csrf: row.csrf_token };
   rememberSession(row.token_hash, Number(row.id), expiresAt, user);
+  shareSession(row.token_hash, Number(row.id), expiresAt, user);
   return user;
 }
 
@@ -195,7 +202,7 @@ export async function logout(req: IncomingMessage) {
   if (!token) return;
   try {
     const hashes = sessionHashes(token);
-    for (const hash of hashes) forgetSession(hash);
+    for (const hash of hashes) await forgetSession(hash);
     await q(
       pool,
       "UPDATE sessions SET revoked_at = now() WHERE token_hash = ANY($1) AND revoked_at IS NULL",

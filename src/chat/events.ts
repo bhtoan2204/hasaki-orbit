@@ -6,6 +6,8 @@ import { chatRepository } from "./repository.ts";
 import type { ChatEventKind, EventRow } from "./types.ts";
 import { log } from "../logging.ts";
 import { ignoreError } from "../ignoreError.ts";
+import { config } from "../config.ts";
+import { redis, redisReady, redisSubscribe } from "../redis.ts";
 
 /**
  * Chat stream. Events live in `chat_events` (bounded payloads, one row per lifecycle step — never per token) and are
@@ -39,10 +41,11 @@ export async function emitChatEvent(input: {
 }
 
 function write(client: Client, e: EventRow) {
-  if (e.id <= client.cursor) return;
-  client.cursor = e.id;
+  // A live-only event (id 0, see emitStreamEvent) has no place in the replay order: no SSE id, cursor untouched.
+  if (e.id && e.id <= client.cursor) return;
+  if (e.id) client.cursor = e.id;
   client.res.write(
-    `id: ${e.id}\nevent: chat\ndata: ${JSON.stringify({ id: e.id, turn_id: e.turn_id, kind: e.kind, data: e.data, created_at: e.created_at })}\n\n`,
+    `${e.id ? `id: ${e.id}\n` : ""}event: chat\ndata: ${JSON.stringify({ id: e.id, turn_id: e.turn_id, kind: e.kind, data: e.data, created_at: e.created_at })}\n\n`,
   );
 }
 
@@ -72,6 +75,68 @@ function fanOut(raw: { id: number; conversation_id: number; owner_id: number }) 
     .catch((e) => log.error("chat stream fan-out:", (e as Error).message));
 }
 
+const STREAM_CHANNEL = "chat:stream";
+let unsubscribeStream: (() => void) | null = null;
+
+/** After the events already announced: a delta never overtakes an earlier stored event on its way to a client. */
+function deliverLive(row: EventRow) {
+  const targets = [...clients].filter(
+    (c) => c.conversationId === row.conversation_id && c.ownerId === row.owner_id,
+  );
+  if (!targets.length) return;
+  deliveries = deliveries.then(() => {
+    for (const c of targets) {
+      if (!clients.has(c)) continue;
+      if (c.queued) c.queued.push(row);
+      else write(c, row);
+    }
+  });
+}
+
+/**
+ * The live text of a running turn (response/reasoning deltas, provider activity): several events a second that are
+ * deleted when the turn ends. With Redis they are never written to PostgreSQL: clients on this instance receive them
+ * directly, other instances through Redis pub/sub. A client that misses some (reconnect, polling) recovers from the
+ * turn's checkpointed draft, as before. Without Redis, or when it does not accept the message, the event is stored in
+ * chat_events like any other. Returns whether a row was stored (the caller deletes stored rows when the turn ends).
+ */
+export async function emitStreamEvent(input: {
+  conversationId: number;
+  ownerId: number;
+  turnId: number;
+  kind: "response.delta" | "reasoning.delta" | "provider.activity";
+  data: Record<string, unknown>;
+}): Promise<"live" | "stored"> {
+  if (redisReady()) {
+    const row: EventRow = {
+      id: 0,
+      conversation_id: input.conversationId,
+      owner_id: input.ownerId,
+      turn_id: input.turnId,
+      kind: input.kind,
+      data: input.data,
+      created_at: new Date().toISOString(),
+    };
+    if (await redis.publish(STREAM_CHANNEL, JSON.stringify({ from: config.instanceId, row }))) {
+      deliverLive(row);
+      return "live";
+    }
+  }
+  await emitChatEvent(input);
+  return "stored";
+}
+
+function onStreamMessage(message: string) {
+  try {
+    const m = JSON.parse(message) as { from?: string; row?: EventRow };
+    // This instance's own clients were served directly when the event was published.
+    if (!m.row || m.from === config.instanceId) return;
+    deliverLive({ ...m.row, id: 0 });
+  } catch {
+    /* malformed payload */
+  }
+}
+
 function onNotify(payload: string) {
   try {
     const raw = JSON.parse(payload);
@@ -91,6 +156,7 @@ function onNotify(payload: string) {
  */
 function holdListener(holder: object) {
   holders.add(holder);
+  unsubscribeStream ??= redisSubscribe(STREAM_CHANNEL, onStreamMessage);
   unsubscribe ??= subscribe("chat_events", onNotify, () => {
     // Notifications sent while LISTEN was down are lost: replay each client from its cursor.
     for (const cl of clients) void catchUp(cl).catch(ignoreError("chat_stream.catch_up"));
@@ -99,7 +165,10 @@ function holdListener(holder: object) {
 }
 
 function releaseListener(holder: object) {
-  if (!holders.delete(holder) || holders.size || !unsubscribe) return;
+  if (!holders.delete(holder) || holders.size) return;
+  unsubscribeStream?.();
+  unsubscribeStream = null;
+  if (!unsubscribe) return;
   const u = unsubscribe;
   unsubscribe = null;
   void u().catch(ignoreError("chat_stream.unlisten"));
@@ -109,6 +178,8 @@ export async function stopChatStream() {
   for (const c of clients) c.res.end();
   clients.clear();
   holders.clear();
+  unsubscribeStream?.();
+  unsubscribeStream = null;
   const u = unsubscribe;
   unsubscribe = null;
   await u?.();

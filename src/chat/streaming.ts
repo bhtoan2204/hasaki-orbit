@@ -1,6 +1,6 @@
 import type { CompletionStreamEvent } from "../agent/completionStream.ts";
 import { chatRepository } from "./repository.ts";
-import { emitChatEvent } from "./events.ts";
+import { emitStreamEvent } from "./events.ts";
 import { ChatTurnError, chatFailure, type ChatFailure } from "./failures.ts";
 import type { TraceItem } from "./types.ts";
 import { log } from "../logging.ts";
@@ -58,6 +58,8 @@ export class TurnStream {
   private chain: Promise<void> = Promise.resolve();
   private lastCheckpoint = 0;
   private lastEmit = 0;
+  /** Whether any live event of this turn was stored in chat_events (no Redis): only those need deleting at the end. */
+  private stored = false;
   readonly trace: TraceItem[] = [];
   private ids: { conversationId: number; ownerId: number; turnId: number };
   private opts: { flushMs?: number; checkpointMs?: number };
@@ -160,23 +162,19 @@ export class TurnStream {
     const activities = this.activities.splice(0);
     // Only an actual emission starts the throttle window (begin() flushes an empty batch).
     if (reasoning || activities.length || this.visible !== this.sent) this.lastEmit = Date.now();
-    if (reasoning)
-      await emitChatEvent({
-        ...this.ids,
-        kind: "reasoning.delta",
-        data: { ...this.key, text: reasoning },
-      });
-    for (const label of activities)
-      await emitChatEvent({ ...this.ids, kind: "provider.activity", data: { ...this.key, label } });
+    const send = async (
+      kind: "response.delta" | "reasoning.delta" | "provider.activity",
+      data: Record<string, unknown>,
+    ) => {
+      if ((await emitStreamEvent({ ...this.ids, kind, data })) === "stored") this.stored = true;
+    };
+    if (reasoning) await send("reasoning.delta", { ...this.key, text: reasoning });
+    for (const label of activities) await send("provider.activity", { ...this.key, label });
     if (this.visible !== this.sent) {
       const offset = commonPrefix(this.sent, this.visible);
       const text = this.visible.slice(offset);
       this.sent = this.visible;
-      await emitChatEvent({
-        ...this.ids,
-        kind: "response.delta",
-        data: { ...this.key, offset, text },
-      });
+      await send("response.delta", { ...this.key, offset, text });
     }
     const wait = (this.opts.checkpointMs ?? 1000) - (Date.now() - this.lastCheckpoint);
     if (wait <= 0) await this.checkpoint();
@@ -198,7 +196,7 @@ export class TurnStream {
     if (this.checkpointTimer) clearTimeout(this.checkpointTimer);
     this.checkpointTimer = null;
     await this.enqueue(() => this.checkpoint(""));
-    await chatRepository.dropStreamEvents(this.ids.turnId);
+    if (this.stored) await chatRepository.dropStreamEvents(this.ids.turnId);
   }
 }
 

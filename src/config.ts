@@ -107,6 +107,17 @@ export interface Config {
     /** CACHE */
     mode?: string;
   };
+  /**
+   * Optional Redis (REDIS_URL, e.g. redis://:password@host:6379/0). It only takes load off PostgreSQL: shared session
+   * and read caches and the live chat stream. Nothing is stored only there, and every use falls back to the database
+   * when Redis is unset or unreachable.
+   */
+  redis: {
+    /** REDIS_URL */
+    url?: string;
+    /** REDIS_PREFIX: key namespace, so several installations can share one Redis. Default "orbit:". */
+    prefix?: string;
+  };
   chat: {
     /** CHAT_DOCUMENTS_PER_MESSAGE */
     documentsPerMessage?: string;
@@ -925,6 +936,7 @@ const ENGINE = LIVE ? ("go" as const) : ("typescript" as const);
 const defaults: Config = {
   auth: {},
   cache: {},
+  redis: {},
   chat: {},
   agentEnv: {},
   hasakiWorkBrowser: {},
@@ -1646,6 +1658,8 @@ function load(): Config {
   cfg.auth.secretPrevious = process.env.AUTH_SECRET_PREVIOUS;
   cfg.auth.ciphertextFormat = process.env.AUTH_CIPHERTEXT_FORMAT;
   cfg.cache.mode = process.env.CACHE;
+  cfg.redis.url = process.env.REDIS_URL?.trim() || cfg.redis.url;
+  cfg.redis.prefix = process.env.REDIS_PREFIX?.trim() || cfg.redis.prefix || "orbit:";
   cfg.chat.documentsPerMessage = process.env.CHAT_DOCUMENTS_PER_MESSAGE;
   cfg.chat.documentMaxBytes = process.env.CHAT_DOCUMENT_MAX_BYTES;
   cfg.chat.nativeTools = process.env.CHAT_NATIVE_TOOLS;

@@ -39,6 +39,7 @@ import { seedKnowledge } from "./knowledge/service.ts";
 import { startEventStream, stopEventStream } from "./api/stream.ts";
 import { startGoService } from "./retrieval/goService.ts";
 import { stopChatStream } from "./chat/events.ts";
+import { closeRedis, redisEnabled } from "./redis.ts";
 import { recoverInstanceTurns } from "./chat/runtime.ts";
 import { childGroups } from "./workflow/local.ts";
 import { delegatedScopeAvailable, stopSupervised } from "./agent/process/supervisor.ts";
@@ -89,6 +90,7 @@ await startEventStream();
 // Other processes' writes to cached tables (knowledge, repositories, workflows) arrive here; caches are bypassed while
 // this listener is down.
 await startCacheInvalidation();
+if (redisEnabled()) log.info("redis: shared session/read caches and live chat stream enabled");
 
 // Bind the port BEFORE starting workers: a second copy of the server (port already taken) must exit without having
 // claimed any job — otherwise it claims work, dies, and the job later fails with "worker lease expired".
@@ -172,6 +174,7 @@ async function shutdown(reason: string, code: number) {
   server.close();
   void stopEventStream(); // open SSE responses would otherwise keep server.close() waiting
   void stopChatStream();
+  void closeRedis();
   void stopCacheInvalidation(); // the last subscriber closes the shared LISTEN connection
   childGroups.killAll(); // detached command process groups (go test, ...) would otherwise outlive the server
   void stopSupervised(); // Go launchers clean up their cgroup (they also do by themselves when this process dies)

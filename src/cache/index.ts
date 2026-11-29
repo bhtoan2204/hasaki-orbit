@@ -7,7 +7,10 @@ import {
   type ListenerClient,
   type Unsubscribe,
 } from "../db/listener.ts";
+import { createHash } from "node:crypto";
+import { deserialize, serialize } from "node:v8";
 import { log } from "../logging.ts";
+import { redis, redisEnabled } from "../redis.ts";
 
 /**
  * In-process caches for data that is read often and written rarely. Every read that hits saves a database round trip
@@ -28,6 +31,11 @@ import { log } from "../logging.ts";
  *                    nothing cached may be trusted until the listener is back (it flushes again on reconnect).
  *   backstop         every entry also expires after its TTL.
  * Values are returned as structured clones: a caller mutating a row never corrupts the cache.
+ *
+ * Shared level (REDIS_URL set): a value this process does not hold is looked up in Redis before the database, so the
+ * instances (and a restarted process) share one load. CacheAside entries live under a per-cache generation that every
+ * invalidation increments, so a value loaded before a write is never found again; StaleWhileRevalidate entries carry
+ * their age. Redis being down or slow is a miss: the database path is unchanged.
  * CACHE=off disables all caches (every get loads).
  */
 
@@ -54,6 +62,27 @@ const stat = (name: string): CacheStat =>
     evictions: { capacity: 0, expired: 0, invalidated: 0 },
     refreshFailures: 0,
   });
+
+/** Values larger than this stay local: one huge aggregate must not occupy Redis or the event loop serializing it. */
+const SHARED_MAX_BYTES = 2 * 1024 * 1024;
+const sharedOn = () => !DISABLED && redisEnabled();
+const digest = (key: string) => createHash("sha1").update(key).digest("hex");
+function pack(value: unknown): Buffer | null {
+  try {
+    const b = serialize(value);
+    return b.length <= SHARED_MAX_BYTES ? b : null;
+  } catch {
+    return null; // not serializable (a function, a socket): local only
+  }
+}
+function unpack<T>(b: Buffer | null): T | undefined {
+  if (!b) return undefined;
+  try {
+    return deserialize(b) as T;
+  } catch {
+    return undefined;
+  }
+}
 
 const registry = new Set<CacheAside<unknown>>();
 const swrRegistry = new Set<StaleWhileRevalidate<unknown>>();
@@ -98,7 +127,7 @@ export class CacheAside<V> {
     const f = this.inflight.get(key);
     if (f && f.gen === this.gen) return structuredClone(await f.p);
     const gen = this.gen;
-    const p = load();
+    const p = sharedOn() ? this.loadShared(key, gen, load) : load();
     this.inflight.set(key, { gen, p });
     try {
       const v = await p;
@@ -118,8 +147,24 @@ export class CacheAside<V> {
     }
   }
 
+  /** Redis before the database; what the database returned is offered to the other instances. */
+  private async loadShared(key: string, gen: number, load: () => Promise<V>): Promise<V> {
+    const sharedGen = (await redis.get(`ca:gen:${this.name}`)) ?? "0";
+    const at = `ca:${this.name}:${sharedGen}:${digest(key)}`;
+    const hit = unpack<{ v: V }>(await redis.getBuffer(at));
+    if (hit) return hit.v;
+    const v = await load();
+    // Stored under the generation read BEFORE the load: an invalidation since then makes this entry unreachable.
+    if (gen === this.gen && usable()) {
+      const packed = pack({ v });
+      if (packed) void redis.set(at, packed, this.ttlMs);
+    }
+    return v;
+  }
+
   clear() {
     this.gen++;
+    if (sharedOn()) void redis.incr(`ca:gen:${this.name}`);
     stat(this.name).evictions.invalidated += this.entries.size;
     this.entries.clear();
     this.inflight.clear();
@@ -148,8 +193,7 @@ export class StaleWhileRevalidate<V> {
     return this.refreshing.size;
   }
 
-  private store(key: string, value: V) {
-    const now = Date.now();
+  private store(key: string, value: V, now = Date.now()) {
     this.entries.delete(key);
     // Bounded sweep: the oldest entries sit first; drop the ones past maxStale (at most a few per call).
     let swept = 0;
@@ -168,6 +212,15 @@ export class StaleWhileRevalidate<V> {
   async get(key: string, load: () => Promise<V>): Promise<V> {
     if (DISABLED) return load();
     let e = this.entries.get(key);
+    if (!e && redisEnabled() && !this.refreshing.has(key)) {
+      // Another instance (or this process before a restart) may hold it: adopt it with its original age.
+      const hit = unpack<{ at: number; value: V }>(
+        await redis.getBuffer(`swr:${this.name}:${digest(key)}`),
+      );
+      if (hit && Date.now() - hit.at < this.maxStaleMs && !this.entries.has(key))
+        this.store(key, hit.value, hit.at);
+      e = this.entries.get(key);
+    }
     let age = e ? Date.now() - e.at : Infinity;
     if (e && age >= this.maxStaleMs) {
       this.entries.delete(key);
@@ -185,7 +238,14 @@ export class StaleWhileRevalidate<V> {
       const running = this.refreshing.get(key);
       if (running) return running;
       const p = load()
-        .then((v) => (this.store(key, v), v))
+        .then((v) => {
+          this.store(key, v);
+          if (redisEnabled()) {
+            const packed = pack({ at: Date.now(), value: v });
+            if (packed) void redis.set(`swr:${this.name}:${digest(key)}`, packed, this.maxStaleMs);
+          }
+          return v;
+        })
         .catch((err) => {
           stat(this.name).refreshFailures++;
           throw err;

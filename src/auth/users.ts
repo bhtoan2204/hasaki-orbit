@@ -64,7 +64,7 @@ export async function setPassword(userId: number, password: string) {
       userId,
     ]);
   });
-  forgetUserSessions(userId);
+  await forgetUserSessions(userId);
 }
 
 export async function setActive(userId: number, active: boolean) {
@@ -82,7 +82,7 @@ export async function setActive(userId: number, active: boolean) {
         [userId],
       );
   });
-  forgetUserSessions(userId);
+  await forgetUserSessions(userId);
 }
 
 export async function userByUsername(username: string) {

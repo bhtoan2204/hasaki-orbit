@@ -240,6 +240,9 @@ process.env.PATH = `${testBin}:${process.env.PATH || ""}`;
 // Tests must never inherit a developer's live Telegram bot or receiver settings. Individual Telegram tests
 // explicitly point config at their local mocked Bot API after the isolated database is ready.
 for (const key of [
+  // Never a developer's Redis: suites that need one start their own (test/redis.integration.ts).
+  "REDIS_URL",
+  "REDIS_PREFIX",
   "TELEGRAM_BOT_TOKEN",
   "TELEGRAM_CHAT_ID",
   "TELEGRAM_MODE",
