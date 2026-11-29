@@ -8,6 +8,7 @@ import type { ExecResult } from "../types.ts";
 import { languagePolicy, outputLocale, type OutputLocale } from "../../agent/language.ts";
 import { agentProvider, type AgentProvider } from "../../agent/provider.ts";
 import { completeForRun } from "../../agent/complete.ts";
+import { pinEffortIfSupported } from "../../agent/effortDerivation.ts";
 import { TEST_POLICY } from "../templates.ts";
 import { ignoreError } from "../../ignoreError.ts";
 
@@ -332,10 +333,15 @@ async function askProvider<T>(
   ctx?: ExecutionContext,
   provider: AgentProvider = "claude",
 ): Promise<T> {
+  const active = ctx?.run?.agent_configuration
+    ? ctx.run.agent_configuration.effort_derivation?.mode === "auto"
+    : config.agent.effortDerivation.enabled;
   const done = await completeForRun(
     { ...(ctx?.run ?? {}), agent_provider: provider },
     prompt,
     ctx?.signal,
+    null,
+    pinEffortIfSupported({ provider, active }),
   );
   if (ctx)
     await ctx

@@ -416,3 +416,46 @@ describe("resolveAgentValues effort derivation (commit 3)", () => {
     assert.match(matched.sources.reasoning_effort!, /clamped to low/);
   });
 });
+
+describe("pinEffortIfSupported activation (commit 4)", () => {
+  test("returns {} when inactive even if provider supports low", () => {
+    assert.deepEqual(pinEffortIfSupported({ provider: "claude", active: false }), {});
+  });
+
+  test("pins low when active and supported; skips Cursor", () => {
+    assert.deepEqual(pinEffortIfSupported({ provider: "claude", active: true }), {
+      reasoning_effort: "low",
+    });
+    assert.deepEqual(pinEffortIfSupported({ provider: "cursor", active: true }), {});
+  });
+
+  test("explicit medium pin is not forced down by pinEffortIfSupported", () => {
+    assert.deepEqual(pinEffortIfSupported({ provider: "claude", active: true, effort: "medium" }), {
+      reasoning_effort: "medium",
+    });
+  });
+});
+
+import { join } from "node:path";
+import { probeModelEfforts } from "../src/agent/providerProbes.ts";
+
+describe("probeModelEfforts (commit 4)", () => {
+  test("returns null for non-codex providers", async () => {
+    assert.equal(await probeModelEfforts("claude", "sonnet"), null);
+  });
+
+  test("returns gpt-test efforts from fake-codex catalog", async () => {
+    const previous = process.env.CODEX_BIN;
+    process.env.CODEX_BIN = join(import.meta.dirname, "fixtures/fake-codex.mjs");
+    try {
+      const result = await probeModelEfforts("codex", "gpt-test");
+      assert.ok(result);
+      assert.equal(result.provider, "codex");
+      assert.equal(result.model, "gpt-test");
+      assert.deepEqual(result.efforts as string[], ["low", "high"]);
+    } finally {
+      if (previous === undefined) delete process.env.CODEX_BIN;
+      else process.env.CODEX_BIN = previous;
+    }
+  });
+});

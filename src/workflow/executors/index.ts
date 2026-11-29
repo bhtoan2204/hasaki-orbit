@@ -25,6 +25,8 @@ import { providerTestFailureAdvisor, setTestFailureAdvisor } from "./testFailure
 import { setKnowledgeChangeAnalyzer, setSkillDrafter } from "../../knowledge/learning.ts";
 import { modelChangeAnalyzer, modelSkillDrafter } from "../../agent/learningModel.ts";
 import { completeForRun } from "../../agent/complete.ts";
+import { pinEffortIfSupported } from "../../agent/effortDerivation.ts";
+import { parseAgentProvider } from "../../agent/provider.ts";
 import { setFeedbackModel } from "../engine.ts";
 
 /** StepExecutorRegistry defaults. Tests replace individual entries with registerExecutor(). */
@@ -48,6 +50,20 @@ export function registerDefaultExecutors() {
   setKnowledgeChangeAnalyzer(modelChangeAnalyzer);
   setSkillDrafter(modelSkillDrafter);
   // Feedback routing: one classification call through the run's provider (engine falls back to cues without it).
-  setFeedbackModel(async (run, prompt) => (await completeForRun(run, prompt)).text);
+  setFeedbackModel(async (run, prompt) => {
+    const provider = parseAgentProvider(run.agent_provider) ?? "claude";
+    return (
+      await completeForRun(
+        run,
+        prompt,
+        undefined,
+        null,
+        pinEffortIfSupported({
+          provider,
+          active: run.agent_configuration?.effort_derivation?.mode === "auto",
+        }),
+      )
+    ).text;
+  });
   setMergeModel(async (run, prompt, signal) => (await completeForRun(run, prompt, signal)).text);
 }

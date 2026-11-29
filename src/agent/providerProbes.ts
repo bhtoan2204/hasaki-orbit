@@ -1,9 +1,10 @@
 import { antigravityConfig, codexConfig, config, copilotConfig } from "../config.ts";
 import type { AgentProvider } from "./provider.ts";
 import type { DiscoveryProbe } from "./providerDiscovery.ts";
+import type { ModelEffortsConstraint } from "./effortDerivation.ts";
 import { antigravityCapabilities } from "./providers/antigravity/capabilities.ts";
 import { claudeCapabilities, claudeDiscovery } from "./providers/claude/capabilities.ts";
-import { codexCapabilities } from "./providers/codex/capabilities.ts";
+import { codexCapabilities, lookupCodexModelEfforts } from "./providers/codex/capabilities.ts";
 import { copilotCapabilities } from "./providers/copilot/capabilities.ts";
 import { cursorBinary, cursorCapabilities } from "./providers/cursor/capabilities.ts";
 
@@ -115,4 +116,22 @@ export function probeHandoffReadiness(
   agent: { model?: string | null; reasoning_effort?: string | null },
 ) {
   return ADAPTERS[provider].readiness(agent);
+}
+
+/**
+ * Claim-time per-model effort list for auto-derive clamp. Returns null on non-Codex,
+ * catalog miss, or timeout so callers fall back to provider-only clamp.
+ */
+export async function probeModelEfforts(
+  provider: AgentProvider,
+  model: string | null | undefined,
+): Promise<ModelEffortsConstraint | null> {
+  if (provider !== "codex") return null;
+  try {
+    const efforts = await lookupCodexModelEfforts(model);
+    if (!efforts) return null;
+    return { provider: "codex", model: model ?? null, efforts };
+  } catch {
+    return null;
+  }
 }

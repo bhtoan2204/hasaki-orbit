@@ -1,6 +1,7 @@
 import type { WorkItemRow } from "../../workitems/repository.ts";
 import { loadAgentConfiguration } from "../../agent/configurationStore.ts";
 import { completeForRun } from "../../agent/complete.ts";
+import { pinEffortIfSupported } from "../../agent/effortDerivation.ts";
 import { advance } from "../progression.ts";
 import { EngineError, lockRun, setRunStatus, type AfterCommit } from "../mutations.ts";
 import { collectMicroEvidence } from "../microEvidence.ts";
@@ -250,8 +251,21 @@ export async function resolveRunGraph(c: Db, input: StartRunInput): Promise<Reso
             : undefined,
       },
       input.profile ?? "AUTO",
-      (prompt) =>
-        completeForRun({ agent_provider: input.agentProvider }, prompt, AbortSignal.timeout(5000)),
+      (prompt) => {
+        const provider = resolveAgentProvider(
+          input.agentProvider ?? config.agent.defaultProvider ?? "claude",
+        );
+        return completeForRun(
+          { agent_provider: input.agentProvider },
+          prompt,
+          AbortSignal.timeout(5000),
+          null,
+          pinEffortIfSupported({
+            provider,
+            active: config.agent.effortDerivation.enabled,
+          }),
+        );
+      },
     );
   }
   const complexity = classifyComplexity(decision0, { priorFailureRuns }, inputs.complexity);

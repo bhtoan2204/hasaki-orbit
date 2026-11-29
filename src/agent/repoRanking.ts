@@ -2,7 +2,9 @@ import { ignoreError } from "../ignoreError.ts";
 import type { RankedRepository, RepositoryRow } from "../repos/service.ts";
 import type { ExecutionContext } from "../workflow/executors/registry.ts";
 import { completeForRun } from "./complete.ts";
+import { pinEffortIfSupported } from "./effortDerivation.ts";
 import { languagePolicy, outputLocale } from "./language.ts";
+import { parseAgentProvider } from "./provider.ts";
 
 /** AI-assisted repository ranking across any configured provider: may only reorder/explain candidates from the deterministic list. */
 export async function rankRepositories(
@@ -45,7 +47,17 @@ export async function rankRepositories(
     ).slice(0, 8000),
     "</untrusted_input>",
   ].join("\n");
-  const done = await completeForRun(ctx.run, prompt, ctx.signal);
+  const provider = parseAgentProvider(ctx.run.agent_provider) ?? "claude";
+  const done = await completeForRun(
+    ctx.run,
+    prompt,
+    ctx.signal,
+    null,
+    pinEffortIfSupported({
+      provider,
+      active: ctx.run.agent_configuration?.effort_derivation?.mode === "auto",
+    }),
+  );
   await ctx.recordMetrics({ ranking: done.metrics }).catch(ignoreError("agent.record_metrics"));
   const out = done.text;
   const json = out.match(/\[[\s\S]*\]/)?.[0];

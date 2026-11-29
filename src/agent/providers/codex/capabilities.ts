@@ -37,6 +37,12 @@ const REQUIRED_RESUME_FLAGS = [
 const NO_FALLBACK = "The platform will not fall back to Claude or another provider.";
 
 let capCache: { key: string; at: number; value: CodexCapability } | null = null;
+/** Model catalog memo keyed by bin only (effort-independent); shared by claim-time effort probes. */
+let modelCatalogCache: {
+  bin: string;
+  at: number;
+  models: NonNullable<CodexCapability["models"]>;
+} | null = null;
 
 /** Environment for every Codex child: no platform secrets, no API keys (no silent switch to API billing). */
 export function codexEnv(
@@ -158,7 +164,7 @@ async function probe(bin: string, model: string, effort: string): Promise<CodexC
         .slice(0, 200)}). Run \`codex login\` on the worker machine. ${NO_FALLBACK}`,
     };
   }
-  const models = await modelCatalog(bin);
+  const models = await modelCatalog(bin, 30_000);
   const cap: CodexCapability = { ok: true, bin, version, auth, models: models ?? undefined };
   const problem = models ? checkModel(models, model, effort) : null;
   if (problem) return { ...cap, ok: false, kind: "model", error: `${problem} ${NO_FALLBACK}` };
@@ -171,12 +177,21 @@ interface CatalogModel {
   default_reasoning_level?: unknown;
 }
 
-async function modelCatalog(bin: string): Promise<CodexCapability["models"] | null> {
+async function modelCatalog(
+  bin: string,
+  timeoutMs = 30_000,
+): Promise<CodexCapability["models"] | null> {
+  if (
+    modelCatalogCache &&
+    modelCatalogCache.bin === bin &&
+    Date.now() - modelCatalogCache.at < 5 * 60_000
+  )
+    return modelCatalogCache.models;
   try {
-    const r = await run(bin, ["debug", "models"], 30_000);
+    const r = await run(bin, ["debug", "models"], timeoutMs);
     const d = JSON.parse(r.stdout);
     const list: unknown[] = Array.isArray(d) ? d : Array.isArray(d?.models) ? d.models : [];
-    return list
+    const models = list
       .filter(
         (m): m is CatalogModel => typeof (m as Partial<CatalogModel> | null)?.slug === "string",
       )
@@ -190,9 +205,26 @@ async function modelCatalog(bin: string): Promise<CodexCapability["models"] | nu
         default_effort:
           typeof m.default_reasoning_level === "string" ? m.default_reasoning_level : undefined,
       }));
+    if (models.length) modelCatalogCache = { bin, at: Date.now(), models };
+    return models;
   } catch {
     return null; // catalog unavailable: the CLI reports an unsupported model when the turn starts
   }
+}
+
+/**
+ * Claim-time Codex model effort list (bin-keyed catalog cache, short timeout).
+ * Returns null on miss/timeout so callers clamp by provider only; does not use codexCapabilities(selection).
+ */
+export async function lookupCodexModelEfforts(
+  model: string | null | undefined,
+  timeoutMs = 3_000,
+): Promise<readonly string[] | null> {
+  const bin = codexConfig().bin;
+  const models = await modelCatalog(bin, timeoutMs);
+  if (!models?.length || !model) return null;
+  const entry = models.find((m) => m.slug === model);
+  return entry?.efforts ?? null;
 }
 
 /** Null when the model (empty = account default) and effort are in the catalog. */

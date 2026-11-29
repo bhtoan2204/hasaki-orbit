@@ -25,6 +25,8 @@ import {
 } from "../../agent/health.ts";
 import { count } from "../../runtimeMetrics.ts";
 import { fallbackPolicy, resolveStepAgent, effectiveStepConfig } from "../../agent/stepAgent.ts";
+import { probeModelEfforts } from "../../agent/providerProbes.ts";
+import type { ModelEffortsConstraint } from "../../agent/effortDerivation.ts";
 import { normalizeProviderFailure, safeDiagnostics } from "../../agent/telemetry.ts";
 import type pg from "pg";
 import { config } from "../../config.ts";
@@ -120,6 +122,47 @@ async function healthyProviderSwitch(jobId: number, known?: JobPreview | null) {
   }
 }
 
+/** Preview expected provider/model for claim-time Codex effort probe (outside withTx). */
+async function previewModelEfforts(
+  jobId: number,
+  healthSwitch: Awaited<ReturnType<typeof healthyProviderSwitch>>,
+  known?: JobPreview | null,
+): Promise<ModelEffortsConstraint | null> {
+  try {
+    const preview = known === undefined ? await previewJob(jobId) : known;
+    if (
+      !preview?.agent_configuration ||
+      preview.agent_configuration.effort_derivation?.mode !== "auto" ||
+      !["agent", "coding_agent"].includes(preview.type)
+    )
+      return null;
+    const step = {
+      type: preview.type,
+      config: preview.config ?? {},
+      agent_override: healthSwitch
+        ? {
+            ...((preview.agent_override ?? {}) as object),
+            provider: healthSwitch.to,
+            model: null,
+            reasoning_effort: null,
+          }
+        : preview.agent_override,
+    };
+    const effective = resolveStepAgent(
+      {
+        agent_provider: preview.agent_provider,
+        profile: preview.profile,
+        agent_configuration: preview.agent_configuration,
+      },
+      step,
+    );
+    if (!effective || effective.provider !== "codex") return null;
+    return probeModelEfforts("codex", effective.model);
+  } catch {
+    return null;
+  }
+}
+
 /** Claim-time validation + attempt creation. Returns null when the job is stale (nothing to do). */
 export async function beginAttempt(
   job: JobRow,
@@ -127,6 +170,7 @@ export async function beginAttempt(
   preview?: JobPreview | null,
 ): Promise<BegunAttempt | null> {
   const healthSwitch = await healthyProviderSwitch(job.id, preview);
+  const modelEfforts = await previewModelEfforts(job.id, healthSwitch, preview);
   return withTx(async (c, afterCommit) => {
     const run = await lockRun(c, job.run_id);
     if (run.worker_instance !== config.instanceId || !(await ownsInstance(c))) return null;
@@ -183,7 +227,7 @@ export async function beginAttempt(
     }
     if (await deferForActiveWork(c, run, step, j)) return null;
     await applyHealthSwitch(c, run, step, healthSwitch);
-    const effective = await resolveEffectiveAgent(c, run, step);
+    const effective = await resolveEffectiveAgent(c, run, step, modelEfforts);
     const { n } = (await one<{ n: number }>(
       c,
       "SELECT COALESCE(max(number), 0)::int + 1 AS n FROM workflow_step_attempts WHERE step_id = $1",
@@ -390,7 +434,12 @@ async function applyHealthSwitch(
 }
 
 /** The agent configuration the attempt will run with (frozen per run, or the previous attempt's for legacy runs); folds it into the step config. */
-async function resolveEffectiveAgent(c: pg.PoolClient, run: RunRow, step: StepRow) {
+async function resolveEffectiveAgent(
+  c: pg.PoolClient,
+  run: RunRow,
+  step: StepRow,
+  modelEfforts?: ModelEffortsConstraint | null,
+) {
   const previous =
     run.agent_configuration === null
       ? await one<{ effective_agent: AttemptRow["effective_agent"] }>(
@@ -402,7 +451,7 @@ async function resolveEffectiveAgent(c: pg.PoolClient, run: RunRow, step: StepRo
   const effective =
     run.agent_configuration === null
       ? (previous?.effective_agent ?? null)
-      : resolveStepAgent(run, step);
+      : resolveStepAgent(run, step, { modelEfforts });
   step.config = effectiveStepConfig(step.config, effective);
   return effective;
 }
