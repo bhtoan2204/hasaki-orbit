@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
 import { config } from "../config.ts";
-import { pool, q, one, withTx } from "../db/pool.ts";
+import { pool, q, one, watchPoolErrors, withTx } from "../db/pool.ts";
 import { HttpError } from "../http/error.ts";
 import { botKey, telegramCall, TelegramApiError, validWebhookSecret } from "./client.ts";
 import { advisoryKey, queue, queueMany } from "./store.ts";
@@ -370,12 +370,14 @@ const textLimitSafe = (s: string) =>
   s.replace(/bot\d+:[A-Za-z0-9_-]+/g, "bot[redacted]").slice(0, 200);
 export function startTelegramTransport() {
   // A reserved lock connection must not exhaust the application pool (including poolMax=1).
-  const consumerPool = new pg.Pool({
-    connectionString: config.databaseUrl,
-    max: 1,
-    connectionTimeoutMillis: config.database.connectionTimeoutMillis,
-    keepAlive: true,
-  });
+  const consumerPool = watchPoolErrors(
+    new pg.Pool({
+      connectionString: config.databaseUrl,
+      max: 1,
+      connectionTimeoutMillis: config.database.connectionTimeoutMillis,
+      keepAlive: true,
+    }),
+  );
   const stopping = new AbortController();
   let lastFailure = "",
     refreshedAt = 0,
