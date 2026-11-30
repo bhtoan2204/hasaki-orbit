@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   StepAgentConfig,
   validateAgentOptions,
+  withoutRetiredProvider,
   FallbackPolicy,
   type EffectiveAgent,
 } from "../agent/stepAgent.ts";
@@ -104,7 +105,7 @@ export const StepSpec = z
       return;
     }
     try {
-      validateAgentOptions(StepAgentConfig.parse(step.config.agent));
+      validateAgentOptions(StepAgentConfig.parse(withoutRetiredProvider(step.config.agent)));
     } catch (e) {
       ctx.addIssue({
         code: "custom",

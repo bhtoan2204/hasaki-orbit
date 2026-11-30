@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mergeTemplateSpec } from "../src/workflow/definitions.ts";
-import { FallbackPolicy, fallbackPolicy } from "../src/agent/stepAgent.ts";
+import {
+  FallbackPolicy,
+  StepAgentConfig,
+  fallbackPolicy,
+  resolveStepAgent,
+} from "../src/agent/stepAgent.ts";
 import { validateSpec } from "../src/workflow/graph.ts";
 import { TEMPLATES } from "../src/workflow/templates.ts";
 
@@ -78,4 +83,30 @@ test("a template update merges into a definition whose local edit names a remove
   const merged = validateSpec(mergeTemplateSpec(base, edited, update));
   assert.equal(merged.name, update.name, "the template change is applied");
   assert.deepEqual(fallbackPolicy(merged.steps[at]).providers, ["claude", "codex", "cursor"]);
+});
+
+test("a template update merges into a definition whose local edit pins a removed provider", () => {
+  const shipped = TEMPLATES.find((t) => t.key === "feature-implementation")!.spec;
+  const base = validateSpec(shipped);
+  const edited = structuredClone(base) as {
+    steps: Array<{ type: string; config: Record<string, unknown> }>;
+  };
+  const at = edited.steps.findIndex((s) => s.type === "coding_agent" || s.type === "agent");
+  edited.steps[at].config = {
+    ...edited.steps[at].config,
+    agent: {
+      provider: "antigravity",
+      model: "gemini-3-pro",
+      reasoning_effort: "high",
+      max_turns: 40,
+    },
+  };
+  const update = { ...structuredClone(base), name: `${base.name} (updated)` };
+
+  const merged = validateSpec(mergeTemplateSpec(base, edited, update));
+  assert.equal(merged.name, update.name, "the template change is applied");
+  const agent = resolveStepAgent({ agent_provider: "claude" }, merged.steps[at]);
+  assert.equal(agent?.provider, "claude");
+  assert.equal(agent?.max_turns, 40);
+  assert.equal(StepAgentConfig.safeParse({ provider: "gemini" }).success, false);
 });

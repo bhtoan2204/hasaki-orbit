@@ -29,6 +29,17 @@ const withoutRetiredProviders = (value: unknown) => {
   return kept.length || !value.length ? kept : undefined;
 };
 
+/** A step pinned to a retired provider runs on the run's provider instead; the model and effort it pinned were that provider's. */
+export const withoutRetiredProvider = (agent: unknown) => {
+  if (!agent || typeof agent !== "object") return agent;
+  if (!RETIRED_PROVIDERS.includes((agent as { provider?: string }).provider ?? "")) return agent;
+  const rest: Record<string, unknown> = { ...agent };
+  delete rest.provider;
+  delete rest.model;
+  delete rest.reasoning_effort;
+  return rest;
+};
+
 export const FallbackPolicy = z
   .object({
     mode: z.enum(["disabled", "manual", "automatic"]).default("manual"),
@@ -169,7 +180,7 @@ export function resolveStepAgent(
   if (!["agent", "coding_agent"].includes(step.type)) return null;
   step = { ...step, config: step.config ?? {} };
   const snapshot = run.agent_configuration ?? environmentAgentConfiguration();
-  const base = StepAgentConfig.parse(step.config.agent ?? {});
+  const base = StepAgentConfig.parse(withoutRetiredProvider(step.config.agent ?? {}));
   const override =
     step.agent_override == null ? null : StepAgentOverrideConfig.parse(step.agent_override);
   const changedProvider =
