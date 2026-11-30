@@ -2222,6 +2222,8 @@ details > summary {
   max-height: 600px;
   padding: 6px 0;
   border: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: minmax(100%, max-content);
 }
 
 .diff div {

@@ -330,6 +330,7 @@ export const siMessages: Record<"vi" | "en", Record<string, string>> = {
     "cmp.skillDiff": "Phiên bản skill khác nhau:",
     "sc.trajectoryTitle": "Đánh giá trajectory",
     "sc.findingsCount": "{n} phát hiện",
+    "sc.details": "Xem chi tiết",
     "sc.verdict.clean": "Sạch",
     "sc.verdict.violations": "Có vi phạm",
     "sc.checked":
@@ -710,6 +711,7 @@ export const siMessages: Record<"vi" | "en", Record<string, string>> = {
     "cmp.skillDiff": "Skill versions that differ:",
     "sc.trajectoryTitle": "Trajectory evaluation",
     "sc.findingsCount": "{n} findings",
+    "sc.details": "Details",
     "sc.verdict.clean": "Clean",
     "sc.verdict.violations": "Violations",
     "sc.checked":

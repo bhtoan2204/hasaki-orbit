@@ -9,6 +9,10 @@
   color: var(--ink);
 }
 
+.ui-dialog.rv-wide-dialog {
+  width: min(1400px, calc(100vw - 32px));
+}
+
 .ui-dialog::backdrop {
   background: color-mix(in srgb, var(--black) 50%, transparent);
   backdrop-filter: blur(2px);

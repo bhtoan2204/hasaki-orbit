@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { Maximize2 } from "lucide-react";
+import { Dialog } from "../../Dialog.tsx";
 import { useApi } from "../../api.ts";
 import { useI18n } from "../../i18n/index.tsx";
 
@@ -212,15 +213,8 @@ export function TrajectoryCard({ runId, finished }: { runId: number; finished: b
         ? "--st-wait"
         : "--st-ok";
   return (
-    <details
-      className="card"
-      style={{
-        borderLeft: `4px solid var(${tone})`,
-      }}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-    >
-      <summary className="card-head" style={{ margin: 0, cursor: "pointer", listStyle: "none" }}>
-        {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+    <div className="card" style={{ borderLeft: `4px solid var(${tone})` }}>
+      <div className="card-head" style={{ margin: 0 }}>
         <h4>{t("sc.trajectoryTitle")}</h4>
         {v && <span className="pill">{v.verdict}</span>}
         <span className="pill">{t(`sc.verdict.${data.verdict}`)}</span>
@@ -228,59 +222,70 @@ export function TrajectoryCard({ runId, finished }: { runId: number; finished: b
           <span className="muted small">{t("sc.findingsCount", { n: data.findings.length })}</span>
         )}
         <span className="muted small">{data.variant}</span>
-      </summary>
-      <p className="small muted">
-        {t("sc.checked", {
-          coding: c.coding_steps,
-          tests: c.test_steps,
-          reviews: c.review_steps,
-          prs: c.pull_requests,
-        })}
-      </p>
-      {v && (
-        <div className="small">
-          <b>
-            {t("sc.verificationVerdict")}: {v.verdict}
-          </b>{" "}
-          · {t(`sc.reproduction.${v.reproduction}`)}
-          <div className="muted">{v.reasons.join("; ")}</div>
-          {v.missing.length > 0 && (
-            <>
-              <div>{t("sc.verificationMissing")}</div>
-              <ul>
-                {v.missing.map((m) => (
-                  <li key={m}>{m}</li>
-                ))}
-              </ul>
-            </>
+        <button type="button" className="sm ghost" onClick={() => setOpen(true)}>
+          <Maximize2 size={13} /> {t("sc.details")}
+        </button>
+      </div>
+      {open && (
+        <Dialog
+          title={t("sc.trajectoryTitle")}
+          className="rv-wide-dialog"
+          onClose={() => setOpen(false)}
+        >
+          <p className="small muted">
+            {t("sc.checked", {
+              coding: c.coding_steps,
+              tests: c.test_steps,
+              reviews: c.review_steps,
+              prs: c.pull_requests,
+            })}
+          </p>
+          {v && (
+            <div className="small">
+              <b>
+                {t("sc.verificationVerdict")}: {v.verdict}
+              </b>{" "}
+              · {t(`sc.reproduction.${v.reproduction}`)}
+              <div className="muted">{v.reasons.join("; ")}</div>
+              {v.missing.length > 0 && (
+                <>
+                  <div>{t("sc.verificationMissing")}</div>
+                  <ul>
+                    {v.missing.map((m) => (
+                      <li key={m}>{m}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {v.evidence.length > 0 && (
+                <details>
+                  <summary>{t("sc.verificationEvidence", { n: v.evidence.length })}</summary>
+                  <ul className="mono">
+                    {v.evidence.map((e) => (
+                      <li key={`${e.kind}:${e.step}:${e.repository}`}>
+                        [{e.source}] {e.step}
+                        {e.repository ? ` · ${e.repository}` : ""}
+                        {e.commit ? ` @ ${e.commit.slice(0, 12)}` : ""}: {e.detail}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
           )}
-          {v.evidence.length > 0 && (
-            <details>
-              <summary>{t("sc.verificationEvidence", { n: v.evidence.length })}</summary>
-              <ul className="mono">
-                {v.evidence.map((e) => (
-                  <li key={`${e.kind}:${e.step}:${e.repository}`}>
-                    [{e.source}] {e.step}
-                    {e.repository ? ` · ${e.repository}` : ""}
-                    {e.commit ? ` @ ${e.commit.slice(0, 12)}` : ""}: {e.detail}
-                  </li>
-                ))}
-              </ul>
-            </details>
+          {data.findings.length > 0 && (
+            <ul className="small">
+              {data.findings.map((f) => (
+                <li key={`${f.check}:${f.step}:${f.detail}`}>
+                  <b>{t(`sc.check.${f.check}`)}</b>
+                  {f.step ? ` · ${f.step}` : ""}: {f.detail}
+                  {f.severity === "warning" ? ` (${t("sc.warning")})` : ""}
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
+        </Dialog>
       )}
-      {data.findings.length > 0 && (
-        <ul className="small">
-          {data.findings.map((f) => (
-            <li key={`${f.check}:${f.step}:${f.detail}`}>
-              <b>{t(`sc.check.${f.check}`)}</b>
-              {f.step ? ` · ${f.step}` : ""}: {f.detail}
-              {f.severity === "warning" ? ` (${t("sc.warning")})` : ""}
-            </li>
-          ))}
-        </ul>
-      )}
-    </details>
+    </div>
   );
 }

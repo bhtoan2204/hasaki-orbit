@@ -51,6 +51,7 @@ import {
 import { StepInspector, type StepHandoff, type StepRow } from "./StepInspector.tsx";
 import { ProfileBadge } from "./ProfilePreview.tsx";
 import { Changes } from "./Changes.tsx";
+import { Dialog } from "../Dialog.tsx";
 import { TraceExplorer } from "./TraceExplorer.tsx";
 import { latestStepDecisions } from "../decisions";
 import { ReuseCard } from "./ExecutionCards";
@@ -745,7 +746,7 @@ export function RunView({ id, stepKey }: { id: number; stepKey?: string }) {
           onDoubleClick={pane.reset}
         />
         <aside
-          className={`${stepKey === "~changes" ? "inspector wide rv-inspector" : "inspector rv-inspector"}${pane.width ? " sized" : ""}`}
+          className={`inspector rv-inspector${pane.width ? " sized" : ""}`}
           style={
             pane.width
               ? ({
@@ -756,11 +757,7 @@ export function RunView({ id, stepKey }: { id: number; stepKey?: string }) {
         >
           {stepKey === "~trace" ? (
             <TraceExplorer runId={id} activity={activity} />
-          ) : stepKey === "~changes" ? (
-            <div className="rv-pane">
-              <Changes run={run} tick={tick} activity={activity} onChanged={reloadFresh} />
-            </div>
-          ) : stepKey ? (
+          ) : stepKey && stepKey !== "~changes" ? (
             <StepInspector
               key={stepKey}
               run={run}
@@ -944,6 +941,11 @@ export function RunView({ id, stepKey }: { id: number; stepKey?: string }) {
             </div>
           )}
         </aside>
+        {stepKey === "~changes" && (
+          <Dialog hideHeader className="rv-wide-dialog" onClose={() => navigate(`/runs/${id}`)}>
+            <Changes run={run} tick={tick} activity={activity} onChanged={reloadFresh} />
+          </Dialog>
+        )}
       </div>
     </>
   );
