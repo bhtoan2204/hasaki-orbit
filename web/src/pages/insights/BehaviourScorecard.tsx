@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { useApi } from "../../api.ts";
 import { useI18n } from "../../i18n/index.tsx";
 
@@ -198,6 +199,7 @@ interface Trajectory {
 /** On a run: how it got to its result. Shown only when something was checked or found. */
 export function TrajectoryCard({ runId, finished }: { runId: number; finished: boolean }) {
   const { t } = useI18n();
+  const [open, setOpen] = useState(false);
   const { data } = useApi<Trajectory>(finished ? `/api/runs/${runId}/trajectory` : null);
   if (!data) return null;
   const c = data.checked;
@@ -210,17 +212,23 @@ export function TrajectoryCard({ runId, finished }: { runId: number; finished: b
         ? "--st-wait"
         : "--st-ok";
   return (
-    <div
+    <details
       className="card"
       style={{
         borderLeft: `4px solid var(${tone})`,
       }}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
     >
-      <div className="card-head">
+      <summary className="card-head" style={{ margin: 0, cursor: "pointer", listStyle: "none" }}>
+        {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
         <h4>{t("sc.trajectoryTitle")}</h4>
+        {v && <span className="pill">{v.verdict}</span>}
         <span className="pill">{t(`sc.verdict.${data.verdict}`)}</span>
+        {data.findings.length > 0 && (
+          <span className="muted small">{t("sc.findingsCount", { n: data.findings.length })}</span>
+        )}
         <span className="muted small">{data.variant}</span>
-      </div>
+      </summary>
       <p className="small muted">
         {t("sc.checked", {
           coding: c.coding_steps,
@@ -273,6 +281,6 @@ export function TrajectoryCard({ runId, finished }: { runId: number; finished: b
           ))}
         </ul>
       )}
-    </div>
+    </details>
   );
 }
