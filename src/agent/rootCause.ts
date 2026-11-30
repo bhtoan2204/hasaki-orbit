@@ -485,7 +485,9 @@ export function codingEvidence(upstream: Upstream) {
     Object.assign(tested, loose(o.tested_heads) ?? {});
     for (const [repo, list] of Object.entries(loose(o.symptom_signals) ?? {}))
       for (const s of Array.isArray(list) ? list : [])
-        signals.push({ ...(s as SymptomSignal), repo });
+        // Signals recorded before generated files were excluded are dropped here too.
+        if (!GENERATED_PATH.test((s as SymptomSignal).file ?? ""))
+          signals.push({ ...(s as SymptomSignal), repo });
     if (loose(o.remediation)) remediation = o.remediation as Remediation;
   }
   return { signals, remediation, coded, proof, tested };
