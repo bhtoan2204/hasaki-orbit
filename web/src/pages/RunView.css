@@ -1463,27 +1463,6 @@
   flex: none;
 }
 
-.ch-files td {
-  padding: var(--sp-2) var(--sp-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.ch-files tr.on td {
-  background: var(--sel);
-}
-
-.ch-stat-add {
-  color: var(--st-ok);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.ch-stat-del {
-  color: var(--st-err);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
 .diff {
   line-height: 1.55;
 }
@@ -1962,5 +1941,274 @@ body.rv-resizing .react-flow {
   .rv-repo-chip,
   .rv-resize::after {
     transition: none;
+  }
+}
+
+/* Bitbucket-style diff review (RepoDiff) */
+.bb-diff {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: var(--sp-3);
+  align-items: start;
+  margin-top: var(--sp-2);
+}
+
+.bb-tree {
+  position: sticky;
+  top: 0;
+  max-height: 75vh;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.bb-tree-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.bb-tree-tools input {
+  flex: 1;
+  min-width: 0;
+}
+
+.bb-tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+}
+
+.bb-tree-body {
+  overflow: auto;
+  padding-bottom: 6px;
+}
+
+.bb-node {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 0;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 400;
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.bb-node:hover {
+  background: var(--surface-2);
+}
+
+.bb-node.dir {
+  color: var(--muted);
+}
+
+.bb-node.on {
+  background: var(--sel);
+  color: var(--brand-700);
+  font-weight: 600;
+}
+
+.bb-node .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bb-node.viewed .name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.bb-stat {
+  display: inline-flex;
+  gap: 4px;
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bb-stat .a,
+.bb-stat .d {
+  padding: 0 4px;
+  border-radius: 3px;
+}
+
+.bb-stat .a {
+  color: var(--st-ok);
+  background: color-mix(in srgb, var(--st-ok) 14%, transparent);
+}
+
+.bb-stat .d {
+  color: var(--st-err);
+  background: color-mix(in srgb, var(--st-err) 14%, transparent);
+}
+
+.bb-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.bb-files-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.bb-file {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  overflow: clip;
+  scroll-margin-top: 8px;
+}
+
+.bb-file.on {
+  border-color: var(--brand);
+}
+
+.bb-file-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.bb-file-head .path {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bb-file-head label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.bb-code {
+  overflow-x: auto;
+}
+
+.bb-empty {
+  padding: 10px 12px;
+}
+
+.bb-table {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  border-collapse: collapse;
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.bb-table td {
+  padding: 0;
+  border: 0;
+  white-space: pre;
+  vertical-align: top;
+}
+
+.bb-table td.bb-ln {
+  width: 1%;
+  min-width: 44px;
+  padding: 0 8px;
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+  border-right: 1px solid var(--line);
+}
+
+.bb-table td.bb-sign {
+  width: 1%;
+  padding: 0 4px 0 8px;
+  color: var(--muted);
+  user-select: none;
+}
+
+.bb-table td.bb-src {
+  padding-right: 12px;
+  color: var(--ink);
+}
+
+.bb-add td {
+  background: color-mix(in srgb, var(--st-ok) 11%, transparent);
+}
+
+.bb-table .bb-add td.bb-ln {
+  background: color-mix(in srgb, var(--st-ok) 22%, transparent);
+}
+
+.bb-del td {
+  background: color-mix(in srgb, var(--st-err) 11%, transparent);
+}
+
+.bb-table .bb-del td.bb-ln {
+  background: color-mix(in srgb, var(--st-err) 22%, transparent);
+}
+
+.bb-table mark {
+  color: inherit;
+  border-radius: 2px;
+}
+
+.bb-add mark {
+  background: color-mix(in srgb, var(--st-ok) 38%, transparent);
+}
+
+.bb-del mark {
+  background: color-mix(in srgb, var(--st-err) 38%, transparent);
+}
+
+.bb-table .bb-hunk td {
+  padding: 3px 12px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--st-run) 7%, var(--surface-2));
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+@media (max-width: 900px) {
+  .bb-diff {
+    grid-template-columns: 1fr;
+  }
+
+  .bb-tree {
+    position: static;
+    max-height: 260px;
   }
 }

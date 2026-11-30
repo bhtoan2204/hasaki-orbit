@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { api, useApi } from "../api.ts";
 import {
   AlertTriangle,
@@ -27,6 +27,7 @@ import {
 } from "../ui.tsx";
 import { useI18n } from "../i18n/index.tsx";
 import { OutputView } from "./StepInspector.tsx";
+import { RepoDiff } from "./RepoDiff.tsx";
 import "./RunView.css";
 
 function Diff({ text }: { text: string }) {
@@ -174,15 +175,6 @@ function SlopPanel({ s }: { s: SlopView }) {
 }
 
 /** Split a unified diff into per-file chunks so a file can be shown on its own. */
-function fileDiff(diff: string, path: string) {
-  const parts = diff.split(/^(?=diff --git )/m);
-  return (
-    parts.find(
-      (p) => p.startsWith("diff --git") && (p.includes(` b/${path}\n`) || p.includes(` b/${path}`)),
-    ) ?? ""
-  );
-}
-
 type RepoChanges = {
   repo: string;
   path: string;
@@ -232,7 +224,6 @@ export function Changes({
 }) {
   const { t } = useI18n();
   const { data, error, loading, reload } = useApi<RunChanges>(`/api/runs/${run.id}/changes`);
-  const [file, setFile] = useState<Record<string, string | null>>({});
   useEffect(() => void reload(), [reload, tick]);
   const lastDiff = useRef(Date.now());
   useEffect(() => {
@@ -362,67 +353,7 @@ export function Changes({
               <div className="rv-sec-title" style={{ marginTop: 16 }}>
                 <FileCode2 size={14} /> {t("ch.files", { n: r.files.length })}
               </div>
-              <div className="table-wrap">
-                <table className="ch-files">
-                  <tbody>
-                    {r.files.map((f) => (
-                      <tr
-                        key={f.path}
-                        className={"click" + (file[r.repo] === f.path ? " on" : "")}
-                        tabIndex={0}
-                        aria-selected={file[r.repo] === f.path}
-                        onClick={() =>
-                          setFile({
-                            ...file,
-                            [r.repo]: file[r.repo] === f.path ? null : f.path,
-                          })
-                        }
-                        onKeyDown={(e) => {
-                          if (
-                            (e.key === "Enter" || e.key === " ") &&
-                            e.target === e.currentTarget
-                          ) {
-                            e.preventDefault();
-                            setFile({
-                              ...file,
-                              [r.repo]: file[r.repo] === f.path ? null : f.path,
-                            });
-                          }
-                        }}
-                      >
-                        <td className="mono" style={{ overflowWrap: "anywhere" }}>
-                          {f.path}
-                        </td>
-                        <td className="ch-stat-add small" style={{ width: 60 }}>
-                          +{f.additions ?? "bin"}
-                        </td>
-                        <td className="ch-stat-del small" style={{ width: 60 }}>
-                          -{f.deletions ?? "bin"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="rv-sec-title" style={{ marginTop: 16 }}>
-                <FileDiff size={14} />{" "}
-                {file[r.repo] ? t("ch.diffFile", { file: file[r.repo]! }) : t("ch.diffAll")}
-                {file[r.repo] && (
-                  <button
-                    type="button"
-                    className="quiet xs"
-                    style={{
-                      marginLeft: "auto",
-                      textTransform: "none",
-                      letterSpacing: 0,
-                    }}
-                    onClick={() => setFile({ ...file, [r.repo]: null })}
-                  >
-                    {t("ch.seeAll")}
-                  </button>
-                )}
-              </div>
-              <Diff text={file[r.repo] ? fileDiff(r.diff, file[r.repo]!) : r.diff} />
+              <RepoDiff diff={r.diff} id={`ch-${r.repo}`} />
               {r.slop && <SlopPanel s={r.slop} />}
               <div className="rv-sec-title" style={{ marginTop: 16, flexWrap: "wrap" }}>
                 <GitPullRequest size={14} /> {t("ch.prPreview")}

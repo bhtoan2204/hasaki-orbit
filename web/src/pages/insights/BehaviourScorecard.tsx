@@ -214,7 +214,7 @@ export function TrajectoryCard({ runId, finished }: { runId: number; finished: b
         : "--st-ok";
   return (
     <div className="card" style={{ borderLeft: `4px solid var(${tone})` }}>
-      <div className="card-head" style={{ margin: 0 }}>
+      <div className="card-head" style={{ margin: 0, flexWrap: "wrap" }}>
         <h4>{t("sc.trajectoryTitle")}</h4>
         {v && <span className="pill">{v.verdict}</span>}
         <span className="pill">{t(`sc.verdict.${data.verdict}`)}</span>
