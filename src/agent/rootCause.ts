@@ -178,6 +178,10 @@ const SILENT_BODY =
 const TEST_PATH =
   /(^|\/)(test|tests|__tests__|testdata)\/|_test\.go$|\.(test|spec)\.[cm]?[jt]sx?$|_test\.py$|Test\.java$/;
 const COMMENT = /^\s*(?:\/\/|#|\*|\/\*|--)/;
+/** Generated code (protobuf, gRPC, swag docs, *_gen.go): its shifted indexes and constants are not a human's fix. */
+const GENERATED_PATH =
+  /\.pb(?:\.[\w-]+)?\.go$|_pb2(?:_grpc)?\.pyi?$|\.pb\.(?:cc|h|ts|js)$|_pb\.d\.ts$|_gen\.go$|\.gen\.[cm]?[jt]sx?$|(^|\/)docs\/(?:docs\.go|swagger\.(?:json|yaml))$/;
+const GENERATED_HEADER = /^\/\/ Code generated .* DO NOT EDIT\.$/;
 
 const firstLiteral = (s: string) => s.match(/(["'`])((?:\\.|(?!\1).){3,})\1/)?.[2]?.trim() ?? "";
 const normalized = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -241,9 +245,12 @@ export function symptomFixSignals(diff: string, max = 30): SymptomSignal[] {
   };
   const byFile = new Map<string, Hunk[]>();
   for (const h of hunks(diff)) {
-    if (!h.file || TEST_PATH.test(h.file)) continue;
+    if (!h.file || TEST_PATH.test(h.file) || GENERATED_PATH.test(h.file)) continue;
     byFile.set(h.file, [...(byFile.get(h.file) ?? []), h]);
   }
+  for (const [file, hs] of byFile)
+    if (hs.some((h) => [...h.added, ...h.removed].some((l) => GENERATED_HEADER.test(l.text))))
+      byFile.delete(file);
   for (const [file, hs] of byFile) {
     const removedAll = hs.flatMap((h) => h.removed).filter((r) => !COMMENT.test(r.text));
     const addedAll = hs.flatMap((h) => h.added).filter((a) => !COMMENT.test(a.text));
